@@ -2,7 +2,7 @@
 
 Cette procédure fait passer une installation « classique » (nginx, php-fpm et MySQL/MariaDB installés sur le serveur, déploiement par `dploy.sh`) vers la [stack Docker de production](install.serveur.docker.md).
 
-Elle se déroule en trois temps : **préparation** sans toucher à la production, **répétition** sur une copie des données, puis **bascule** pendant une courte fenêtre de maintenance (de 15 à 30 minutes selon la taille de la base). L'ancienne installation n'est ni modifiée ni supprimée : le retour arrière reste possible.
+Elle se déroule en trois temps : **préparation** sans toucher à la production, **répétition** sur une copie des données, puis **bascule** pendant une courte fenêtre de maintenance (de 15 à 30 minutes selon la taille de la base). La recette de la nouvelle installation se fait **avant** de lui ouvrir le trafic : tant qu'elle n'est pas ouverte, le retour arrière ne perd aucune donnée. L'ancienne installation n'est ni modifiée ni supprimée : le retour arrière reste possible.
 
 Dans les commandes, on suppose :
 
@@ -116,23 +116,32 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    Sur une base qui était déjà à jour, il ne doit y avoir aucune migration à jouer.
 5. Tester (voir [Recette](#4-recette)) :
    * **même serveur** (stack sur le port 8080, étape 1.4) : depuis le serveur, `curl -H 'Host: <domaine>' http://127.0.0.1:8080/login` ; depuis un poste, avec un tunnel SSH (`ssh -L 8080:127.0.0.1:8080 serveur`, puis `http://localhost:8080`). La connexion fonctionne, mais certains liens absolus pointent vers le vrai domaine.
-   * **nouveau serveur** : tant que le DNS pointe vers l'ancien, Caddy ne peut pas obtenir de certificat pour le domaine. Le plus simple est de répéter aussi en HTTP local : mêmes réglages provisoires qu'à l'étape 1.4 dans le `.env` du nouveau serveur, puis les mêmes tests sur son port 8080. Remettre le domaine avant la bascule.
+   * **nouveau serveur** : tant que le DNS pointe vers l'ancien, Caddy ne peut pas obtenir de certificat pour le domaine. Le plus simple est de répéter aussi en HTTP local : mêmes réglages provisoires qu'à l'étape 1.4 dans le `.env` du nouveau serveur, puis les mêmes tests sur son port 8080. Ces réglages provisoires restent en place pendant toute la bascule, jusqu'à l'ouverture du trafic (étape 3.6) : la recette de la bascule se fait elle aussi par le port 8080.
 6. Remettre à zéro avant la vraie bascule : `sudo docker compose down --volumes` et `sudo rm backups/migration.sql`. **Attention** : `--volumes` supprime la base et les fichiers de la stack, ce qui est voulu ici, mais ne doit plus jamais être utilisé une fois en production.
 
 ## 3. Bascule (fenêtre de maintenance)
 
 Prévenir les membres. Pendant la fenêtre, l'ancienne installation ne doit plus rien écrire : sinon, ces écritures seraient perdues.
 
+La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle reste en HTTP local, avec les réglages provisoires de l'étape 1.4, jusqu'à l'étape 6. Tant qu'elle n'est pas ouverte, seule la recette y écrit, et le [retour arrière](#5-retour-arrière) ne perd rien.
+
 1. **Couper les écritures** sur l'ancienne installation :
    * mettre nginx en maintenance (page statique ou `return 503;` dans le `server` du site, puis `sudo systemctl reload nginx`) ;
    * suspendre les tâches planifiées (commenter les lignes de la crontab) ;
-   * attendre une minute (les requêtes déjà engagées avant la mise en maintenance se terminent), puis arrêter PHP-FPM (`sudo systemctl stop php7.4-fpm`) : plus aucune écriture n'est possible ;
-   * attendre la fin d'une éventuelle tâche en cours (`ps aux | grep bin/console`).
+   * **attendre que plus rien n'écrive**. Au rechargement, nginx laisse ses anciens processus terminer les requêtes déjà engagées ; une tâche `bin/console` peut aussi être en cours. PHP-FPM reste **en service** : il peut servir d'autres sites. Répéter ces deux commandes jusqu'à ce qu'elles n'affichent plus rien :
+
+     ```shell
+     ps -C nginx -o pid,args | grep 'shutting down'
+     sudo mysql -N -e "SELECT id, user, command, time FROM information_schema.processlist WHERE db = 'gestion_compte' AND id <> CONNECTION_ID()"
+     ```
+
+     La première liste les processus nginx qui terminent leurs requêtes, la seconde les connexions encore ouvertes sur la base (requêtes web, `bin/console`, sauvegarde en cours…). Une connexion qui ne se ferme jamais appartient à un autre programme : l'identifier (colonnes `user` et `command`) avant de continuer.
 2. **Remettre le vrai `MAILER_DSN`** dans `app.env`.
-3. **Copier les données**, avec les commandes de la répétition (étapes 2.1 à 2.3, vérification du `-- Dump completed` et des comptages comprises), sur une stack vide (`docker compose down --volumes` fait en fin de répétition).
-4. **Démarrer et migrer** (étape 2.4), toujours sans `cron`.
-5. **Basculer le trafic** :
-   * **même serveur** : retirer `SITE_ADDRESS=:80`, `HTTP_PUBLISH` et `HTTPS_PUBLISH` de `.env` (en remettant le domaine dans `SITE_ADDRESS`), arrêter les anciens services, puis relancer la stack, qui prend les ports 80 et 443 :
+3. **Copier les données**, avec les commandes de la répétition (étapes 2.1 à 2.3, vérification du `-- Dump completed`, des comptages et de `COPIE IDENTIQUE` comprises), sur une stack vide (`docker compose down --volumes` fait en fin de répétition).
+4. **Démarrer et migrer** (étape 2.4), toujours sans `cron` et toujours en HTTP local.
+5. **Recette avant l'ouverture** ([4.1](#41-avant-louverture-du-trafic)), par le port 8080 comme à l'étape 2.5. Au moindre doute : [retour arrière avant l'ouverture](#5-retour-arrière), l'ancienne installation reprend sans perte.
+6. **Ouvrir le trafic** :
+   * **même serveur**, nginx, PHP-FPM et la base ne servent que cette application : retirer `SITE_ADDRESS=:80`, `HTTP_PUBLISH` et `HTTPS_PUBLISH` de `.env` (en remettant le domaine dans `SITE_ADDRESS`), arrêter les anciens services, puis relancer la stack, qui prend les ports 80 et 443 :
 
      ```shell
      sudo systemctl disable --now nginx php7.4-fpm
@@ -140,36 +149,47 @@ Prévenir les membres. Pendant la fenêtre, l'ancienne installation ne doit plus
      cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php
      ```
 
-     Si nginx sert aussi d'autres sites, le laisser en place et suivre [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) : seul le `server` du site change pour faire `proxy_pass http://127.0.0.1:8080`.
+   * **même serveur**, qui héberge aussi d'autres sites : ne rien arrêter de ce qui les sert (nginx, PHP-FPM, base). Garder la stack en HTTP local et suivre [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) : dans le `server` du site, la maintenance cède la place à `proxy_pass http://127.0.0.1:8080`, puis `sudo systemctl reload nginx`.
    * **nouveau serveur** : sur le nouveau serveur, retirer les trois réglages provisoires de l'étape 1.4 de `.env` (en remettant le domaine dans `SITE_ADDRESS`) et relancer : `cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php`. Puis changer l'enregistrement DNS vers la nouvelle adresse. Caddy obtient le certificat dès que le DNS résout vers lui (suivre `sudo docker compose logs -f web`). Pendant la propagation, laisser l'ancienne installation en maintenance.
-6. **Recette** (ci-dessous), puis démarrer les tâches planifiées (`sudo docker compose up -d --wait`, qui ajoute `cron`) et lever la maintenance en annonçant la fin aux membres.
+7. **Vérifications après l'ouverture** ([4.2](#42-après-louverture-du-trafic)), puis démarrer les tâches planifiées (`sudo docker compose up -d --wait`, qui ajoute `cron`) et annoncer la fin de la maintenance aux membres. **À partir de l'étape 6, les membres écrivent dans la nouvelle base.**
 
 ## 4. Recette
+
+### 4.1 Avant l'ouverture du trafic
+
+À l'étape 3.5, stack en HTTP local, sans `cron`. Utiliser des comptes de test et défaire ce qui est créé (une inscription à un créneau, par exemple) : ces écritures restent dans la base qui sert ensuite les membres.
 
 * Connexion d'un membre et d'un administrateur.
 * Planning des créneaux, inscription puis désinscription à un créneau.
 * Fiche d'un membre (historique, badge, QR code `/sw/…/qr.png`).
 * Logo d'un service et image d'un événement (fichiers copiés).
-* Envoi d'un e-mail (mot de passe oublié, sur un compte de test) : pendant la répétition, avec `MAILER_DSN=null://null`, aucun e-mail ne part, c'est voulu.
+* Envoi d'un e-mail (mot de passe oublié, sur un compte de test) : le vrai `MAILER_DSN` est en place, le message part réellement. Pendant la répétition, avec `MAILER_DSN=null://null`, aucun e-mail ne part, c'est voulu.
+
+### 4.2 Après l'ouverture du trafic
+
+* Le site répond en HTTPS avec un certificat valide : `curl -sI https://<domaine>/login`.
 * Une fois `cron` démarré : `sudo docker compose exec cron supercronic -test /etc/supercronic/crontab` répond `crontab is valid` ; le lendemain, vérifier que les tâches ont tourné (`sudo docker compose logs cron`, une ligne `starting` puis `job succeeded` par exécution).
 * Si `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK` est activé : vérifier depuis le magasin que l'adresse IP est bien reconnue.
 
 ## 5. Retour arrière
 
-**Tant que la maintenance n'est pas levée**, seule la recette a écrit dans la nouvelle base (les tâches planifiées ne sont pas encore démarrées). Le retour arrière ne perd donc aucune donnée de membre :
+Deux situations, selon que le trafic a été ouvert (étape 3.6) ou non.
 
-* **même serveur** :
+### Avant l'ouverture du trafic
 
-  ```shell
-  cd /opt/gestion-compte && sudo docker compose down
-  sudo systemctl enable --now mysql php7.4-fpm nginx   # ou mariadb
-  ```
+La nouvelle stack n'a servi que la recette, en HTTP local, et l'ancienne base n'a pas été touchée : aucune donnée de membre n'est en jeu. Ni PHP-FPM ni la base de l'ancienne installation n'ont été arrêtés, il n'y a rien à redémarrer.
 
-* **nouveau serveur** : remettre l'ancien enregistrement DNS, et sur l'ancien serveur redémarrer PHP-FPM, arrêté à la bascule : `sudo systemctl start php7.4-fpm`.
+```shell
+cd /opt/gestion-compte && sudo docker compose down   # sans --volumes
+```
 
-Puis retirer la maintenance nginx et réactiver la crontab de l'ancienne installation.
+Puis retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver la crontab de l'ancienne installation.
 
-**Une fois la maintenance levée**, les membres écrivent dans la nouvelle base. Un retour arrière doit alors réimporter ces données dans l'ancienne base, dans l'autre sens.
+### Après l'ouverture du trafic
+
+Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la fin de la maintenance. Un retour arrière doit réimporter ces données dans l'ancienne base, dans l'autre sens.
+
+**La nouvelle stack s'arrête en premier** (étape 1), avant tout retour du DNS ou des ports. Sinon, pendant que l'ancienne installation reprend le service, des visiteurs dont le DNS est encore en cache écriraient dans la nouvelle base : deux bases divergentes, dont aucune n'est complète.
 
 1. Arrêter l'application dans la stack et exporter la base (sur le serveur de la stack) :
 
@@ -181,15 +201,15 @@ Puis retirer la maintenance nginx et réactiver la crontab de l'ancienne install
    ```
 
 2. **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`), les étapes suivantes s'y déroulent.
-3. Sur l'ancien serveur, démarrer la base (**même serveur** : elle a été arrêtée à la bascule, et la stack doit libérer les ports 80 et 443 : `sudo docker compose down`, sans `--volumes`), puis importer :
+3. Sur l'ancien serveur, démarrer la base si elle avait été arrêtée à l'étape 3.6 (**même serveur** : la stack doit en outre libérer les ports 80 et 443, avec `sudo docker compose down`, sans `--volumes`), puis importer :
 
    ```shell
-   sudo systemctl enable --now mysql   # ou mariadb
+   sudo systemctl enable --now mysql   # ou mariadb, si la base avait été arrêtée
    f=/opt/gestion-compte/backups/retour-arriere.sql.gz   # nouveau serveur : là où le fichier a été copié
    sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte"
    ```
 
-4. Faire de même pour les fichiers envoyés depuis la bascule, puis remettre l'ancienne installation en service : `sudo systemctl enable --now php7.4-fpm nginx`, crontab réactivée, et sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
+4. Faire de même, dans l'autre sens, pour les fichiers envoyés depuis la bascule. Remettre ensuite l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), la crontab réactivée et, sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
 
 ## 6. Après la migration
 
