@@ -68,7 +68,7 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    sudo docker compose exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" < /backups/migration.sql'
    ```
 
-   Si l'import échoue sur une vue avec `DEFINER` (compte inexistant dans la nouvelle base) : `sudo sed -i -E 's/DEFINER=`[^`]+`@`[^`]+`/DEFINER=CURRENT_USER/g' backups/migration.sql`, puis relancer l'import.
+   Si l'import échoue sur une vue avec `DEFINER` (compte inexistant dans la nouvelle base) : `` sudo sed -i -E 's/DEFINER=`[^`]+`@`[^`]+`/DEFINER=CURRENT_USER/g' backups/migration.sql ``, puis relancer l'import.
 
    Vérifier que les données sont là, en comparant avec l'ancienne base (`sudo mysql gestion_compte -e '…'`) :
 
@@ -149,7 +149,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
      cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php
      ```
 
-   * **même serveur**, qui héberge aussi d'autres sites : ne rien arrêter de ce qui les sert (nginx, PHP-FPM, base). Garder la stack en HTTP local et suivre [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) : dans le `server` du site, la maintenance cède la place à `proxy_pass http://127.0.0.1:8080`, puis `sudo systemctl reload nginx`.
+   * **même serveur**, qui héberge aussi d'autres sites : ne rien arrêter de ce qui les sert (nginx, PHP-FPM, base). Garder la stack en HTTP local et suivre [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) : ajouter `CADDY_TRUSTED_PROXIES=private_ranges` dans `.env` (et vérifier `TRUSTED_PROXIES` dans `app.env`, étape 1.3), puis recréer les conteneurs, car ces réglages ne sont lus qu'au démarrage : `cd /opt/gestion-compte && sudo docker compose up -d --force-recreate --wait web php`. Sans cela, l'application voit l'adresse IP du pont Docker et le contrôle d'adresse du magasin échoue. Enfin, dans le `server` du site, la maintenance cède la place à `proxy_pass http://127.0.0.1:8080`, puis `sudo systemctl reload nginx`.
    * **nouveau serveur** : sur le nouveau serveur, retirer les trois réglages provisoires de l'étape 1.4 de `.env` (en remettant le domaine dans `SITE_ADDRESS`) et relancer : `cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php`. Puis changer l'enregistrement DNS vers la nouvelle adresse. Caddy obtient le certificat dès que le DNS résout vers lui (suivre `sudo docker compose logs -f web`). Pendant la propagation, laisser l'ancienne installation en maintenance.
 7. **Vérifications après l'ouverture** ([4.2](#42-après-louverture-du-trafic)), puis démarrer les tâches planifiées (`sudo docker compose up -d --wait`, qui ajoute `cron`) et annoncer la fin de la maintenance aux membres. **À partir de l'étape 6, les membres écrivent dans la nouvelle base.**
 
@@ -234,6 +234,7 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
 
 ## 6. Après la migration
 
+* Supprimer `backups/migration.sql` **sur chaque serveur** où il a été créé (l'ancien serveur, pour une migration vers un nouveau serveur, n'est pas nettoyé par l'étape 2.6) : il contient les données personnelles des membres et les empreintes de mots de passe, et le retour arrière repart d'un export frais, jamais de celui-ci. Même chose pour `retour-arriere.sql.gz` après un retour arrière.
 * Mettre en place les [sauvegardes](install.serveur.docker.md#sauvegardes) : celles de l'ancien serveur (souvent un `mysqldump` dans la crontab) ne couvrent plus la nouvelle base.
 * `dploy.sh` ne sert plus : les mises à jour suivent la [procédure Docker](install.serveur.docker.md#mettre-à-jour).
 * Une fois le point de non-retour passé : désinstaller PHP, MySQL et, si le serveur ne sert plus qu'à cela, nginx ; supprimer `/var/www/gestion-compte` après en avoir gardé une archive.
