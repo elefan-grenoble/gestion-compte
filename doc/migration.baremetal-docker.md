@@ -135,7 +135,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
      sudo mysql -N -e "SELECT id, user, command, time FROM information_schema.processlist WHERE db = 'gestion_compte' AND id <> CONNECTION_ID()"
      ```
 
-     La première liste les processus nginx qui terminent leurs requêtes, la seconde les connexions encore ouvertes sur la base (requêtes web, `bin/console`, sauvegarde en cours…). Une connexion qui ne se ferme jamais appartient à un autre programme : l'identifier (colonnes `user` et `command`) avant de continuer.
+     La première liste les processus nginx qui terminent leurs requêtes, la seconde les connexions encore ouvertes sur la base (requêtes web, `bin/console`, sauvegarde en cours…). Une connexion qui ne se ferme jamais appartient à un autre programme : l'identifier (colonnes `user` et `command`) avant de continuer. De même, si nginx sert d'autres sites, un de ses anciens processus peut rester ouvert pour une connexion longue (websocket, keep-alive) : vérifier avec `ps` qu'il ne sert pas ce site avant de l'ignorer.
 2. **Remettre le vrai `MAILER_DSN`** dans `app.env`.
 3. **Copier les données**, avec les commandes de la répétition (étapes 2.1 à 2.3, vérification du `-- Dump completed`, des comptages et de `COPIE IDENTIQUE` comprises), sur une stack vide (`docker compose down --volumes` fait en fin de répétition).
 4. **Démarrer et migrer** (étape 2.4), toujours sans `cron` et toujours en HTTP local.
@@ -177,13 +177,17 @@ Deux situations, selon que le trafic a été ouvert (étape 3.6) ou non.
 
 ### Avant l'ouverture du trafic
 
-La nouvelle stack n'a servi que la recette, en HTTP local, et l'ancienne base n'a pas été touchée : aucune donnée de membre n'est en jeu. Ni PHP-FPM ni la base de l'ancienne installation n'ont été arrêtés, il n'y a rien à redémarrer.
+Valable tant que l'étape 3.6 n'est pas commencée : aucun `systemctl disable`, aucun changement de DNS, aucun `proxy_pass`. La nouvelle stack n'a servi que la recette, en HTTP local, et l'ancienne installation n'a rien perdu : aucune donnée de membre n'est en jeu. Ni nginx, ni PHP-FPM, ni la base de l'ancienne installation n'ont été arrêtés.
 
-```shell
-cd /opt/gestion-compte && sudo docker compose down   # sans --volumes
-```
+1. **Sur le serveur de la stack** :
 
-Puis retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver la crontab de l'ancienne installation.
+   ```shell
+   cd /opt/gestion-compte && sudo docker compose down   # sans --volumes
+   ```
+
+2. **Sur l'ancien serveur** : retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver la crontab.
+
+Si l'étape 3.6 a été commencée sans aboutir (port déjà pris, erreur dans `.env`…), remettre d'abord en service ce qu'elle a arrêté (`sudo systemctl enable --now nginx php7.4-fpm mysql`, selon ce qui l'a été), puis appliquer ce qui précède. Si la stack a déjà reçu du trafic public (ports 80 et 443 pris, DNS changé), des membres ont pu écrire dedans : appliquer la section suivante.
 
 ### Après l'ouverture du trafic
 
@@ -197,10 +201,27 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    cd /opt/gestion-compte
    sudo docker compose stop web php cron
    sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/retour-arriere.sql.gz'
-   sudo gunzip -c backups/retour-arriere.sql.gz | tail -n 1   # doit afficher "-- Dump completed on …"
+   # doit afficher "-- Dump completed on …" (vérifié dans le conteneur, quel que soit BACKUP_DIR)
+   sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed"'
    ```
 
-2. **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`), les étapes suivantes s'y déroulent.
+2. **Les fichiers envoyés depuis l'ouverture** (logos, images d'événements) sont à ramener **avant** de supprimer quoi que ce soit sur la nouvelle stack : la base restaurée les référence. `php` est arrêté : `run`, pas `exec`. Si cette commande échoue, ne rien supprimer.
+
+   * **même serveur** :
+
+     ```shell
+     sudo bash -o pipefail -c 'docker compose run --rm --no-deps -T php tar -C public/uploads -c . \
+         | tar -C /var/www/gestion-compte/public/uploads -x' && echo "COPIE TERMINÉE"
+     ```
+
+   * **nouveau serveur** (avec un compte qui peut écrire dans ce dossier de l'ancien serveur) :
+
+     ```shell
+     bash -o pipefail -c "sudo docker compose run --rm --no-deps -T php tar -C public/uploads -c . \
+         | ssh ancien 'sudo tar -C /var/www/gestion-compte/public/uploads -x'" && echo "COPIE TERMINÉE"
+     ```
+
+   Comparer ensuite les listes de fichiers, comme à l'étape 2.3. **Nouveau serveur** : copier aussi `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`), les étapes suivantes s'y déroulent. Puis, sur le nouveau serveur, supprimer les conteneurs (`sudo docker compose down`, sans `--volumes`) : un `docker compose up` ultérieur rallumerait `web` et `cron` sur une base devenue obsolète, alors que le DNS pointe de nouveau vers l'ancien serveur.
 3. Sur l'ancien serveur, démarrer la base si elle avait été arrêtée à l'étape 3.6 (**même serveur** : la stack doit en outre libérer les ports 80 et 443, avec `sudo docker compose down`, sans `--volumes`), puis importer :
 
    ```shell
@@ -209,7 +230,7 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte"
    ```
 
-4. Faire de même, dans l'autre sens, pour les fichiers envoyés depuis la bascule. Remettre ensuite l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), la crontab réactivée et, sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
+4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), la crontab réactivée et, sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
 
 ## 6. Après la migration
 
