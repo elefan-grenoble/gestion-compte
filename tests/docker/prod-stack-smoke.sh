@@ -230,11 +230,16 @@ check "a failing dump makes the backup command fail" not backup MARIADB_USER bro
 
 # --- Restore (the procedure of doc/install.serveur.docker.md) ----------------
 
+# verify_archive <file>: the guide's check of a dump, run inside the container
+verify_archive() {
+    dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"'
+}
 # restore <file>: steps 1 to 5 of "Restaurer une sauvegarde", chained
 restore() {
-    dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+    verify_archive "$1" \
         && dc stop web php cron \
         && backup MARIADB_ROOT_PASSWORD avant-restauration \
+        && verify_archive avant-restauration.sql.gz \
         && dc exec -T -e "f=$1" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' \
         && dc up --detach --wait --wait-timeout 300
 }
@@ -247,6 +252,10 @@ table_count() {
 # A table created after the backup: a restore into the existing database
 # would leave it in place
 dc exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" -e "CREATE TABLE smoke_after_backup (id INT)"'
+# Precondition: without it, the "removed" check below would pass on a table
+# that never existed
+check "a table exists that the backup does not contain" \
+    test "$(table_count smoke_after_backup)" = 1
 if restore ok.sql.gz >"${WORK_DIR}/body" 2>&1; then
     pass "the documented restore succeeds"
 else
@@ -257,8 +266,10 @@ check "the restore removes the tables created after the backup" \
     test "$(table_count smoke_after_backup)" = 0
 check "the restore brings back the dumped tables" \
     test "$(table_count migration_versions)" = 1
-check "the application user can use the restored database" \
-    dc exec -T php php bin/console doctrine:schema:validate --skip-sync
+# Reads migration_versions with the application's own DATABASE_URL (the
+# schema validation above only checks the mapping, it never reads the data)
+check "the application user can read the restored database" \
+    dc exec -T php php bin/console doctrine:migrations:up-to-date
 check "the application answers again after the restore" test "$(status /login)" = 200
 
 # --- Persistence -------------------------------------------------------------
