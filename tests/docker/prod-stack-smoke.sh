@@ -52,18 +52,22 @@ trap cleanup EXIT
 
 db_password="$(head -c 18 /dev/urandom | base64 | tr -d '+/=')"
 
-cat > "${WORK_DIR}/stack.env" <<EOF
-APP_VERSION=${APP_VERSION}
-APP_ENV_FILE=${WORK_DIR}/app.env
-BACKUP_DIR=${WORK_DIR}/backups
-SITE_ADDRESS=:80
-HTTP_PUBLISH=127.0.0.1:${HTTP_PORT}
-HTTPS_PUBLISH=127.0.0.1:$((HTTP_PORT + 1))
-MARIADB_DATABASE=gestion_compte
-MARIADB_USER=gestion_compte
-MARIADB_PASSWORD=${db_password}
-MARIADB_ROOT_PASSWORD=${db_password}root
-EOF
+# The stack configuration, one NAME=value entry per element: the same entries
+# feed the env file (for compose) and the exports below, so a path containing
+# a space (TMPDIR="/tmp/smoke work") stays intact.
+stack_vars=(
+    "APP_VERSION=${APP_VERSION}"
+    "APP_ENV_FILE=${WORK_DIR}/app.env"
+    "BACKUP_DIR=${WORK_DIR}/backups"
+    "SITE_ADDRESS=:80"
+    "HTTP_PUBLISH=127.0.0.1:${HTTP_PORT}"
+    "HTTPS_PUBLISH=127.0.0.1:$((HTTP_PORT + 1))"
+    "MARIADB_DATABASE=gestion_compte"
+    "MARIADB_USER=gestion_compte"
+    "MARIADB_PASSWORD=${db_password}"
+    "MARIADB_ROOT_PASSWORD=${db_password}root"
+)
+printf '%s\n' "${stack_vars[@]}" > "${WORK_DIR}/stack.env"
 
 # The application configuration: the template, switched to production
 sed -e 's/^APP_ENV=.*/APP_ENV=prod/' \
@@ -77,10 +81,10 @@ chmod 0644 "${WORK_DIR}/app.env"
 # generated values, so that a variable inherited from the caller (an
 # APP_ENV_FILE pointing to a real instance, say) cannot override them. The
 # other stack variables fall back to their defaults.
-set -a
-# shellcheck source=/dev/null
-. "${WORK_DIR}/stack.env"
-set +a
+for entry in "${stack_vars[@]}"; do
+    # shellcheck disable=SC2163 # exporting the NAME=value entry is the point
+    export "${entry}"
+done
 unset CADDY_TRUSTED_PROXIES TZ FPM_MAX_CHILDREN PHP_MEMORY_LIMIT
 # Created here (not by Docker as root) so that cleanup can empty it
 mkdir "${WORK_DIR}/backups"
