@@ -186,14 +186,19 @@ cd /opt/gestion-compte
 f=gestion-compte-<date>.sql.gz
 
 # 1. Vérifier l'archive : une archive tronquée s'importerait à moitié sans erreur visible.
-#    Doit afficher "-- Dump completed on …" : sinon, s'arrêter là.
-sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"'
+#    Doit afficher "-- Dump completed on …" puis ARCHIVE OK : sinon, s'arrêter là.
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+    && echo "ARCHIVE OK" || echo "ARCHIVE INVALIDE"
 
 # 2. Arrêter l'application (la base reste démarrée)
 sudo docker compose stop web php cron
 
-# 3. Garder l'état actuel, au cas où (ignorer cette étape si la base est inutilisable)
-sudo docker compose exec -T -e f="avant-restauration-$(date +%F-%H%M).sql.gz" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"'
+# 3. Garder l'état actuel : l'étape 4 le détruit. Ne continuer que si ÉTAT ACTUEL GARDÉ s'affiche
+#    (si la base est inutilisable, il n'y a rien à garder : passer à l'étape 4 est alors un choix assumé).
+g=avant-restauration-$(date +%F-%H%M).sql.gz
+sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"' \
+    && sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+    && echo "ÉTAT ACTUEL GARDÉ : $g" || echo "SAUVEGARDE ÉCHOUÉE"
 
 # 4. Vider la base puis importer (pipefail : une erreur de décompression fait échouer l'import)
 sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
