@@ -205,9 +205,10 @@ check "a scheduled command runs (date arithmetic included)" \
 
 # --- Backups (the command of doc/install.serveur.docker.md) -----------------
 
-# backup [password-variable]: the documented dump, written inside the container
+# backup <password-variable> <name>: the documented dump, written inside the
+# container (the file name travels in $f, as in the guide)
 backup() {
-    dc exec -T database bash -o pipefail -c "umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p\"\$${1:-MARIADB_ROOT_PASSWORD}\" \"\$MARIADB_DATABASE\" | gzip > /backups/$2.sql.gz"
+    dc exec -T -e "f=$2.sql.gz" database bash -o pipefail -c "umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p\"\$$1\" \"\$MARIADB_DATABASE\" | gzip > \"/backups/\$f\""
 }
 # A complete dump ends with mariadb-dump's "Dump completed" trailer. Read from
 # the container: the dump is root-only (umask 077), as it holds personal data.
@@ -226,6 +227,39 @@ check "the dump is readable by its owner only" \
     test "$(dc exec -T database stat -c %a /backups/ok.sql.gz)" = 600
 # Wrong password (the user name): the pipeline must fail, not leave an empty .gz
 check "a failing dump makes the backup command fail" not backup MARIADB_USER broken
+
+# --- Restore (the procedure of doc/install.serveur.docker.md) ----------------
+
+# restore <file>: steps 1 to 5 of "Restaurer une sauvegarde", chained
+restore() {
+    dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+        && dc stop web php cron \
+        && backup MARIADB_ROOT_PASSWORD avant-restauration \
+        && dc exec -T -e "f=$1" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' \
+        && dc up --detach --wait --wait-timeout 300
+}
+# table_count <table>: 1 if the table exists in the application database, else 0
+# (prints nothing when the query itself fails, so that a comparison fails)
+table_count() {
+    dc exec -T -e "t=$1" database sh -c 'mariadb -N -uroot -p"$MARIADB_ROOT_PASSWORD" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = \"$MARIADB_DATABASE\" AND table_name = \"$t\""'
+}
+
+# A table created after the backup: a restore into the existing database
+# would leave it in place
+dc exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" -e "CREATE TABLE smoke_after_backup (id INT)"'
+if restore ok.sql.gz >"${WORK_DIR}/body" 2>&1; then
+    pass "the documented restore succeeds"
+else
+    tail -n 20 "${WORK_DIR}/body"
+    fail "the documented restore succeeds"
+fi
+check "the restore removes the tables created after the backup" \
+    test "$(table_count smoke_after_backup)" = 0
+check "the restore brings back the dumped tables" \
+    test "$(table_count migration_versions)" = 1
+check "the application user can use the restored database" \
+    dc exec -T php php bin/console doctrine:schema:validate --skip-sync
+check "the application answers again after the restore" test "$(status /login)" = 200
 
 # --- Persistence -------------------------------------------------------------
 
