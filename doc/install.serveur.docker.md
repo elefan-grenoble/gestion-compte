@@ -97,23 +97,30 @@ En cas de problème : `sudo docker compose ps` et `sudo docker compose logs <ser
 
 ## Mettre à jour
 
-Avant chaque mise à jour, lire les notes de version, puis lancer les commandes **une par une**, en vérifiant le résultat de la sauvegarde avant d'aller plus loin :
+Avant chaque mise à jour, lire les notes de version, puis procéder **par étapes**, en ne passant à la suivante que si la précédente s'est bien terminée.
 
-```shell
-cd /opt/gestion-compte
-# 1. Sauvegarde de la base (voir Sauvegardes). Si « SAUVEGARDE ÉCHOUÉE » s'affiche : s'arrêter là.
-sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +%F-%H%M).sql.gz' \
-    && sudo ls -lh backups/ || echo "SAUVEGARDE ÉCHOUÉE"
-# 2. Nouvelle version : APP_VERSION dans .env, et compose.yaml de cette version
-sudo nano .env
-sudo curl -fsSLo compose.yaml https://raw.githubusercontent.com/elefan-grenoble/gestion-compte/v<VERSION>/.docker/prod/compose.yaml
-# 3. Bascule et migrations
-sudo docker compose pull
-sudo docker compose up -d --wait
-sudo docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
-```
+1. **Sauvegarder la base**, avec la commande de [Sauvegardes](#sauvegardes). Ne continuer que si elle affiche `SAUVEGARDE OK` : un échec s'affiche `SAUVEGARDE ÉCHOUÉE`, et il ne faut alors rien changer.
+2. **Indiquer la nouvelle version** : `APP_VERSION` dans `.env` (sans le `v`).
 
-Retour arrière : remettre l'ancienne `APP_VERSION`, `sudo docker compose up -d`, et si des migrations ont été jouées, restaurer la sauvegarde (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde)).
+   ```shell
+   cd /opt/gestion-compte
+   sudo nano .env
+   ```
+
+3. **Basculer et migrer.** Les commandes sont chaînées : la première qui échoue arrête les suivantes. Le `compose.yaml` actuel est gardé pour un retour arrière.
+
+   ```shell
+   sudo cp compose.yaml compose.yaml.precedent \
+       && sudo curl -fsSLo compose.yaml https://raw.githubusercontent.com/elefan-grenoble/gestion-compte/v<VERSION>/.docker/prod/compose.yaml \
+       && sudo docker compose pull \
+       && sudo docker compose up -d --wait \
+       && sudo docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
+   ```
+
+**Retour arrière** : remettre l'ancienne `APP_VERSION` dans `.env` et l'ancien fichier (`sudo cp compose.yaml.precedent compose.yaml`), puis :
+
+* si aucune migration n'a été jouée : `sudo docker compose up -d --wait` ;
+* si des migrations ont été jouées, l'ancien code ne connaît pas le nouveau schéma : restaurer la sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
 
 Vérifier l'origine d'une image (facultatif, nécessite la CLI `gh`) :
 
@@ -138,13 +145,17 @@ Les commandes tournent sous l'utilisateur `www-data` des conteneurs : pas besoin
 
 Aucune sauvegarde automatique n'est incluse. La commande de sauvegarde de la base écrit le fichier **depuis le conteneur**, dans `backups/` (à côté de `compose.yaml`, réglable par `BACKUP_DIR`) : pas de redirection à faire en root sur l'hôte. Avec `pipefail`, elle échoue si `mariadb-dump` échoue, au lieu de laisser un fichier vide qui ressemble à une sauvegarde.
 
+Elle vérifie ensuite le fichier **dans le conteneur** (le même chemin que celui de la restauration, quel que soit `BACKUP_DIR`) : une sauvegarde complète se termine par une ligne `-- Dump completed`.
+
 ```shell
 cd /opt/gestion-compte
-sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +%F-%H%M).sql.gz' \
-    && sudo ls -lh backups/
+f=gestion-compte-$(date +%F-%H%M).sql.gz
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"' \
+    && sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+    && echo "SAUVEGARDE OK : $f" || echo "SAUVEGARDE ÉCHOUÉE"
 ```
 
-Une sauvegarde complète se termine par une ligne `-- Dump completed` : `sudo gunzip -c backups/<fichier> | tail -n 1`. Les fichiers ne sont lisibles que par root (`umask 077`) : ils contiennent les données personnelles des membres et les empreintes de mots de passe.
+Les fichiers ne sont lisibles que par root (`umask 077`) : ils contiennent les données personnelles des membres et les empreintes de mots de passe.
 
 Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`), en échappant les `%` :
 
@@ -163,19 +174,35 @@ Copier ensuite `backups/` hors du serveur : une sauvegarde sur la même machine 
 
 ### Restaurer une sauvegarde
 
-D'abord vérifier le fichier : une archive tronquée s'importerait à moitié sans erreur visible.
+Une restauration **remplace** la base : les données écrites depuis la sauvegarde sont perdues. Deux précautions en découlent :
+
+* l'application est **arrêtée** pendant l'opération : sinon des requêtes ou des tâches planifiées écriraient dans une base à moitié restaurée, ou verraient leurs écritures écrasées ;
+* la base est **vidée** avant l'import : importer par-dessus laisserait en place les tables créées par une migration postérieure à la sauvegarde, et la migration suivante échouerait en voulant les recréer.
+
+Avec `f` le fichier à restaurer (dans `backups/`), lancer les commandes **une par une** :
 
 ```shell
 cd /opt/gestion-compte
 f=gestion-compte-<date>.sql.gz
-sudo gzip -t "backups/$f" && sudo gunzip -c "backups/$f" | tail -n 1   # doit afficher "-- Dump completed on …"
+
+# 1. Vérifier l'archive : une archive tronquée s'importerait à moitié sans erreur visible.
+#    Doit afficher "-- Dump completed on …" : sinon, s'arrêter là.
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"'
+
+# 2. Arrêter l'application (la base reste démarrée)
+sudo docker compose stop web php cron
+
+# 3. Garder l'état actuel, au cas où (ignorer cette étape si la base est inutilisable)
+sudo docker compose exec -T -e f="avant-restauration-$(date +%F-%H%M).sql.gz" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"'
+
+# 4. Vider la base puis importer (pipefail : une erreur de décompression fait échouer l'import)
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+
+# 5. Relancer l'application, seulement si l'import s'est bien terminé
+sudo docker compose up -d --wait
 ```
 
-Puis importer, depuis le conteneur (`pipefail` : une erreur de décompression fait échouer l'import) :
-
-```shell
-sudo docker compose exec -T database bash -o pipefail -c "gunzip -c /backups/$f | mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\" \"\$MARIADB_DATABASE\""
-```
+Si l'import échoue, la base est vide ou partielle : ne pas relancer l'application, corriger la cause (le message d'erreur de `mariadb`) et reprendre à l'étape 4.
 
 ## Derrière un proxy existant
 
