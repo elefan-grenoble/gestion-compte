@@ -75,23 +75,36 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    ```shell
    sudo docker compose exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" -e "SELECT COUNT(*) FROM membership; SELECT COUNT(*) FROM shift; SELECT MAX(id) FROM shift;"'
    ```
-3. Copier les fichiers envoyés (logos de services, images d'événements) :
+3. Copier les fichiers envoyés (logos de services, images d'événements). Le tube est lancé par `bash -o pipefail` : si la création de l'archive échoue (fichier illisible, connexion coupée), la commande échoue au lieu de laisser une copie partielle qui a l'air réussie.
 
    * **même serveur** :
 
      ```shell
-     sudo tar -C /var/www/gestion-compte/public/uploads -c . \
-         | sudo docker compose run --rm --no-deps -T php tar -C public/uploads -x
+     sudo bash -o pipefail -c 'tar -C /var/www/gestion-compte/public/uploads -c . \
+         | docker compose run --rm --no-deps -T php tar -C public/uploads -x' \
+         && echo "COPIE TERMINÉE"
      ```
 
    * **nouveau serveur** : l'archive est créée sur l'ancien serveur et extraite sur le nouveau (depuis le nouveau serveur, `ancien` étant l'ancien serveur, avec un compte qui peut lire les fichiers) :
 
      ```shell
-     ssh ancien 'tar -C /var/www/gestion-compte/public/uploads -c .' \
-         | sudo docker compose run --rm --no-deps -T php tar -C public/uploads -x
+     bash -o pipefail -c "ssh ancien 'tar -C /var/www/gestion-compte/public/uploads -c .' \
+         | sudo docker compose run --rm --no-deps -T php tar -C public/uploads -x" \
+         && echo "COPIE TERMINÉE"
      ```
 
-   L'extraction se fait dans le conteneur, en `www-data` : les droits sont corrects d'office.
+   L'extraction se fait dans le conteneur, en `www-data` : les droits sont corrects d'office. Ne continuer que si `COPIE TERMINÉE` s'affiche, puis **comparer** la liste des fichiers (taille et chemin) des deux côtés : la commande liste les différences, et affiche `COPIE IDENTIQUE` s'il n'y en a pas. Pendant la répétition, l'ancienne installation reste en service : un écart sur des fichiers récents est normal. À la bascule, les écritures sont coupées et il ne doit plus y en avoir.
+
+   ```shell
+   # même serveur
+   diff <(sudo find /var/www/gestion-compte/public/uploads -type f -printf '%s %P\n' | sort) \
+        <(sudo docker compose run --rm --no-deps -T php find public/uploads -type f -printf '%s %P\n' | sort) \
+       && echo "COPIE IDENTIQUE"
+   # nouveau serveur : la liste de l'ancien serveur vient de ssh
+   diff <(ssh ancien "find /var/www/gestion-compte/public/uploads -type f -printf '%s %P\n'" | sort) \
+        <(sudo docker compose run --rm --no-deps -T php find public/uploads -type f -printf '%s %P\n' | sort) \
+       && echo "COPIE IDENTIQUE"
+   ```
 4. Démarrer l'application, **sans le service `cron`** (les tâches planifiées tournent encore sur l'ancienne installation), et jouer les migrations :
 
    ```shell
