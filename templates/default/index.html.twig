@@ -208,6 +208,16 @@
 </div>
 {% endblock %}
 
+{% block beforecontainer %}
+    {% if reregistrationMessage | trim %}
+        <div class="row">
+            <div class="col s12">
+                <div class="card-panel teal warning lighten-1 white-text">{{ reregistrationMessage | markdown | raw }}</div>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
 {% block aftercontainer %}
 <div class="center-align">
     <img class="responsive-img" src="{{ asset("build/images/cute-elefan.png") }}" alt="elefan" height="50px"/>

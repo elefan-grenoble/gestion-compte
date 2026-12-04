@@ -2,7 +2,6 @@
 
 namespace App\Tests\Functional\Controller;
 
-use App\Controller\DefaultController;
 use App\Entity\DynamicContent;
 use App\Entity\Membership;
 use App\Service\MembershipService;
@@ -18,73 +17,37 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  */
 class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
 {
-    /** The text of the "warning" flash messages (CssSelector is not installed). */
-    private const WARNING_BANNERS = "//div[contains(concat(' ', normalize-space(@class), ' '), ' card-panel ')"
-        . " and contains(concat(' ', normalize-space(@class), ' '), ' warning ')]/span";
-
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
         static::loadFixtures(['period']);
     }
 
-    public function testTheDefaultContentGivesTheFormerMessage(): void
+    public function testTheContentIsShownWithItsVariables(): void
     {
         $client = static::createClient();
         $member = $this->aMembershipExpiringSoon();
-        $this->setContent(DefaultController::REREGISTRATION_MESSAGE_DEFAULT);
+        $this->setContent('Plus que **{{ remainingDays }} jours**.');
 
-        $warnings = $this->homeWarnings($client, $member);
-
-        $currency = $client->getContainer()->getParameter('local_currency_name');
-        $this->assertContains(
-            'Ton adhésion expire dans ' . $this->remainingDays($member) . " jours.\n"
-            . 'Tu peux ré-adhérer en ligne par carte bancaire ou bien au bureau des membres par chèque, espèce ou ' . $currency . '.',
-            $warnings
-        );
+        $this->assertSame('Plus que <strong>' . $this->remainingDays($member) . ' jours</strong>.', $this->banner($client, $member));
     }
 
-    public function testTheMessageFollowsTheEditedContent(): void
-    {
-        $client = static::createClient();
-        $member = $this->aMembershipExpiringSoon();
-        $this->setContent("Plus que **{{ remainingDays }} jours** avant le {{ expirationDate|date('d/m/Y') }} !");
-
-        $html = $this->homeWarningsHtml($client, $member);
-
-        $expire = static::$container->get(MembershipService::class)->getExpire($member);
-        $this->assertContains(
-            'Plus que <strong>' . $this->remainingDays($member) . ' jours</strong> avant le ' . $expire->format('d/m/Y') . ' !',
-            $html
-        );
-    }
-
-    public function testAnEmptyContentShowsNoMessage(): void
+    public function testAnEmptyContentShowsNoBanner(): void
     {
         $client = static::createClient();
         $member = $this->aMembershipExpiringSoon();
         $this->setContent('');
 
-        $warnings = $this->homeWarnings($client, $member);
-
-        $this->assertSame(200, $client->getResponse()->getStatusCode());
-        $this->assertSame([], array_values(array_filter($warnings, function (string $warning) {
-            return false !== strpos($warning, 'expire dans');
-        })));
+        $this->assertNull($this->banner($client, $member));
     }
 
-    public function testAContentThatCannotBeRenderedFallsBackToTheDefaultMessage(): void
+    public function testAnInvalidContentFallsBackToTheDefaultMessage(): void
     {
         $client = static::createClient();
         $member = $this->aMembershipExpiringSoon();
         $this->setContent('Plus que {{ remainingDays jours');
 
-        $warnings = $this->homeWarnings($client, $member);
-
-        $this->assertSame(200, $client->getResponse()->getStatusCode());
-        $this->assertCount(1, array_filter($warnings, function (string $warning) use ($member) {
-            return false !== strpos($warning, 'Ton adhésion expire dans ' . $this->remainingDays($member) . ' jours.');
-        }));
+        $this->assertStringContainsString('Ton adhésion expire dans ' . $this->remainingDays($member) . ' jours.', $this->banner($client, $member));
     }
 
     private function aMembershipExpiringSoon(): Membership
@@ -101,39 +64,24 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
     private function setContent(string $content): void
     {
         $em = static::entityManager();
-        foreach ($em->getRepository(DynamicContent::class)->findBy(['code' => DefaultController::REREGISTRATION_MESSAGE_CODE]) as $dynamicContent) {
+        foreach ($em->getRepository(DynamicContent::class)->findBy(['code' => 'REREGISTRATION_MESSAGE']) as $dynamicContent) {
             $dynamicContent->setContent($content);
         }
         $em->flush();
     }
 
     /**
-     * Text of the warning banners on the home page of the member.
-     *
-     * @return string[]
+     * HTML inside the paragraph of the re-registration banner, null without banner.
      */
-    private function homeWarnings(KernelBrowser $client, Membership $member): array
+    private function banner(KernelBrowser $client, Membership $member): ?string
     {
         static::logIn($client, $member->getMainBeneficiary()->getUser());
         $crawler = $client->request('GET', '/');
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
 
-        return $crawler->filterXPath(self::WARNING_BANNERS)->each(function ($node) {
-            return trim($node->text(null, false));
-        });
-    }
+        // the card-panel of the banner is the only one with white-text (the flash messages put it on a span)
+        $banner = $crawler->filterXPath("//div[contains(@class, 'card-panel') and contains(@class, 'white-text')]/p");
 
-    /**
-     * HTML of the warning banners on the home page of the member.
-     *
-     * @return string[]
-     */
-    private function homeWarningsHtml(KernelBrowser $client, Membership $member): array
-    {
-        static::logIn($client, $member->getMainBeneficiary()->getUser());
-        $crawler = $client->request('GET', '/');
-
-        return $crawler->filterXPath(self::WARNING_BANNERS)->each(function ($node) {
-            return trim($node->html());
-        });
+        return $banner->count() > 0 ? trim($banner->first()->html()) : null;
     }
 }

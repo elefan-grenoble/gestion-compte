@@ -30,7 +30,7 @@ final class Version20261204120000 extends AbstractMigration
                 'Message de ré-adhésion',
                 'Bandeau d\'accueil quand l\'adhésion expire dans moins de 28 jours (vide : aucun bandeau). '
                 . 'Variables : {{ remainingDays }}, {{ expirationDate|date_fr_long }}',
-                "Ton adhésion expire dans {{ remainingDays }} jours.\n"
+                "Ton adhésion expire dans {{ remainingDays }} jours.\n\n"
                 . 'Tu peux ré-adhérer en ligne par carte bancaire ou bien au bureau des membres par chèque, espèce ou {{ local_currency_name }}.',
             ]
         );
