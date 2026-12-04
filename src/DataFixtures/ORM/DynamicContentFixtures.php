@@ -36,6 +36,13 @@ class DynamicContentFixtures extends Fixture implements OrderedFixtureInterface,
             'content' => '<p>Passez votre carte membre</p>',
         ],
         [
+            'code' => 'REREGISTRATION_MESSAGE',
+            'name' => 'Message de ré-adhésion',
+            'type' => 'general',
+            'description' => 'Bandeau affiché sur la page d\'accueil d\'un membre dont l\'adhésion expire dans moins de 28 jours',
+            'content' => "Ton adhésion expire dans {{ remainingDays }} jours.\nTu peux ré-adhérer en ligne par carte bancaire ou bien au bureau des membres par chèque, espèce ou {{ local_currency_name }}.",
+        ],
+        [
             'code' => 'PRE_MEMBERSHIP_EMAIL',
             'name' => 'Email pré-adhésion',
             'type' => 'email',

@@ -9,6 +9,8 @@ use App\Providers\Helloasso\HelloassoPaymentHandler;
 use App\Service\MembershipService;
 use App\Service\ShiftService;
 use App\Twig\Extension\AppExtension;
+use Michelf\Markdown;
+use Psr\Log\LoggerInterface;
 use Psr\Http\Client\ClientExceptionInterface;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -20,13 +22,25 @@ use App\Entity\Event;
 use App\Entity\Shift;
 use App\Entity\SocialNetwork;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Twig\Error\Error as TwigError;
 
 class DefaultController extends AbstractController
 {
     /**
+     * Dynamic content of the message shown to a member whose membership expires soon.
+     */
+    public const REREGISTRATION_MESSAGE_CODE = 'REREGISTRATION_MESSAGE';
+
+    /**
+     * Used when the dynamic content is missing or cannot be rendered.
+     */
+    public const REREGISTRATION_MESSAGE_DEFAULT = "Ton adhésion expire dans {{ remainingDays }} jours.\n"
+        . 'Tu peux ré-adhérer en ligne par carte bancaire ou bien au bureau des membres par chèque, espèce ou {{ local_currency_name }}.';
+
+    /**
      * @Route("/", name="homepage")
      */
-    public function indexAction(Request $request, MembershipService $membership_service, ShiftService $shift_service)
+    public function indexAction(Request $request, MembershipService $membership_service, ShiftService $shift_service, LoggerInterface $logger)
     {
         $first = null;
         $em = $this->getDoctrine()->getManager();
@@ -82,13 +96,10 @@ class DefaultController extends AbstractController
                         if ($remainingDays < 0) {
                             $this->addFlash('error', 'Oups, ton adhésion a expiré il y a ' . $remainder->format('%a jours') . '... n\'oublie pas de ré-adhérer !');
                         } else {
-                            $this->addFlash(
-                                'warning',
-                                'Ton adhésion expire dans ' . $remainingDays . ' jours.<br>'
-                                . 'Tu peux ré-adhérer en ligne par carte bancaire ou bien au bureau des membres par chèque, espèce ou '
-                                . $this->getParameter('local_currency_name')
-                                . '.'
-                            );
+                            $message = $this->reregistrationMessage($membership, $remainingDays, $membership_service->getExpire($membership), $logger);
+                            if ($message !== null) {
+                                $this->addFlash('warning', $message);
+                            }
                         }
                     }
                 } elseif ($membership->getRegistrations()->count() <= 0) {
@@ -119,6 +130,46 @@ class DefaultController extends AbstractController
             'dynamicContentTop' => $dynamicContentTop,
             'dynamicContentBottom' => $dynamicContentBottom,
         ]);
+    }
+
+    /**
+     * The message shown to a member whose membership expires soon, written in
+     * the dynamic content REREGISTRATION_MESSAGE (Twig then Markdown).
+     *
+     * Null when the content is empty: nothing is shown.
+     */
+    private function reregistrationMessage(Membership $membership, int $remainingDays, ?\DateTime $expirationDate, LoggerInterface $logger): ?string
+    {
+        $dynamicContent = $this->getDoctrine()->getRepository(DynamicContent::class)->findOneBy(['code' => self::REREGISTRATION_MESSAGE_CODE]);
+        $content = $dynamicContent ? trim((string) $dynamicContent->getContent()) : self::REREGISTRATION_MESSAGE_DEFAULT;
+        if ($content === '') {
+            return null;
+        }
+
+        $twig = $this->container->get('twig');
+        $variables = [
+            'remainingDays' => $remainingDays,
+            'expirationDate' => $expirationDate,
+            'membership' => $membership,
+        ];
+
+        try {
+            $text = $twig->render($twig->createTemplate($content), $variables);
+        } catch (TwigError $e) {
+            // a mistake in the content must not hide the reminder
+            $logger->error('Dynamic content ' . self::REREGISTRATION_MESSAGE_CODE . ' cannot be rendered: ' . $e->getMessage());
+            $text = $twig->render($twig->createTemplate(self::REREGISTRATION_MESSAGE_DEFAULT), $variables);
+        }
+
+        $html = trim(Markdown::defaultTransform($text));
+        // the flash keeps line breaks (white-space: pre-line): drop the ones around blocks
+        $html = preg_replace('#\s*(</?(?:p|ul|ol|li|h[1-6]|blockquote|pre|hr)\b[^>]*>)\s*#', '$1', $html);
+        // a single paragraph looks like the other flash messages without its <p>
+        if (preg_match('#^<p>((?:(?!</?p>).)*)</p>$#s', $html, $matches)) {
+            $html = $matches[1];
+        }
+
+        return $html;
     }
 
     public function footerAction()
