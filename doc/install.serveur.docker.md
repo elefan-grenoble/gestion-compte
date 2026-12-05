@@ -14,7 +14,7 @@ Internet ──443/80──> web (Caddy, TLS) ──FastCGI──> php (php-fpm)
 | `cron` | même image que `php` | Tâches planifiées (`.docker/prod/crontab`) |
 | `database` | `mariadb:10.11.19` (épinglée par digest dans `compose.yaml`) | Base de données, jamais exposée hors de la stack |
 
-Les données persistantes sont dans des volumes Docker : base (`db_data`), fichiers envoyés (`uploads`), sessions (`sessions`, pour que les membres ne soient pas déconnectés à chaque mise à jour), journaux (`logs`), miniatures (`media_cache`) et certificats (`caddy_data`). Les sauvegardes de la base sont écrites dans le dossier `backups/`, à côté de `compose.yaml`.
+Les données persistantes sont dans des volumes Docker : base (`db_data`), fichiers envoyés (`uploads`), sessions (`sessions`, pour que les membres ne soient pas déconnectés à chaque mise à jour), journaux (`logs`), miniatures (`media_cache`) et certificats (`caddy_data`). Les sauvegardes de la base sont écrites dans le dossier `backups/`, à côté de `compose.yaml` (réglable par `BACKUP_DIR`).
 
 Vous migrez une installation existante sans Docker ? Suivez plutôt la [procédure de migration](migration.baremetal-docker.md), qui reprend cette page.
 
@@ -49,6 +49,7 @@ Deux fichiers de configuration, à ne pas confondre :
 sudo cp .env.dist .env && sudo chmod 600 .env
 sudo nano .env
 # Sauvegardes : données personnelles des membres, lisibles par root seulement
+# (si vous définissez BACKUP_DIR dans .env, créer ce dossier-là, avec les mêmes droits)
 sudo mkdir -m 700 backups
 ```
 
@@ -119,12 +120,12 @@ Avant chaque mise à jour, lire les notes de version, puis procéder **par étap
        && sudo docker compose up -d --wait
    ```
 
-   Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, `web` et `cron` restent arrêtés : appliquer le retour arrière ci-dessous.
+   Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, les suivantes ne sont pas lancées. À partir de `stop`, `web` et `cron` restent alors arrêtés : le site est coupé jusqu'au retour arrière ci-dessous, ou jusqu'à la correction de la cause suivie d'un `sudo docker compose up -d --wait`.
 
 **Retour arrière** : remettre l'ancienne `APP_VERSION` dans `.env` et l'ancien fichier (`sudo cp compose.yaml.precedent compose.yaml`), puis :
 
-* si aucune migration n'a été jouée : `sudo docker compose up -d --wait` ;
-* si des migrations ont été jouées, l'ancien code ne connaît pas le nouveau schéma : restaurer la sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
+* si la commande `migrate` n'a **pas été lancée** (l'échec vient de `cp`, `curl`, `pull` ou du démarrage de `php`) : `sudo docker compose up -d --wait` ;
+* si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
 
 Vérifier l'origine d'une image (facultatif, nécessite la CLI `gh`) :
 
@@ -167,7 +168,7 @@ Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`
 30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +\%F).sql.gz' && find backups/ -name '*.sql.gz' -mtime +30 -delete
 ```
 
-Les fichiers envoyés (logos, images d'événements) :
+Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `/opt/gestion-compte/backups` par sa valeur) :
 
 ```shell
 sudo docker run --rm -v gestion-compte_uploads:/uploads:ro -v /opt/gestion-compte/backups:/backups alpine \
@@ -183,7 +184,7 @@ Une restauration **remplace** la base : les données écrites depuis la sauvegar
 * l'application est **arrêtée** pendant l'opération : sinon des requêtes ou des tâches planifiées écriraient dans une base à moitié restaurée, ou verraient leurs écritures écrasées ;
 * la base est **vidée** avant l'import : importer par-dessus laisserait en place les tables créées par une migration postérieure à la sauvegarde, et la migration suivante échouerait en voulant les recréer.
 
-Avec `f` le fichier à restaurer (dans `backups/`), lancer les commandes **une par une** :
+Avec `f` le fichier à restaurer (dans le dossier des sauvegardes), lancer les commandes **une par une** :
 
 ```shell
 cd /opt/gestion-compte
