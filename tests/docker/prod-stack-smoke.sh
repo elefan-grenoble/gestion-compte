@@ -30,7 +30,9 @@ check() { # check <description> <command...>
 }
 not() { ! "$@"; }
 
-WORK_DIR="$(mktemp -d)"
+# An empty WORK_DIR (mktemp failing, TMPDIR missing) would send every path below
+# to the root of the filesystem, and the cleanup would glob there: stop first
+WORK_DIR="$(mktemp -d)" && [ -d "${WORK_DIR}" ] || { printf 'cannot create a temporary directory (TMPDIR=%s)\n' "${TMPDIR:-unset}" >&2; exit 1; }
 readonly WORK_DIR
 readonly PROJECT="gcsmoke$$"
 readonly HTTP_PORT="$((20000 + RANDOM % 20000))"
@@ -272,10 +274,28 @@ check "the application user can read the restored database" \
     dc exec -T php php bin/console doctrine:migrations:up-to-date
 check "the application answers again after the restore" test "$(status /login)" = 200
 
+# --- Update (the sequence of "Mettre à jour", without the download steps) ----
+
+# web and cron stay down while the schema migrates, so that the new code never
+# serves a request on the old schema
+update_stack() {
+    dc stop web cron \
+        && dc up --detach --wait --wait-timeout 300 php \
+        && dc exec -T php php bin/console doctrine:migrations:migrate --no-interaction \
+        && dc up --detach --wait --wait-timeout 300
+}
+check "the documented update sequence succeeds" update_stack
+check "web and cron run again after the update" \
+    test "$(dc ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "cron database php web "
+check "the application answers after the update" test "$(status /login)" = 200
+
 # --- Persistence -------------------------------------------------------------
 
 dc exec -T php sh -c 'mkdir -p var/sessions/prod && printf x > var/sessions/prod/sess_smoke'
-dc up --detach --wait --force-recreate php >/dev/null 2>&1
+# A failed recreation would leave the original container, and its session
+# file, in place: the persistence check below would pass without proving anything
+check "the php container is recreated" \
+    dc up --detach --wait --force-recreate php
 check "sessions survive a php container recreation" \
     dc exec -T php test -f var/sessions/prod/sess_smoke
 
