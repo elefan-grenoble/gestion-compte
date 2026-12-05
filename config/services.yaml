@@ -81,6 +81,7 @@ parameters:
   env(REMEMBER_ME_LIFETIME): '2592000'
   env(SESSION_COOKIE_LIFETIME): '0'
   env(SESSION_GC_MAXLIFETIME): '3600'
+  env(OPENING_HOUR_USE_SHIFTS_IN_OPEN_CLOSED_HEADER): 'false'
 
   images_tmp_dir: '%kernel.project_dir%/web/tmp'
   locale: fr_FR.UTF8
