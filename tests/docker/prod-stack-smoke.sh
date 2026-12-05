@@ -281,6 +281,7 @@ check "the application answers again after the restore" test "$(status /login)" 
 update_stack() {
     dc stop web cron \
         && dc up --detach --wait --wait-timeout 300 php \
+        && [ "$(dc ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "database php " ] \
         && dc exec -T php php bin/console doctrine:migrations:migrate --no-interaction \
         && dc up --detach --wait --wait-timeout 300
 }
