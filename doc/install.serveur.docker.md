@@ -113,9 +113,13 @@ Avant chaque mise à jour, lire les notes de version, puis procéder **par étap
    sudo cp compose.yaml compose.yaml.precedent \
        && sudo curl -fsSLo compose.yaml https://raw.githubusercontent.com/elefan-grenoble/gestion-compte/v<VERSION>/.docker/prod/compose.yaml \
        && sudo docker compose pull \
-       && sudo docker compose up -d --wait \
-       && sudo docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
+       && sudo docker compose stop web cron \
+       && sudo docker compose up -d --wait php \
+       && sudo docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction \
+       && sudo docker compose up -d --wait
    ```
+
+   Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, `web` et `cron` restent arrêtés : appliquer le retour arrière ci-dessous.
 
 **Retour arrière** : remettre l'ancienne `APP_VERSION` dans `.env` et l'ancien fichier (`sudo cp compose.yaml.precedent compose.yaml`), puis :
 
