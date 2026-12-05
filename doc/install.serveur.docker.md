@@ -157,7 +157,7 @@ sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; m
 
 Les fichiers ne sont lisibles que par root (`umask 077`) : ils contiennent les données personnelles des membres et les empreintes de mots de passe.
 
-Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`), en échappant les `%` :
+Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`), en échappant les `%`. Si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` dans le `find` par ce dossier : la rétention doit s'appliquer au dossier réellement monté sur `/backups`, sinon les dumps s'accumulent jusqu'à remplir le disque :
 
 ```
 30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +\%F).sql.gz' && find backups/ -name '*.sql.gz' -mtime +30 -delete
@@ -170,7 +170,7 @@ sudo docker run --rm -v gestion-compte_uploads:/uploads:ro -v /opt/gestion-compt
     sh -c 'umask 077; tar -czf /backups/gestion-compte-uploads-$(date +%F).tar.gz -C /uploads .'
 ```
 
-Copier ensuite `backups/` hors du serveur : une sauvegarde sur la même machine ne protège pas d'une panne de disque.
+Copier ensuite le dossier des sauvegardes (`backups/`, ou `BACKUP_DIR` s'il est défini dans `.env`) hors du serveur : une sauvegarde sur la même machine ne protège pas d'une panne de disque.
 
 ### Restaurer une sauvegarde
 
