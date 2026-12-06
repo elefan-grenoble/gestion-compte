@@ -24,9 +24,14 @@ final class SettingsManager
         $this->repo = $em->getRepository(Setting::class);
     }
 
-    public function get(string $key, ?string $default = null)
+    /**
+     * @param mixed $default used when the setting is neither saved nor in Setting::DEFAULTS
+     *
+     * @return mixed
+     */
+    public function get(string $key, $default = null)
     {
-        return $this->all()[$key] ?? $default ?? Setting::DEFAULTS[$key];
+        return $this->all()[$key] ?? $default ?? Setting::DEFAULTS[$key] ?? null;
     }
 
     public function set(string $key, string $value): void
@@ -40,7 +45,6 @@ final class SettingsManager
 
     /**
      * @param array<string, mixed> $settings
-     * @return void
      */
     public function setAll(array $settings): void
     {
@@ -50,10 +54,24 @@ final class SettingsManager
     }
 
     /**
-     * @return array<string, ?string>
+     * Settings saved in the database only.
+     *
+     * @return array<string, mixed>
      */
     public function all(): array
     {
         return $this->cache->get('settings.all', fn() => $this->repo->findAllAsKeyValue());
+    }
+
+    /**
+     * Value used by the application for every setting: the saved one, else the default.
+     *
+     * @return array<string, mixed>
+     */
+    public function values(): array
+    {
+        $saved = array_filter($this->all(), fn($value) => null !== $value);
+
+        return array_merge(Setting::DEFAULTS, $saved);
     }
 }
