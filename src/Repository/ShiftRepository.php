@@ -101,8 +101,6 @@ class ShiftRepository extends EntityRepository
                 ->leftJoin('b.formations', 'bf')
                 ->addSelect('bf')
             ;
-            // ->leftJoin('b.shifts', 'bs')  // for Beneficiary.isNew()
-            // ->addSelect('bs');
         }
 
         $qb->orderBy('s.start', 'ASC');
