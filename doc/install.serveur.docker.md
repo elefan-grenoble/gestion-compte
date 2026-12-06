@@ -14,7 +14,7 @@ Internet ──443/80──> web (Caddy, TLS) ──FastCGI──> php (php-fpm)
 | `cron` | même image que `php` | Tâches planifiées (`.docker/prod/crontab`) |
 | `database` | `mariadb:10.11.19` (épinglée par digest dans `compose.yaml`) | Base de données, jamais exposée hors de la stack |
 
-Les données persistantes sont dans des volumes Docker : base (`db_data`), fichiers envoyés (`uploads`), sessions (`sessions`, pour que les membres ne soient pas déconnectés à chaque mise à jour), journaux (`logs`), miniatures (`media_cache`) et certificats (`caddy_data`). Les sauvegardes de la base sont écrites dans le dossier `backups/`, à côté de `compose.yaml` (réglable par `BACKUP_DIR`).
+Les données persistantes sont dans des volumes Docker : base (`db_data`), fichiers envoyés (`uploads`), sessions (`sessions`, pour que les membres ne soient pas déconnectés à chaque mise à jour), journaux (`logs`), miniatures (`media_cache`) et certificats (`caddy_data`). Les sauvegardes de la base sont écrites dans le dossier `backups/`, à côté de `compose.yaml` (réglable par `BACKUP_DIR`, avec un chemin **sans espace** : les guides ne le protègent pas partout).
 
 Vous migrez une installation existante sans Docker ? Suivez plutôt la [procédure de migration](migration.baremetal-docker.md), qui reprend cette page.
 
@@ -123,14 +123,14 @@ Avant chaque mise à jour, lire les notes de version, puis procéder **par étap
    Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, les suivantes ne sont pas lancées. Tant que la dernière n'a pas abouti, `web` reste arrêté (ou en échec) : le site est coupé. Selon l'endroit de l'échec :
 
 * **Ne pas relancer un simple `sudo docker compose up -d --wait`** tant que `migrate` n'a pas réussi : il démarrerait `web` et `cron` avec le nouveau code sur l'ancien schéma, ce que cette chaîne évite. Seule exception : le retour arrière ci-dessous, qui remet d'abord l'ancienne version.
-* **L'échec précède `migrate`** (`cp`, `curl`, `pull`, `stop` ou démarrage de `php`) : corriger la cause, puis reprendre la chaîne **à partir de la commande qui a échoué**.
-* **`migrate` a échoué ou a été interrompue** (connexion coupée, par exemple) : retour arrière ci-dessous, avec restauration.
+* **L'échec précède `migrate`** (`cp`, `curl`, `pull`, `stop` ou démarrage de `php`) : corriger la cause, puis reprendre la chaîne **à partir de la commande qui a échoué**. Si l'échec précède `stop` (`cp`, `curl` ou `pull`), `web` et `cron` tournent encore et écrivent : la sauvegarde de l'étape 1 devient périmée, et une restauration ultérieure effacerait ces écritures. Avant de reprendre, arrêter l'application (`sudo docker compose stop web cron`) puis **refaire l'étape 1**.
+* **`migrate` a échoué ou a été interrompue** (connexion coupée, par exemple) : retour arrière ci-dessous, avec restauration. Vérifier d'abord que la chaîne initiale est bien terminée : dans `tmux` ou `screen`, ou si la connexion s'est coupée sans tuer la session, elle peut continuer et son dernier `up -d --wait` démarrerait `web` et `cron` pendant la restauration (`ps aux | grep 'docker compose'` ne doit plus rien montrer).
 * **Seule la dernière commande échoue** (`web` ne devient pas sain), donc `migrate` a réussi et le schéma est à jour : `sudo docker compose ps` pour voir ce qui tourne, corriger la cause, puis relancer `sudo docker compose up -d --wait`. `cron` ne dépend que de la base : il peut déjà tourner pendant que `web` est en échec. Pour renoncer à ce stade, le retour arrière ci-dessous (avec restauration) s'applique aussi.
 
 **Retour arrière** : remettre l'ancienne `APP_VERSION` dans `.env` et l'ancien fichier (`sudo cp compose.yaml.precedent compose.yaml`), puis :
 
 * si la commande `migrate` n'a **pas été lancée** (l'ancien code retrouve l'ancien schéma) : `sudo docker compose up -d --wait` ;
-* si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
+* si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la dernière sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
 
 Vérifier l'origine d'une image (facultatif, nécessite la CLI `gh`) :
 
