@@ -6,6 +6,7 @@ Elle se déroule en trois temps : **préparation** sans toucher à la production
 
 Dans les commandes, on suppose :
 
+* `backups/` désigne le dossier des sauvegardes de la stack, à côté de `compose.yaml` (`/opt/gestion-compte/backups`). Si `BACKUP_DIR` est défini dans `.env`, c'est ce dossier qu'il faut lire partout où ce guide écrit `backups/` ;
 * l'ancienne installation dans `/var/www/gestion-compte` et sa base nommée `gestion_compte` (à adapter) ;
 * la nouvelle stack dans `/opt/gestion-compte` ;
 * la **même version** de l'application des deux côtés. Mettre à jour l'ancienne installation avant de migrer, ou migrer vers la même version puis mettre à jour : ne pas faire les deux à la fois.
