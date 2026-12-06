@@ -120,11 +120,16 @@ Avant chaque mise à jour, lire les notes de version, puis procéder **par étap
        && sudo docker compose up -d --wait
    ```
 
-   Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, les suivantes ne sont pas lancées. À partir de `stop`, `web` et `cron` restent alors arrêtés : le site est coupé jusqu'au retour arrière ci-dessous, ou jusqu'à la correction de la cause suivie d'un `sudo docker compose up -d --wait`.
+   Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, les suivantes ne sont pas lancées. Tant que la dernière n'a pas abouti, `web` reste arrêté (ou en échec) : le site est coupé. Selon l'endroit de l'échec :
+
+* **Ne pas relancer un simple `sudo docker compose up -d --wait`** tant que `migrate` n'a pas réussi : il démarrerait `web` et `cron` avec le nouveau code sur l'ancien schéma, ce que cette chaîne évite. Seule exception : le retour arrière ci-dessous, qui remet d'abord l'ancienne version.
+* **L'échec précède `migrate`** (`cp`, `curl`, `pull`, `stop` ou démarrage de `php`) : corriger la cause, puis reprendre la chaîne **à partir de la commande qui a échoué**.
+* **`migrate` a échoué ou a été interrompue** (connexion coupée, par exemple) : retour arrière ci-dessous, avec restauration.
+* **Seule la dernière commande échoue** (`web` ne devient pas sain), donc `migrate` a réussi et le schéma est à jour : `sudo docker compose ps` pour voir ce qui tourne, corriger la cause, puis relancer `sudo docker compose up -d --wait`. `cron` ne dépend que de la base : il peut déjà tourner pendant que `web` est en échec. Pour renoncer à ce stade, le retour arrière ci-dessous (avec restauration) s'applique aussi.
 
 **Retour arrière** : remettre l'ancienne `APP_VERSION` dans `.env` et l'ancien fichier (`sudo cp compose.yaml.precedent compose.yaml`), puis :
 
-* si la commande `migrate` n'a **pas été lancée** (l'échec vient de `cp`, `curl`, `pull` ou du démarrage de `php`) : `sudo docker compose up -d --wait` ;
+* si la commande `migrate` n'a **pas été lancée** (l'ancien code retrouve l'ancien schéma) : `sudo docker compose up -d --wait` ;
 * si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
 
 Vérifier l'origine d'une image (facultatif, nécessite la CLI `gh`) :
@@ -162,16 +167,16 @@ sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; m
 
 Les fichiers ne sont lisibles que par root (`umask 077`) : ils contiennent les données personnelles des membres et les empreintes de mots de passe.
 
-Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`), en échappant les `%`. Si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` dans le `find` par ce dossier : la rétention doit s'appliquer au dossier réellement monté sur `/backups`, sinon les dumps s'accumulent jusqu'à remplir le disque :
+Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`), en échappant les `%`. Si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` dans le `find` par ce dossier, **en gardant les guillemets** (un chemin qui contient un espace s'en passerait mal) : la rétention doit s'appliquer au dossier réellement monté sur `/backups`, sinon les dumps s'accumulent jusqu'à remplir le disque :
 
 ```
-30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +\%F).sql.gz' && find backups/ -name '*.sql.gz' -mtime +30 -delete
+30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +\%F).sql.gz' && find "backups/" -name '*.sql.gz' -mtime +30 -delete
 ```
 
-Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `/opt/gestion-compte/backups` par sa valeur) :
+Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `/opt/gestion-compte/backups` par sa valeur, en gardant les guillemets) :
 
 ```shell
-sudo docker run --rm -v gestion-compte_uploads:/uploads:ro -v /opt/gestion-compte/backups:/backups alpine \
+sudo docker run --rm -v gestion-compte_uploads:/uploads:ro -v "/opt/gestion-compte/backups:/backups" alpine \
     sh -c 'umask 077; tar -czf /backups/gestion-compte-uploads-$(date +%F).tar.gz -C /uploads .'
 ```
 
