@@ -22,7 +22,12 @@ class SettingExtension extends AbstractExtension
         ];
     }
 
-    public function setting(string $key, $default = null): ?string
+    /**
+     * @param mixed $default
+     *
+     * @return mixed a string, or a boolean for the options (e.g. display_gauge)
+     */
+    public function setting(string $key, $default = null)
     {
         return $this->settingsManager->get($key, $default);
     }
