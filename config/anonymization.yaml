@@ -355,6 +355,12 @@ tables:
       created_at: keep
       updated_at: keep
 
+  setting:
+    strategy: anonymize
+    columns:
+      setting_key: keep            # functional key looked up by the app
+      value: keep                  # application settings (colour, display options)
+
   formation:
     strategy: anonymize
     columns:
