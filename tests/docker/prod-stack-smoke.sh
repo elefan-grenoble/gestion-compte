@@ -41,11 +41,15 @@ readonly BASE_URL="http://127.0.0.1:${HTTP_PORT}"
 export APP_IMAGE="${APP_IMAGE:-gestion-compte-smoke}"
 export WEB_IMAGE="${WEB_IMAGE:-gestion-compte-smoke-web}"
 export APP_VERSION="${APP_VERSION:-local}"
+# Tag given to the same images to simulate a version change (see Update)
+readonly NEXT_VERSION="${APP_VERSION}-next$$"
 
 dc() { docker compose -p "${PROJECT}" -f "${COMPOSE_FILE}" --env-file "${WORK_DIR}/stack.env" "$@"; }
 
 cleanup() {
     dc down --volumes --remove-orphans >/dev/null 2>&1
+    # Only removes the tags this run added, never the images themselves
+    docker image rm "${APP_IMAGE}:${NEXT_VERSION}" "${WEB_IMAGE}:${NEXT_VERSION}" >/dev/null 2>&1
     rm -f "${WORK_DIR}/stack.env" "${WORK_DIR}/app.env" "${WORK_DIR}/body" \
         "${WORK_DIR}"/backups/*.sql.gz
     rmdir "${WORK_DIR}/backups" "${WORK_DIR}"
@@ -176,6 +180,10 @@ check "build assets are cached as immutable" \
 
 dc exec -T php sh -c 'printf "uploaded" > public/uploads/event/smoke.txt'
 dc exec -T php sh -c 'printf "<?php echo \"EXEC\" . \"UTED\";" > public/uploads/event/smoke.php'
+# Precondition: without the files, the checks below would pass on a request
+# that Caddy routes to the front controller anyway (404, no marker)
+check "the uploaded test files are visible to Caddy" \
+    dc exec -T web sh -c 'test -f /var/www/app/public/uploads/event/smoke.txt && test -f /var/www/app/public/uploads/event/smoke.php'
 
 # answered_without <path> <marker>: a real answer (not a connection error,
 # not a 5xx) whose body does not contain <marker>
@@ -291,7 +299,24 @@ update_stack() {
         && dc exec -T php php bin/console doctrine:migrations:migrate --no-interaction \
         && dc up --detach --wait --wait-timeout 300
 }
+# A real update changes the image: the same images under a new tag make
+# compose recreate php (and later web and cron), as a new version would
+php_before="$(dc ps -q php)"
+if docker tag "${APP_IMAGE}:${APP_VERSION}" "${APP_IMAGE}:${NEXT_VERSION}" \
+    && docker tag "${WEB_IMAGE}:${APP_VERSION}" "${WEB_IMAGE}:${NEXT_VERSION}"; then
+    export APP_VERSION="${NEXT_VERSION}"
+else
+    # The update then runs on the same version, and the recreation check fails
+    fail "the images can be tagged as a new version"
+fi
 check "the documented update sequence succeeds" update_stack
+# php_before is not empty: otherwise any container would pass for a new one
+runs_new_version() {
+    local id
+    id="$(dc ps -q php)" && [ -n "${php_before}" ] && [ -n "${id}" ] && [ "${id}" != "${php_before}" ] \
+        && [ "$(docker inspect --format '{{.Config.Image}}' "${id}")" = "${APP_IMAGE}:${NEXT_VERSION}" ]
+}
+check "the update recreates php on the new version" runs_new_version
 check "web and cron run again after the update" \
     test "$(dc ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "cron database php web "
 check "the application answers after the update" test "$(status /login)" = 200
