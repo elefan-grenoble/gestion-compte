@@ -119,7 +119,34 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
 5. Tester (voir [Recette](#4-recette)) :
    * **même serveur** (stack sur le port 8080, étape 1.4) : depuis le serveur, `curl -H 'Host: <domaine>' http://127.0.0.1:8080/login` ; depuis un poste, avec un tunnel SSH (`ssh -L 8080:127.0.0.1:8080 serveur`, puis `http://localhost:8080`). La connexion fonctionne, mais certains liens absolus pointent vers le vrai domaine.
    * **nouveau serveur** : tant que le DNS pointe vers l'ancien, Caddy ne peut pas obtenir de certificat pour le domaine. Le plus simple est de répéter aussi en HTTP local : mêmes réglages provisoires qu'à l'étape 1.4 dans le `.env` du nouveau serveur, puis les mêmes tests sur son port 8080. Ces réglages provisoires restent en place pendant toute la bascule, jusqu'à l'ouverture du trafic (étape 3.6) : la recette de la bascule se fait elle aussi par le port 8080.
-6. Remettre à zéro avant la vraie bascule : `sudo docker compose down --volumes` et `sudo rm backups/migration.sql`. **Attention** : `--volumes` supprime la base et les fichiers de la stack, ce qui est voulu ici, mais ne doit plus jamais être utilisé une fois en production.
+6. **Répéter l'import du [retour arrière après l'ouverture](#après-louverture-du-trafic)**, qui réimporte la base de la stack dans l'ancien serveur. C'est l'import dans l'autre sens : un export de MariaDB 10.11 que l'ancien client `mysql` doit accepter, à vérifier maintenant plutôt qu'en pleine maintenance. L'import se fait dans une base d'essai, l'ancienne base n'est pas touchée.
+
+   Sur le serveur de la stack, exporter (l'application peut tourner, c'est un essai) :
+
+   ```shell
+   cd /opt/gestion-compte
+   sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/retour-arriere.sql.gz || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
+   ```
+
+   **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`). Puis, sur l'ancien serveur :
+
+   ```shell
+   f=/opt/gestion-compte/backups/retour-arriere.sql.gz   # nouveau serveur : là où le fichier a été copié
+   sudo mysql -e 'CREATE DATABASE IF NOT EXISTS gestion_compte_essai'
+   sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte_essai" && echo "IMPORT OK"
+   sudo mysql -e 'DROP DATABASE gestion_compte_essai'
+   ```
+
+   Ne continuer que si `IMPORT OK` s'affiche, en notant la commande d'import qui a fonctionné : c'est elle que l'étape 5.3 reprendra. Erreur connue : `ERROR at line 1: Unknown command '\-'`, avec un client MariaDB trop ancien (constaté avec 10.5.24), qui ne connaît pas la première ligne des exports récents (`/*M!999999\- enable the sandbox mode */`). Il suffit de la retirer à l'import, en remplaçant la deuxième commande par :
+
+   ```shell
+   sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | sed '1{/sandbox mode/d}' | mysql gestion_compte_essai" && echo "IMPORT OK"
+   ```
+
+   Toute autre erreur (syntaxe propre à MariaDB refusée par MySQL, par exemple) est à résoudre avant la bascule.
+
+   Supprimer ensuite `retour-arriere.sql.gz` des deux côtés : il contient les données des membres.
+7. Remettre à zéro avant la vraie bascule : `sudo docker compose down --volumes` et `sudo rm backups/migration.sql`. **Attention** : `--volumes` supprime la base et les fichiers de la stack, ce qui est voulu ici, mais ne doit plus jamais être utilisé une fois en production.
 
 ## 3. Bascule (fenêtre de maintenance)
 
@@ -232,11 +259,13 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte"
    ```
 
+   Si la répétition (étape 2.6) a demandé de retirer la première ligne de l'export, faire de même ici (`| sed '1{/sandbox mode/d}' |` entre `gunzip` et `mysql`).
+
 4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), la crontab réactivée et, sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
 
 ## 6. Après la migration
 
-* Supprimer `backups/migration.sql` **sur chaque serveur** où il a été créé (l'ancien serveur, pour une migration vers un nouveau serveur, n'est pas nettoyé par l'étape 2.6) : il contient les données personnelles des membres et les empreintes de mots de passe, et le retour arrière repart d'un export frais, jamais de celui-ci. Même chose pour `retour-arriere.sql.gz` après un retour arrière.
+* Supprimer `backups/migration.sql` **sur chaque serveur** où il a été créé (l'ancien serveur, pour une migration vers un nouveau serveur, n'est pas nettoyé par l'étape 2.7) : il contient les données personnelles des membres et les empreintes de mots de passe, et le retour arrière repart d'un export frais, jamais de celui-ci. Même chose pour `retour-arriere.sql.gz` après un retour arrière.
 * Mettre en place les [sauvegardes](install.serveur.docker.md#sauvegardes) : celles de l'ancien serveur (souvent un `mysqldump` dans la crontab) ne couvrent plus la nouvelle base.
 * `dploy.sh` ne sert plus : les mises à jour suivent la [procédure Docker](install.serveur.docker.md#mettre-à-jour).
 * Une fois le point de non-retour passé : désinstaller PHP, MySQL et, si le serveur ne sert plus qu'à cela, nginx ; supprimer `/var/www/gestion-compte` après en avoir gardé une archive.
