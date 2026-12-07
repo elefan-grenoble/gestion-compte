@@ -21,7 +21,7 @@ Vous migrez une installation existante sans Docker ? Suivez plutôt la [procédu
 ## Prérequis
 
 * Un serveur Linux amd64 ou arm64 avec Docker Engine et le plugin `docker compose` ([installation](https://docs.docker.com/engine/install/)) ; vérifier avec `docker compose version`. 2 Go de mémoire suffisent pour une coopérative de quelques milliers de membres.
-* Docker **rootful** (installation standard). Avec Docker rootless, l'application ne voit pas l'adresse IP réelle des visiteurs, ce qui fausse `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK`.
+* Docker **rootful** (installation standard). Avec Docker rootless, l'application ne voit pas l'adresse IP réelle des visiteurs, ce qui fausse `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK`. Même en rootful, les réseaux de la stack n'ont que de l'IPv4 : si le domaine a une adresse IPv6 (enregistrement `AAAA`), Docker peut relayer les connexions IPv6 en remplaçant l'adresse du visiteur par celle de son pont. Si ce contrôle est activé, vérifier depuis le magasin que son adresse est bien reconnue, en IPv6 comme en IPv4.
 * Un nom de domaine (par exemple `membres.macoop.fr`) qui pointe vers le serveur, ports 80 et 443 ouverts. Docker ouvre lui-même les ports qu'il publie, **sans passer par le pare-feu de l'hôte** (`ufw` ne les filtre pas) : seuls 80 et 443 sont publiés. Si le serveur a déjà un nginx ou un autre proxy sur ces ports, voir [Derrière un proxy existant](#derrière-un-proxy-existant).
 * Un serveur SMTP pour l'envoi des e-mails (`sendmail://` ne fonctionne pas dans un conteneur).
 

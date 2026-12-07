@@ -203,7 +203,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
 
 * Le site répond en HTTPS avec un certificat valide : `curl -sI https://<domaine>/login`.
 * Une fois `cron` démarré : `sudo docker compose exec cron supercronic -test /etc/supercronic/crontab` répond `crontab is valid` ; le lendemain, vérifier que les tâches ont tourné (`sudo docker compose logs cron`, une ligne `starting` puis `job succeeded` par exécution).
-* Si `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK` est activé : vérifier depuis le magasin que l'adresse IP est bien reconnue.
+* Si `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK` est activé : vérifier depuis le magasin que l'adresse IP est bien reconnue. Si elle ne l'est pas alors qu'elle l'était avant la migration, et que le magasin et le domaine ont une adresse IPv6 : voir les [prérequis](install.serveur.docker.md#prérequis) (Docker peut remplacer l'adresse des visiteurs IPv6 par celle de son pont). Le signaler dans une issue du projet.
 
 ## 5. Retour arrière
 
