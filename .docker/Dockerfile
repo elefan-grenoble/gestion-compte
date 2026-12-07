@@ -9,9 +9,12 @@
 ARG PHP_BASE_IMAGE=php:7.4
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
 ARG CADDY_IMAGE=caddy:2.11.9-alpine@sha256:0bbb055bda6793c999bde78b1b5ce3e89f829fb031af2cf50056ea1246559fee
+# Composer 2.2 LTS, the line the project already used, pinned like the others
+ARG COMPOSER_IMAGE=composer:2.2@sha256:c1b3e584847dd991f702ddade38fe48a08f327431673a2eb1aa5b8999765aedf
 
 FROM ${NODE_IMAGE} AS node
 FROM ${CADDY_IMAGE} AS caddy
+FROM ${COMPOSER_IMAGE} AS composer-bin
 
 FROM ${PHP_BASE_IMAGE} AS base
 
@@ -80,7 +83,7 @@ RUN apt-get update && apt-get install -y \
 RUN sed -i 's/# fr_FR.UTF-8 UTF-8/fr_FR.UTF-8 UTF-8/' /etc/locale.gen && locale-gen
 
 # Installation de Composer
-COPY --from=composer:2.2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer-bin /usr/bin/composer /usr/bin/composer
 
 COPY php.ini usr/local/etc/php/php.ini
 
