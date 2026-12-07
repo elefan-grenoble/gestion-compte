@@ -279,10 +279,13 @@ check "the application answers again after the restore" test "$(status /login)" 
 
 # --- Update (the sequence of "Mettre à jour", without the download steps) ----
 
-# web and cron stay down while the schema migrates, so that the new code never
-# serves a request on the old schema
+# The backup is taken once web and cron are stopped (nothing can write after
+# it), and they stay down while the schema migrates, so that the new code
+# never serves a request on the old schema
 update_stack() {
     dc stop web cron \
+        && backup MARIADB_ROOT_PASSWORD avant-maj \
+        && verify_archive avant-maj.sql.gz \
         && dc up --detach --wait --wait-timeout 300 php \
         && [ "$(dc ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "database php " ] \
         && dc exec -T php php bin/console doctrine:migrations:migrate --no-interaction \

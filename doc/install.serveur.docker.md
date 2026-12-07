@@ -100,37 +100,46 @@ En cas de problème : `sudo docker compose ps` et `sudo docker compose logs <ser
 
 Avant chaque mise à jour, lire les notes de version, puis procéder **par étapes**, en ne passant à la suivante que si la précédente s'est bien terminée.
 
-1. **Sauvegarder la base**, avec la commande de [Sauvegardes](#sauvegardes). Ne continuer que si elle affiche `SAUVEGARDE OK` : un échec s'affiche `SAUVEGARDE ÉCHOUÉE`, et il ne faut alors rien changer.
-2. **Indiquer la nouvelle version** : `APP_VERSION` dans `.env` (sans le `v`).
+1. **Indiquer la nouvelle version** : `APP_VERSION` dans `.env` (sans le `v`).
 
    ```shell
    cd /opt/gestion-compte
    sudo nano .env
    ```
 
-3. **Basculer et migrer.** Les commandes sont chaînées : la première qui échoue arrête les suivantes. Le `compose.yaml` actuel est gardé pour un retour arrière.
+2. **Préparer et arrêter l'application.** Les commandes sont chaînées : la première qui échoue arrête les suivantes. Le `compose.yaml` actuel est gardé pour un retour arrière, et les nouvelles images sont téléchargées avant toute coupure. Le site est coupé à partir de `stop`.
 
    ```shell
    sudo cp compose.yaml compose.yaml.precedent \
        && sudo curl -fsSLo compose.yaml https://raw.githubusercontent.com/elefan-grenoble/gestion-compte/v<VERSION>/.docker/prod/compose.yaml \
        && sudo docker compose pull \
-       && sudo docker compose stop web cron \
-       && sudo docker compose up -d --wait php \
+       && sudo docker compose stop web cron
+   ```
+
+3. **Sauvegarder la base**, avec la commande de [Sauvegardes](#sauvegardes). L'application est arrêtée : la sauvegarde contient toutes les données, rien ne peut plus être écrit après elle. Ne continuer que si elle affiche `SAUVEGARDE OK`.
+4. **Migrer et redémarrer**, chaîné de la même façon :
+
+   ```shell
+   sudo docker compose up -d --wait php \
        && sudo docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction \
        && sudo docker compose up -d --wait
    ```
 
-   Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, les suivantes ne sont pas lancées. Tant que la dernière n'a pas abouti, `web` reste arrêté (ou en échec) : le site est coupé. Selon l'endroit de l'échec :
+   `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Le site reste coupé de `stop` jusqu'à la fin de cette étape : le temps de la sauvegarde et des migrations (quelques minutes au plus, sauf base très volumineuse ou migration lourde).
 
-* **Ne pas relancer un simple `sudo docker compose up -d --wait`** tant que `migrate` n'a pas réussi : il démarrerait `web` et `cron` avec le nouveau code sur l'ancien schéma, ce que cette chaîne évite. Seule exception : le retour arrière ci-dessous, qui remet d'abord l'ancienne version.
-* **L'échec précède `migrate`** (`cp`, `curl`, `pull`, `stop` ou démarrage de `php`) : corriger la cause, puis reprendre la chaîne **à partir de la commande qui a échoué**. Si l'échec est celui de `cp`, `curl`, `pull` ou `stop` lui-même, `web` ou `cron` peut encore tourner et écrire : la sauvegarde de l'étape 1 devient périmée, et une restauration ultérieure effacerait ces écritures. Avant de reprendre, arrêter l'application (`sudo docker compose stop web cron`) puis **refaire l'étape 1**.
-* **`migrate` a échoué ou a été interrompue** (connexion coupée, par exemple) : retour arrière ci-dessous, avec restauration. Vérifier d'abord que la chaîne initiale est bien terminée : dans `tmux` ou `screen`, ou si la connexion s'est coupée sans tuer la session, elle peut continuer et son dernier `up -d --wait` démarrerait `web` et `cron` pendant la restauration (`ps aux | grep '[d]ocker compose'` ne doit plus rien montrer ; les crochets évitent que `grep` se trouve lui-même).
-* **Seule la dernière commande échoue** (`web` ne devient pas sain), donc `migrate` a réussi et le schéma est à jour : `sudo docker compose ps` pour voir ce qui tourne, corriger la cause, puis relancer `sudo docker compose up -d --wait`. `cron` ne dépend que de la base : il peut déjà tourner pendant que `web` est en échec. Pour renoncer à ce stade, le retour arrière ci-dessous (avec restauration) s'applique aussi.
+Si une commande échoue, les suivantes ne sont pas lancées. Selon l'endroit de l'échec :
+
+* **Ne pas relancer un simple `sudo docker compose up -d --wait`** entre `stop` et la réussite de `migrate` : il démarrerait `web` et `cron` avec le nouveau code sur l'ancien schéma, ce que ces étapes évitent. Seule exception : le retour arrière ci-dessous, qui remet d'abord l'ancienne version.
+* **Échec à l'étape 2** (`cp`, `curl`, `pull` ou `stop`) : la base n'a pas été touchée. Corriger la cause, puis reprendre la chaîne **à partir de la commande qui a échoué** ; ou renoncer, avec le retour arrière sans restauration.
+* **Échec de la sauvegarde (étape 3)** : l'application est arrêtée, le site coupé. Corriger la cause (le message d'erreur, l'espace disque) et refaire l'étape 3 ; ou renoncer, avec le retour arrière sans restauration.
+* **Échec du démarrage de `php` (étape 4)** : `migrate` n'a pas été lancée. Corriger la cause et reprendre la chaîne à partir de cette commande ; ou retour arrière sans restauration.
+* **`migrate` a échoué ou a été interrompue** (connexion coupée, par exemple) : retour arrière ci-dessous, avec restauration. Vérifier d'abord que la chaîne est bien terminée : dans `tmux` ou `screen`, ou si la connexion s'est coupée sans tuer la session, elle peut continuer et son dernier `up -d --wait` démarrerait `web` et `cron` pendant la restauration (`ps aux | grep '[d]ocker compose'` ne doit plus rien montrer ; les crochets évitent que `grep` se trouve lui-même).
+* **Seule la dernière commande échoue** (`web` ne devient pas sain), donc `migrate` a réussi et le schéma est à jour : `sudo docker compose ps` pour voir ce qui tourne, corriger la cause, puis relancer `sudo docker compose up -d --wait`. `cron` ne dépend que de la base : il peut déjà tourner pendant que `web` est en échec. Pour renoncer à ce stade, le retour arrière ci-dessous (avec restauration) s'applique aussi : les écritures faites depuis la sauvegarde (par `cron`, ou par des visiteurs si `web` a démarré) sont alors perdues.
 
 **Retour arrière** : remettre l'ancienne `APP_VERSION` dans `.env` et l'ancien fichier (`sudo cp compose.yaml.precedent compose.yaml`), puis :
 
 * si la commande `migrate` n'a **pas été lancée** (l'ancien code retrouve l'ancien schéma) : `sudo docker compose up -d --wait` ;
-* si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la dernière sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
+* si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la sauvegarde de l'étape 3 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). L'application étant arrêtée depuis cette sauvegarde, aucune donnée n'est perdue, sauf dans le dernier cas ci-dessus.
 
 Vérifier l'origine d'une image (facultatif, nécessite la CLI `gh`) :
 
