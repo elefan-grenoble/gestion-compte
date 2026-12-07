@@ -210,7 +210,7 @@ check "a scheduled command runs (date arithmetic included)" \
 # backup <password-variable> <name>: the documented dump, written inside the
 # container (the file name travels in $f, as in the guide)
 backup() {
-    dc exec -T -e "f=$2.sql.gz" database bash -o pipefail -c "umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p\"\$$1\" \"\$MARIADB_DATABASE\" | gzip > \"/backups/\$f\""
+    dc exec -T -e "f=$2.sql.gz" database bash -o pipefail -c "umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p\"\$$1\" \"\$MARIADB_DATABASE\" | gzip > \"/backups/\$f\" || { rm -f \"/backups/\$f\"; exit 1; }"
 }
 # A complete dump ends with mariadb-dump's "Dump completed" trailer. Read from
 # the container: the dump is root-only (umask 077), as it holds personal data.
@@ -227,8 +227,11 @@ backup_is_complete() {
 check "the documented backup produces a complete dump" backup_is_complete
 check "the dump is readable by its owner only" \
     test "$(dc exec -T database stat -c %a /backups/ok.sql.gz)" = 600
-# Wrong password (the user name): the pipeline must fail, not leave an empty .gz
+# Wrong password (the user name): the pipeline must fail, and remove the file
+# the redirection had already created (it would look like a backup)
 check "a failing dump makes the backup command fail" not backup MARIADB_USER broken
+check "a failing dump leaves no file behind" \
+    dc exec -T database sh -c 'test -d /backups && test ! -e /backups/broken.sql.gz'
 
 # --- Restore (the procedure of doc/install.serveur.docker.md) ----------------
 

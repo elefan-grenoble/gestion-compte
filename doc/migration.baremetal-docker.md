@@ -201,7 +201,7 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    ```shell
    cd /opt/gestion-compte
    sudo docker compose stop web php cron
-   sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/retour-arriere.sql.gz'
+   sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/retour-arriere.sql.gz || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
    # doit afficher "-- Dump completed on …" (vérifié dans le conteneur, quel que soit BACKUP_DIR)
    sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed"'
    ```

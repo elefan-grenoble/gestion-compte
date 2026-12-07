@@ -153,25 +153,27 @@ Les commandes tournent sous l'utilisateur `www-data` des conteneurs : pas besoin
 
 ### Sauvegardes
 
-Aucune sauvegarde automatique n'est incluse. La commande de sauvegarde de la base écrit le fichier **depuis le conteneur**, dans `backups/` (à côté de `compose.yaml`, réglable par `BACKUP_DIR`) : pas de redirection à faire en root sur l'hôte. Avec `pipefail`, elle échoue si `mariadb-dump` échoue, au lieu de laisser un fichier vide qui ressemble à une sauvegarde.
+Aucune sauvegarde automatique n'est incluse. La commande de sauvegarde de la base écrit le fichier **depuis le conteneur**, dans `backups/` (à côté de `compose.yaml`, réglable par `BACKUP_DIR`) : pas de redirection à faire en root sur l'hôte. Avec `pipefail`, elle échoue si `mariadb-dump` échoue, et supprime alors le fichier commencé : sinon, un fichier vide ou tronqué resterait dans le dossier, avec le nom d'une sauvegarde.
 
 Elle vérifie ensuite le fichier **dans le conteneur** (le même chemin que celui de la restauration, quel que soit `BACKUP_DIR`) : une sauvegarde complète se termine par une ligne `-- Dump completed`.
 
 ```shell
 cd /opt/gestion-compte
-f=gestion-compte-$(date +%F-%H%M).sql.gz
-sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"' \
+f=gestion-compte-$(date +%F-%H%M%S).sql.gz
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f" || { rm -f "/backups/$f"; exit 1; }' \
     && sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
     && echo "SAUVEGARDE OK : $f" || echo "SAUVEGARDE ÉCHOUÉE"
 ```
 
 Les fichiers ne sont lisibles que par root (`umask 077`) : ils contiennent les données personnelles des membres et les empreintes de mots de passe.
 
-Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`), en échappant les `%`. Si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` dans le `find` par ce dossier, **en gardant les guillemets** (un chemin qui contient un espace s'en passerait mal) : la rétention doit s'appliquer au dossier réellement monté sur `/backups`, sinon les dumps s'accumulent jusqu'à remplir le disque :
+Pour l'automatiser, une ligne dans la crontab de root (`sudo crontab -e`), avec les `%` échappés. Elle fait la même sauvegarde et la même vérification, et supprime le fichier si l'une des deux échoue ; la rétention ne tourne qu'après une sauvegarde réussie. Si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` dans le `find` par ce dossier, **en gardant les guillemets** (un chemin qui contient un espace s'en passerait mal) : la rétention doit s'appliquer au dossier réellement monté sur `/backups`, sinon les dumps s'accumulent jusqu'à remplir le disque :
 
 ```
-30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +\%F).sql.gz' && find "backups/" -name '*.sql.gz' -mtime +30 -delete
+30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'f=/backups/gestion-compte-$(date +\%F).sql.gz; umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "$f" && gunzip -c "$f" | tail -n 1 | grep -q "Dump completed" || { rm -f "$f"; exit 1; }' && find "backups/" -name '*.sql.gz' -mtime +30 -delete
 ```
+
+Un échec n'est signalé que par le courrier que cron envoie à root : vérifier qu'il arrive bien quelque part (`MAILTO` dans la crontab), ou contrôler régulièrement la date du dernier fichier.
 
 Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `/opt/gestion-compte/backups` par sa valeur, en gardant les guillemets) :
 
@@ -205,8 +207,8 @@ sudo docker compose stop web php cron
 
 # 3. Garder l'état actuel : l'étape 4 le détruit. Ne continuer que si ÉTAT ACTUEL GARDÉ s'affiche
 #    (si la base est inutilisable, il n'y a rien à garder : passer à l'étape 4 est alors un choix assumé).
-g=avant-restauration-$(date +%F-%H%M).sql.gz
-sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"' \
+g=avant-restauration-$(date +%F-%H%M%S).sql.gz
+sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f" || { rm -f "/backups/$f"; exit 1; }' \
     && sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
     && echo "ÉTAT ACTUEL GARDÉ : $g" || echo "SAUVEGARDE ÉCHOUÉE"
 
