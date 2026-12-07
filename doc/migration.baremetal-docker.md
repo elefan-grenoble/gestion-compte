@@ -119,13 +119,15 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
 5. Tester (voir [Recette](#4-recette)) :
    * **même serveur** (stack sur le port 8080, étape 1.4) : depuis le serveur, `curl -H 'Host: <domaine>' http://127.0.0.1:8080/login` ; depuis un poste, avec un tunnel SSH (`ssh -L 8080:127.0.0.1:8080 serveur`, puis `http://localhost:8080`). La connexion fonctionne, mais certains liens absolus pointent vers le vrai domaine.
    * **nouveau serveur** : tant que le DNS pointe vers l'ancien, Caddy ne peut pas obtenir de certificat pour le domaine. Le plus simple est de répéter aussi en HTTP local : mêmes réglages provisoires qu'à l'étape 1.4 dans le `.env` du nouveau serveur, puis les mêmes tests sur son port 8080. Ces réglages provisoires restent en place pendant toute la bascule, jusqu'à l'ouverture du trafic (étape 3.6) : la recette de la bascule se fait elle aussi par le port 8080.
-6. **Répéter l'import du [retour arrière après l'ouverture](#après-louverture-du-trafic)**, qui réimporte la base de la stack dans l'ancien serveur. C'est l'import dans l'autre sens : un export de MariaDB 10.11 que l'ancien client `mysql` doit accepter, à vérifier maintenant plutôt qu'en pleine maintenance. L'import se fait dans une base d'essai, l'ancienne base n'est pas touchée.
+6. **Répéter l'import du [retour arrière après l'ouverture](#après-louverture-du-trafic)**, qui réimporte la base de la stack dans l'ancien serveur. C'est l'import dans l'autre sens : un export de MariaDB 10.11 que l'ancien client `mysql` doit accepter, à vérifier maintenant plutôt qu'en pleine maintenance. L'import se fait dans une base d'essai, l'ancienne base n'est pas touchée ; il s'agit toutefois d'une copie complète, sur le serveur de production : prévoir l'espace disque, et un moment creux si la base est volumineuse.
 
-   Sur le serveur de la stack, exporter (l'application peut tourner, c'est un essai) :
+   Sur le serveur de la stack, exporter (l'application peut tourner, c'est un essai) puis vérifier l'export, comme à l'étape 5.1 :
 
    ```shell
    cd /opt/gestion-compte
    sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/retour-arriere.sql.gz || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
+   # doit afficher "-- Dump completed on …"
+   sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed"'
    ```
 
    **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`). Puis, sur l'ancien serveur :

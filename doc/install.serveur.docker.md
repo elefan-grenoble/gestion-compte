@@ -168,13 +168,13 @@ Les commandes tournent sous l'utilisateur `www-data` des conteneurs : pas besoin
 
 Aucune sauvegarde automatique n'est incluse. La commande de sauvegarde de la base écrit le fichier **depuis le conteneur**, dans `backups/` (à côté de `compose.yaml`, réglable par `BACKUP_DIR`) : pas de redirection à faire en root sur l'hôte. Avec `pipefail`, elle échoue si `mariadb-dump` échoue, et supprime alors le fichier commencé : sinon, un fichier vide ou tronqué resterait dans le dossier, avec le nom d'une sauvegarde.
 
-Elle vérifie ensuite le fichier **dans le conteneur** (le même chemin que celui de la restauration, quel que soit `BACKUP_DIR`) : une sauvegarde complète se termine par une ligne `-- Dump completed`.
+Elle vérifie ensuite le fichier **dans le conteneur** (le même chemin que celui de la restauration, quel que soit `BACKUP_DIR`) : une sauvegarde complète se termine par une ligne `-- Dump completed`. Un fichier qui ne passe pas cette vérification est supprimé lui aussi.
 
 ```shell
 cd /opt/gestion-compte
 f=gestion-compte-$(date +%F-%H%M%S).sql.gz
 sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f" || { rm -f "/backups/$f"; exit 1; }' \
-    && sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+    && sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }' \
     && echo "SAUVEGARDE OK : $f" || echo "SAUVEGARDE ÉCHOUÉE"
 ```
 
@@ -222,7 +222,7 @@ sudo docker compose stop web php cron
 #    (si la base est inutilisable, il n'y a rien à garder : passer à l'étape 4 est alors un choix assumé).
 g=avant-restauration-$(date +%F-%H%M%S).sql.gz
 sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f" || { rm -f "/backups/$f"; exit 1; }' \
-    && sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+    && sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }' \
     && echo "ÉTAT ACTUEL GARDÉ : $g" || echo "SAUVEGARDE ÉCHOUÉE"
 
 # 4. Vider la base puis importer (pipefail : une erreur de décompression fait échouer l'import)
