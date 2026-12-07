@@ -144,8 +144,12 @@ Si une commande échoue, les suivantes ne sont pas lancées. Selon l'endroit de 
 Vérifier l'origine d'une image (facultatif, nécessite la CLI `gh`) :
 
 ```shell
-gh attestation verify oci://ghcr.io/elefan-grenoble/gestion-compte:<VERSION> --owner elefan-grenoble
+gh attestation verify oci://ghcr.io/elefan-grenoble/gestion-compte:<VERSION> \
+    --repo elefan-grenoble/gestion-compte \
+    --signer-workflow elefan-grenoble/gestion-compte/.github/workflows/docker-images.yml
 ```
+
+`--signer-workflow` exige que l'image ait été attestée par le workflow de publication du projet, et non par n'importe quel workflow de l'organisation.
 
 ## Exploitation
 
