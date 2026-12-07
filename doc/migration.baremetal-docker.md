@@ -32,6 +32,7 @@ Deux cas, signalés au fil du texte :
    | `DATABASE_URL` | `mysql://gestion_compte:<MARIADB_PASSWORD>@database:3306/gestion_compte?serverVersion=mariadb-10.11.19&charset=utf8mb4` |
    | `MAILER_DSN` | un `smtp://…` (ni `sendmail://`, ni `localhost`, qui désigne désormais le conteneur) |
    | `TRUSTED_PROXIES` | vide, sauf [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) |
+   | `TRUSTED_HOSTS` | le domaine du site et `localhost` (`'^(membres\.macoop\.fr\|localhost)$'`) : **obligatoire** [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant), sans inconvénient dans les autres cas (`localhost` garde possible la recette par tunnel SSH) |
 
    Garder `APP_SECRET` à l'identique : il sert notamment à chiffrer certains liens envoyés par e-mail. `APP_ENV` peut rester tel quel : l'image impose `prod`.
 
