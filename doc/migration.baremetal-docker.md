@@ -20,7 +20,7 @@ Deux cas, signalés au fil du texte :
 
 1. **Inventaire** de l'ancienne installation, à garder sous la main :
    * le fichier `.env` (`/var/www/gestion-compte/.env`) ;
-   * la crontab (`sudo crontab -l` et `sudo crontab -l -u www-data`) : comparer avec [`.docker/prod/crontab`](../.docker/prod/crontab), qui reprend les tâches du [guide d'installation](install.serveur.md#crontab). Une tâche locale en plus est à signaler, elle n'existera plus après la bascule ;
+   * les tâches planifiées, qui peuvent se trouver à trois endroits : la crontab de root (`sudo crontab -l`), celle de `www-data` (`sudo crontab -l -u www-data`) et `/etc/cron.d/`. Noter où se trouve chacune ; les comparer avec [`.docker/prod/crontab`](../.docker/prod/crontab), qui reprend les tâches du [guide d'installation](install.serveur.md#crontab). Une tâche locale en plus est à signaler, elle n'existera plus après la bascule ;
    * la configuration nginx du site, en particulier toute règle ajoutée localement ;
    * la version de la base : `mysql --version` ;
    * la taille des données : `du -sh /var/www/gestion-compte/public/uploads` et la taille de la base.
@@ -156,7 +156,12 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
 
 1. **Couper les écritures** sur l'ancienne installation :
    * mettre nginx en maintenance (page statique ou `return 503;` dans le `server` du site, puis `sudo systemctl reload nginx`) ;
-   * suspendre les tâches planifiées (commenter les lignes de la crontab) ;
+   * suspendre les tâches planifiées, **à chacun des endroits relevés à l'étape 1.1** : commenter leurs lignes (`sudo crontab -e`, `sudo crontab -e -u www-data`, fichiers de `/etc/cron.d/`). Une tâche oubliée continuerait d'écrire dans l'ancienne base et d'envoyer des e-mails, en double avec la nouvelle installation. Vérifier qu'il n'en reste aucune, la commande ne doit rien afficher (adapter le chemin à l'installation) :
+
+     ```shell
+     { sudo crontab -l; sudo crontab -l -u www-data; sudo cat /etc/cron.d/*; } 2>/dev/null | grep -v '^[[:space:]]*#' | grep -E 'bin/console|/var/www/gestion-compte'
+     ```
+
    * **attendre que plus rien n'écrive**. Au rechargement, nginx laisse ses anciens processus terminer les requêtes déjà engagées ; une tâche `bin/console` peut aussi être en cours. PHP-FPM reste **en service** : il peut servir d'autres sites. Répéter ces deux commandes jusqu'à ce qu'elles n'affichent plus rien :
 
      ```shell
@@ -214,7 +219,7 @@ Valable tant que l'étape 3.6 n'est pas commencée : aucun `systemctl disable`, 
    cd /opt/gestion-compte && sudo docker compose down   # sans --volumes
    ```
 
-2. **Sur l'ancien serveur** : retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver la crontab.
+2. **Sur l'ancien serveur** : retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver les tâches planifiées, à chacun des endroits où elles avaient été suspendues.
 
 Si l'étape 3.6 a été commencée sans aboutir (port déjà pris, erreur dans `.env`…), remettre d'abord en service ce qu'elle a arrêté (`sudo systemctl enable --now nginx php7.4-fpm mysql`, selon ce qui l'a été), puis appliquer ce qui précède. Si la stack a déjà reçu du trafic public (ports 80 et 443 pris, DNS changé), des membres ont pu écrire dedans : appliquer la section suivante.
 
@@ -261,7 +266,7 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
 
    Si la répétition (étape 2.6) a demandé de retirer la première ligne de l'export, faire de même ici (`| sed '1{/sandbox mode/d}' |` entre `gunzip` et `mysql`).
 
-4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), la crontab réactivée et, sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
+4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), les tâches planifiées réactivées et, sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
 
 ## 6. Après la migration
 
