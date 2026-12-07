@@ -213,13 +213,13 @@ sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'umask 077; m
     && echo "ÉTAT ACTUEL GARDÉ : $g" || echo "SAUVEGARDE ÉCHOUÉE"
 
 # 4. Vider la base puis importer (pipefail : une erreur de décompression fait échouer l'import)
-sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
 
 # 5. Relancer l'application, seulement si l'import s'est bien terminé
 sudo docker compose up -d --wait
 ```
 
-Si l'import échoue, la base est vide ou partielle : ne pas relancer l'application, corriger la cause (le message d'erreur de `mariadb`) et reprendre à l'étape 4.
+Si l'import échoue, la base est vide, partielle ou absente : ne pas relancer l'application, corriger la cause (le message d'erreur de `mariadb`) et reprendre à l'étape 4, qui repart d'une base vide dans tous ces cas.
 
 ## Derrière un proxy existant
 

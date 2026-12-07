@@ -245,7 +245,7 @@ restore() {
         && dc stop web php cron \
         && backup MARIADB_ROOT_PASSWORD avant-restauration \
         && verify_archive avant-restauration.sql.gz \
-        && dc exec -T -e "f=$1" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' \
+        && dc exec -T -e "f=$1" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' \
         && dc up --detach --wait --wait-timeout 300
 }
 # table_count <table>: 1 if the table exists in the application database, else 0
