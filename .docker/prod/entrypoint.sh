@@ -18,6 +18,11 @@ if [ ! -f .env ] || [ ! -r .env ]; then
     exit 1
 fi
 
+# Upload directories (vich_uploader.yaml), in the uploads volume. Created
+# here rather than in the image (see the Dockerfile); mkdir -p is safe when
+# php and cron run it at the same time.
+mkdir -p public/uploads/service/logo public/uploads/event
+
 # var/cache lives in the container: rebuild it for this container's code and
 # environment. No database connection is needed (serverVersion is set).
 php bin/console cache:warmup --no-interaction >/dev/null

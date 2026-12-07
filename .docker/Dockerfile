@@ -155,8 +155,10 @@ RUN set -eux; \
     composer dump-autoload --no-dev --classmap-authoritative --no-interaction; \
     php bin/console assets:install public --no-interaction; \
     rm -rf var; \
-    mkdir -p var/cache var/log var/sessions \
-        public/uploads/service/logo public/uploads/event public/media/cache; \
+    # No subdirectory under public/uploads: the uploads volume is filled from
+    # the image when php and cron first start together, and a directory to
+    # create there could make them race (the entrypoint creates them instead)
+    mkdir -p var/cache var/log var/sessions public/uploads public/media/cache; \
     chown -R www-data:www-data var public/uploads public/media
 
 USER www-data
