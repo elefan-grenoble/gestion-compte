@@ -1,9 +1,13 @@
 # https://github.com/amannn/action-semantic-pull-request
+#
+# Uses `pull_request`, not `pull_request_target`: the action only reads the PR
+# title from the event payload (no checkout, read-only token), and GitHub now
+# blocks `pull_request_target` by default on public repositories.
 
 name: "release-please: PR title check"
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
