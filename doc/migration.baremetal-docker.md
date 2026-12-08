@@ -24,7 +24,7 @@ Deux cas, signalés au fil du texte :
    * la configuration nginx du site, en particulier toute règle ajoutée localement ;
    * la version de la base : `mysql --version` ;
    * la taille des données : `du -sh /var/www/gestion-compte/public/uploads` et la taille de la base.
-2. **Nouveau serveur uniquement** : baisser le TTL de l'enregistrement DNS du domaine (300 secondes, par exemple) au moins une journée avant la bascule.
+2. **Nouveau serveur uniquement** : baisser le TTL des enregistrements DNS du domaine, `A` et `AAAA` s'il existe (300 secondes, par exemple), au moins une journée avant la bascule.
 3. **Installer la stack** en suivant le [guide d'installation](install.serveur.docker.md), étapes 1 à 3, **sans démarrer** (pas de `docker compose up`). Pour `app.env`, partir de l'ancien `.env` et changer seulement :
 
    | Variable | Nouvelle valeur |
@@ -130,22 +130,29 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed" || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
    ```
 
-   **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`). Puis, sur l'ancien serveur :
+   **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`). Puis, sur l'ancien serveur, lancer les commandes **une par une** :
 
    ```shell
    f=/opt/gestion-compte/backups/retour-arriere.sql.gz   # nouveau serveur : là où le fichier a été copié
-   sudo mysql -e 'CREATE DATABASE IF NOT EXISTS gestion_compte_essai'
+
+   # 1. Créer la base d'essai. Si elle existe déjà, la commande échoue : s'arrêter là,
+   #    elle n'a pas été créée par cette procédure et ne doit pas être supprimée.
+   sudo mysql -e 'CREATE DATABASE gestion_compte_essai' && echo "BASE D'ESSAI CRÉÉE"
+
+   # 2. Importer
    sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte_essai" && echo "IMPORT OK"
+
+   # 3. Une fois les essais d'import terminés (voir ci-dessous), supprimer la base d'essai
    sudo mysql -e 'DROP DATABASE gestion_compte_essai'
    ```
 
-   Ne continuer que si `IMPORT OK` s'affiche, en notant la commande d'import qui a fonctionné : c'est elle que l'étape 5.3 reprendra. Erreur connue : `ERROR at line 1: Unknown command '\-'`, avec un client MariaDB trop ancien (constaté avec 10.5.24), qui ne connaît pas la première ligne des exports récents (`/*M!999999\- enable the sandbox mode */`). Il suffit de la retirer à l'import, en remplaçant la deuxième commande par :
+   Ne continuer que si `IMPORT OK` s'affiche, en notant la commande d'import qui a fonctionné : c'est elle que l'étape 5.3 reprendra. Erreur connue : `ERROR at line 1: Unknown command '\-'`, avec un client MariaDB trop ancien (constaté avec 10.5.24), qui ne connaît pas la première ligne des exports récents (`/*M!999999\- enable the sandbox mode */`). Il suffit de la retirer à l'import : refaire l'étape 2 avec cette commande, avant l'étape 3 (l'import ayant échoué dès la première ligne, la base d'essai est encore vide) :
 
    ```shell
    sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | sed '1{/sandbox mode/d}' | mysql gestion_compte_essai" && echo "IMPORT OK"
    ```
 
-   Toute autre erreur (syntaxe propre à MariaDB refusée par MySQL, par exemple) est à résoudre avant la bascule.
+   Toute autre erreur (syntaxe propre à MariaDB refusée par MySQL, par exemple) est à résoudre avant la bascule ; supprimer la base d'essai (étape 3) avant de recommencer à l'étape 1.
 
    Supprimer ensuite `retour-arriere.sql.gz` des deux côtés : il contient les données des membres.
 7. Remettre à zéro avant la vraie bascule : `sudo docker compose down --volumes` et `sudo rm backups/migration.sql`. **Attention** : `--volumes` supprime la base et les fichiers de la stack, ce qui est voulu ici, mais ne doit plus jamais être utilisé une fois en production.
@@ -188,7 +195,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
      ```
 
    * **même serveur**, qui héberge aussi d'autres sites : ne rien arrêter de ce qui les sert (nginx, PHP-FPM, base). Garder la stack en HTTP local et suivre [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) : ajouter `CADDY_TRUSTED_PROXIES=private_ranges` dans `.env` (et vérifier `TRUSTED_PROXIES` dans `app.env`, étape 1.3), puis recréer les conteneurs, car ces réglages ne sont lus qu'au démarrage : `cd /opt/gestion-compte && sudo docker compose up -d --force-recreate --wait web php`. Sans cela, l'application voit l'adresse IP du pont Docker et le contrôle d'adresse du magasin échoue. Enfin, dans le `server` du site, la maintenance cède la place à `proxy_pass http://127.0.0.1:8080`, puis `sudo systemctl reload nginx`.
-   * **nouveau serveur** : d'abord changer l'enregistrement DNS vers la nouvelle adresse, et attendre qu'il y résolve (`dig +short <domaine>`, quelques minutes avec le TTL abaissé à l'étape 1.2). La stack est encore en HTTP local : pendant la propagation, les visiteurs trouvent soit la maintenance de l'ancienne installation, soit des ports fermés, et personne n'écrit. Ensuite seulement, sur le nouveau serveur, retirer les trois réglages provisoires de l'étape 1.4 de `.env` (en remettant le domaine dans `SITE_ADDRESS`) et relancer : `cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php`. Caddy obtient alors le certificat aussitôt (suivre `sudo docker compose logs -f web`). Dans l'ordre inverse, ses demandes de certificat échoueraient tant que le DNS pointe ailleurs, et il espacerait ensuite ses nouvelles tentatives, prolongeant la coupure.
+   * **nouveau serveur** : d'abord changer les enregistrements DNS : `A` vers l'adresse IPv4 du nouveau serveur et, si le domaine a un enregistrement `AAAA`, le remplacer par l'adresse IPv6 du nouveau serveur, ou le supprimer s'il n'en a pas (sinon les visiteurs IPv6 resteraient sur l'ancien). Attendre que les deux résolvent vers lui (`dig A +short <domaine>` et `dig AAAA +short <domaine>`, quelques minutes avec le TTL abaissé à l'étape 1.2, à condition de l'avoir abaissé sur les deux enregistrements). La stack est encore en HTTP local : pendant la propagation, les visiteurs trouvent soit la maintenance de l'ancienne installation, soit des ports fermés, et personne n'écrit. Ensuite seulement, sur le nouveau serveur, retirer les trois réglages provisoires de l'étape 1.4 de `.env` (en remettant le domaine dans `SITE_ADDRESS`) et relancer : `cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php`. Caddy obtient alors le certificat aussitôt (suivre `sudo docker compose logs -f web`). Dans l'ordre inverse, ses demandes de certificat échoueraient tant que le DNS pointe ailleurs, et il espacerait ensuite ses nouvelles tentatives, prolongeant la coupure.
 7. **Vérifications après l'ouverture** ([4.2](#42-après-louverture-du-trafic)), puis démarrer les tâches planifiées (`sudo docker compose up -d --wait`, qui ajoute `cron`) et annoncer la fin de la maintenance aux membres. **À partir de l'étape 6, les membres écrivent dans la nouvelle base.**
 
 ## 4. Recette
@@ -225,7 +232,7 @@ Valable tant que l'étape 3.6 n'est pas commencée : aucun `systemctl disable`, 
 
 2. **Sur l'ancien serveur** : retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver les tâches planifiées, là où elles avaient été suspendues (lignes décommentées, scripts remis à leur place, minuteries réactivées par `sudo systemctl enable --now <nom>.timer`).
 
-Si l'étape 3.6 a été commencée sans aboutir (port déjà pris, erreur dans `.env`…), remettre d'abord en service ce qu'elle a arrêté (`sudo systemctl enable --now nginx php7.4-fpm mysql`, selon ce qui l'a été) et, sur un nouveau serveur, l'ancien enregistrement DNS, puis appliquer ce qui précède. Un DNS déjà changé ne suffit pas à rendre la stack publique tant qu'elle reste en HTTP local. Si la stack a déjà reçu du trafic public (ports 80 et 443 publiés par la stack, ou `proxy_pass` en place), des membres ont pu écrire dedans : appliquer la section suivante.
+Si l'étape 3.6 a été commencée sans aboutir (port déjà pris, erreur dans `.env`…), remettre d'abord en service ce qu'elle a arrêté (`sudo systemctl enable --now nginx php7.4-fpm mysql`, selon ce qui l'a été) et, sur un nouveau serveur, les anciens enregistrements DNS (`A` et `AAAA`), puis appliquer ce qui précède. Un DNS déjà changé ne suffit pas à rendre la stack publique tant qu'elle reste en HTTP local. Si la stack a déjà reçu du trafic public (ports 80 et 443 publiés par la stack, ou `proxy_pass` en place), des membres ont pu écrire dedans : appliquer la section suivante.
 
 Pour retenter la bascule plus tard, repartir d'une stack vide, comme l'exige l'étape 3.3 : `cd /opt/gestion-compte && sudo docker compose down --volumes`. Rien n'y a été ouvert au public, la stack ne contient que la copie et les essais de la recette ; sans cela, la copie des fichiers ne serait plus identique (fichiers supprimés entre-temps dans l'ancienne installation) et l'import partirait d'une base déjà remplie.
 
@@ -272,7 +279,7 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
 
    Si la répétition (étape 2.6) a demandé de retirer la première ligne de l'export, faire de même ici (`| sed '1{/sandbox mode/d}' |` entre `gunzip` et `mysql`).
 
-4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), les tâches planifiées réactivées et, sur un nouveau serveur, l'ancien enregistrement DNS. Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
+4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), les tâches planifiées réactivées et, sur un nouveau serveur, les anciens enregistrements DNS (`A` et `AAAA`). Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
 
 ## 6. Après la migration
 
