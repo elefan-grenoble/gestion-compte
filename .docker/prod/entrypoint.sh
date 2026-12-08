@@ -21,7 +21,11 @@ fi
 # Upload directories (vich_uploader.yaml), in the uploads volume. Created
 # here rather than in the image (see the Dockerfile); mkdir -p is safe when
 # php and cron run it at the same time.
-mkdir -p public/uploads/service/logo public/uploads/event
+if ! mkdir -p public/uploads/service/logo public/uploads/event; then
+    echo "app-entrypoint: cannot create the upload directories: /var/www/app/public/uploads is not writable by $(id -un)." >&2
+    echo "Use the uploads named volume of compose.yaml, or give that user write access to the mounted directory." >&2
+    exit 1
+fi
 
 # var/cache lives in the container: rebuild it for this container's code and
 # environment. No database connection is needed (serverVersion is set).
