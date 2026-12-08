@@ -303,11 +303,12 @@ check "the application answers again after the restore" test "$(status /login)" 
 
 # --- Update (the sequence of "Mettre à jour", without the download steps) ----
 
-# The backup is taken once web and cron are stopped (nothing can write after
-# it), and they stay down while the schema migrates, so that the new code
-# never serves a request on the old schema
+# The backup is taken once web, php and cron are stopped (nothing can write
+# after it, not even a request web had already passed to php); web and cron
+# stay down while the schema migrates, so that the new code never serves a
+# request on the old schema
 update_stack() {
-    dc stop web cron \
+    dc stop web php cron \
         && backup MARIADB_ROOT_PASSWORD avant-maj \
         && verify_new_backup avant-maj.sql.gz \
         && dc up --detach --wait --wait-timeout 300 php \

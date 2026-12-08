@@ -107,13 +107,13 @@ Avant chaque mise à jour, lire les notes de version, puis procéder **par étap
    sudo nano .env
    ```
 
-2. **Préparer et arrêter l'application.** Les commandes sont chaînées : la première qui échoue arrête les suivantes. Le `compose.yaml` actuel est gardé pour un retour arrière, et les nouvelles images sont téléchargées avant toute coupure. Le site est coupé à partir de `stop`.
+2. **Préparer et arrêter l'application.** Les commandes sont chaînées : la première qui échoue arrête les suivantes. Le `compose.yaml` actuel est gardé pour un retour arrière, et les nouvelles images sont téléchargées avant toute coupure. Le site est coupé à partir de `stop`, qui arrête aussi `php` : une requête déjà transmise par `web` pourrait sinon écrire après la sauvegarde.
 
    ```shell
    sudo cp compose.yaml compose.yaml.precedent \
        && sudo curl -fsSLo compose.yaml https://raw.githubusercontent.com/elefan-grenoble/gestion-compte/v<VERSION>/.docker/prod/compose.yaml \
        && sudo docker compose pull \
-       && sudo docker compose stop web cron
+       && sudo docker compose stop web php cron
    ```
 
 3. **Sauvegarder la base**, avec la commande de [Sauvegardes](#sauvegardes). L'application est arrêtée : la sauvegarde contient toutes les données, rien ne peut plus être écrit après elle. Ne continuer que si elle affiche `SAUVEGARDE OK`.
