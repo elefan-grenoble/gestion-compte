@@ -240,6 +240,20 @@ check "the dump is readable by its owner only" \
 check "a failing dump makes the backup command fail" not backup MARIADB_USER broken
 check "a failing dump leaves no file behind" \
     dc exec -T database sh -c 'test -d /backups && test ! -e /backups/broken.sql.gz'
+# A dump written without error but truncated afterwards (disk full, say):
+# the check of a fresh dump must fail and remove it. Defined here, used
+# again by the restore and the update below.
+verify_new_backup() {
+    dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }'
+}
+truncated_backup_is_removed() {
+    backup MARIADB_ROOT_PASSWORD truncated \
+        && dc exec -T database sh -c 'head -c 200 /backups/truncated.sql.gz > /backups/t.sql.gz && mv /backups/t.sql.gz /backups/truncated.sql.gz' \
+        && dc exec -T database test -f /backups/truncated.sql.gz \
+        && ! verify_new_backup truncated.sql.gz \
+        && dc exec -T database sh -c 'test -d /backups && test ! -e /backups/truncated.sql.gz'
+}
+check "a fresh dump that fails its check is removed" truncated_backup_is_removed
 
 # --- Restore (the procedure of doc/install.serveur.docker.md) ----------------
 
@@ -247,11 +261,8 @@ check "a failing dump leaves no file behind" \
 verify_archive() {
     dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"'
 }
-# verify_new_backup <file>: the guide's check of a dump just written, which
-# also removes it when the check fails (never used on an archive to restore)
-verify_new_backup() {
-    dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }'
-}
+# (verify_new_backup, defined above, is the check of a dump just written: it
+# removes the file on failure, so it is never used on an archive to restore)
 # restore <file>: steps 1 to 5 of "Restaurer une sauvegarde", chained
 restore() {
     verify_archive "$1" \
