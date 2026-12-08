@@ -126,8 +126,8 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    ```shell
    cd /opt/gestion-compte
    sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/retour-arriere.sql.gz || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
-   # doit afficher "-- Dump completed on …"
-   sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed"'
+   # doit afficher "-- Dump completed on …" (sinon le fichier est supprimé)
+   sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed" || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
    ```
 
    **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`). Puis, sur l'ancien serveur :
@@ -158,7 +158,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
 
 1. **Couper les écritures** sur l'ancienne installation :
    * mettre nginx en maintenance (page statique ou `return 503;` dans le `server` du site, puis `sudo systemctl reload nginx`) ;
-   * suspendre les tâches planifiées, **chacune de celles relevées à l'étape 1.1, là où elle se trouve** : commenter leurs lignes (`sudo crontab -e`, `sudo crontab -e -u www-data`, `/etc/crontab`, fichiers de `/etc/cron.d/`), retirer les scripts des dossiers `/etc/cron.*/`, arrêter les minuteries systemd (`sudo systemctl stop <nom>.timer`). Une tâche oubliée continuerait d'écrire dans l'ancienne base et d'envoyer des e-mails, en double avec la nouvelle installation. Les crontabs, elles, se vérifient d'une commande, qui ne doit rien afficher sur sa sortie standard (adapter le chemin à l'installation ; un message `no crontab for …` sur la sortie d'erreur est normal) :
+   * suspendre les tâches planifiées, **chacune de celles relevées à l'étape 1.1, là où elle se trouve** : commenter leurs lignes (`sudo crontab -e`, `sudo crontab -e -u www-data`, `/etc/crontab`, fichiers de `/etc/cron.d/`), déplacer les scripts des dossiers `/etc/cron.*/` hors de ces dossiers (en notant où, pour le retour arrière), désactiver les minuteries systemd (`sudo systemctl disable --now <nom>.timer`, qui tient aussi après un redémarrage). Une tâche oubliée continuerait d'écrire dans l'ancienne base et d'envoyer des e-mails, en double avec la nouvelle installation. Les crontabs, elles, se vérifient d'une commande, qui ne doit rien afficher sur sa sortie standard (adapter le chemin à l'installation ; un message `no crontab for …` sur la sortie d'erreur est normal) :
 
      ```shell
      { sudo crontab -l; sudo crontab -l -u www-data; sudo cat /etc/crontab /etc/cron.d/*; } | grep -v '^[[:space:]]*#' | grep -E 'bin/console|/var/www/gestion-compte'
@@ -223,7 +223,7 @@ Valable tant que l'étape 3.6 n'est pas commencée : aucun `systemctl disable`, 
    cd /opt/gestion-compte && sudo docker compose down   # sans --volumes
    ```
 
-2. **Sur l'ancien serveur** : retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver les tâches planifiées, là où elles avaient été suspendues (lignes, scripts, minuteries).
+2. **Sur l'ancien serveur** : retirer la maintenance nginx (`sudo systemctl reload nginx`) et réactiver les tâches planifiées, là où elles avaient été suspendues (lignes décommentées, scripts remis à leur place, minuteries réactivées par `sudo systemctl enable --now <nom>.timer`).
 
 Si l'étape 3.6 a été commencée sans aboutir (port déjà pris, erreur dans `.env`…), remettre d'abord en service ce qu'elle a arrêté (`sudo systemctl enable --now nginx php7.4-fpm mysql`, selon ce qui l'a été) et, sur un nouveau serveur, l'ancien enregistrement DNS, puis appliquer ce qui précède. Un DNS déjà changé ne suffit pas à rendre la stack publique tant qu'elle reste en HTTP local. Si la stack a déjà reçu du trafic public (ports 80 et 443 publiés par la stack, ou `proxy_pass` en place), des membres ont pu écrire dedans : appliquer la section suivante.
 
@@ -241,8 +241,8 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    cd /opt/gestion-compte
    sudo docker compose stop web php cron
    sudo docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/retour-arriere.sql.gz || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
-   # doit afficher "-- Dump completed on …" (vérifié dans le conteneur, quel que soit BACKUP_DIR)
-   sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed"'
+   # doit afficher "-- Dump completed on …" (vérifié dans le conteneur, quel que soit BACKUP_DIR ; sinon le fichier est supprimé)
+   sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed" || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
    ```
 
 2. **Les fichiers envoyés depuis l'ouverture** (logos, images d'événements) sont à ramener **avant** de supprimer quoi que ce soit sur la nouvelle stack : la base restaurée les référence. `php` est arrêté : `run`, pas `exec`. Si cette commande échoue, ne rien supprimer.
