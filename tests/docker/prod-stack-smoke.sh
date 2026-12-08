@@ -247,12 +247,17 @@ check "a failing dump leaves no file behind" \
 verify_archive() {
     dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"'
 }
+# verify_new_backup <file>: the guide's check of a dump just written, which
+# also removes it when the check fails (never used on an archive to restore)
+verify_new_backup() {
+    dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }'
+}
 # restore <file>: steps 1 to 5 of "Restaurer une sauvegarde", chained
 restore() {
     verify_archive "$1" \
         && dc stop web php cron \
         && backup MARIADB_ROOT_PASSWORD avant-restauration \
-        && verify_archive avant-restauration.sql.gz \
+        && verify_new_backup avant-restauration.sql.gz \
         && dc exec -T -e "f=$1" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' \
         && dc up --detach --wait --wait-timeout 300
 }
@@ -293,7 +298,7 @@ check "the application answers again after the restore" test "$(status /login)" 
 update_stack() {
     dc stop web cron \
         && backup MARIADB_ROOT_PASSWORD avant-maj \
-        && verify_archive avant-maj.sql.gz \
+        && verify_new_backup avant-maj.sql.gz \
         && dc up --detach --wait --wait-timeout 300 php \
         && [ "$(dc ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "database php " ] \
         && dc exec -T php php bin/console doctrine:migrations:migrate --no-interaction \
