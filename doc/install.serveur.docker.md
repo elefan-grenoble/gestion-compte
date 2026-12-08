@@ -267,6 +267,8 @@ location / {
 }
 ```
 
+Si nginx est lui-même derrière un autre proxy ou un répartiteur de charge, ces valeurs sont celles de ce dernier saut : les adapter (adresse du visiteur et port public transmis par le proxy amont, à condition de lui faire confiance).
+
 ## Construire les images soi-même
 
 Pour un fork ou sans accès à `ghcr.io`, les images se construisent depuis une copie du dépôt (compter 10 à 15 minutes, PHP est recompilé) :
