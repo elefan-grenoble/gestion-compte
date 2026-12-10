@@ -28,7 +28,7 @@
                                 {% if shift.formation %}<b data-formation="{{ shift.formation.name }}">{% endif %}
                                 {{ shift.shifter.publicDisplayName }}
                                 {% if shift.formation %}</b>{% endif %}
-                                {% if shift.shifter.isNew %}
+                                {% if is_new_beneficiary(shift.shifter) %}
                                     &nbsp;<strong class="purple-text" title="Nouveau membre">{{ beneficiary_new_icon }}</strong>
                                 {% endif %}
                             </li>
