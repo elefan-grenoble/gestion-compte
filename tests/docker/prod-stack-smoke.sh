@@ -126,6 +126,23 @@ check "php runs as www-data" \
     test "$(dc exec -T php id -un)" = www-data
 check "cron runs as www-data" \
     test "$(dc exec -T cron id -un)" = www-data
+# PHP ignores TZ on its own: without date.timezone it would run in UTC, while
+# the cron schedules and `date` in the crontab follow TZ
+check "PHP follows TZ (default Europe/Paris)" \
+    test "$(dc exec -T php php -r 'echo date_default_timezone_get();')" = Europe/Paris
+check "PHP follows TZ in cron" \
+    test "$(dc exec -T cron php -r 'echo date_default_timezone_get();')" = Europe/Paris
+# (read into a variable: `grep -q` closing the pipe early would fail it)
+fpm_follows_tz() {
+    local info
+    info="$(dc exec -T php php-fpm -i)" && grep -q '^date.timezone => Europe/Paris' <<< "${info}"
+}
+check "php-fpm follows TZ" fpm_follows_tz
+# Read from TZ, not hard-coded: another zone must be followed too
+follows_other_tz() {
+    test "$(dc run --rm --no-deps -T -e TZ=America/New_York php php -r 'echo date_default_timezone_get();')" = America/New_York
+}
+check "PHP follows another TZ" follows_other_tz
 # Must fail, and for the right reason (a missing image would fail too)
 refuses_without_env() {
     local out
