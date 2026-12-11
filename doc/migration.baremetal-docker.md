@@ -37,13 +37,15 @@ Deux cas, signalés au fil du texte :
    Garder `APP_SECRET` à l'identique : il sert notamment à chiffrer certains liens envoyés par e-mail. `APP_ENV` peut rester tel quel : l'image impose `prod`.
 
    **Pour la répétition**, mettre provisoirement `MAILER_DSN=null://null` : la nouvelle stack travaille sur une copie des vraies données, elle ne doit envoyer aucun e-mail aux membres. Remettre le vrai `MAILER_DSN` juste avant la bascule.
-4. **Pour la répétition** : sur le même serveur, les ports 80 et 443 sont occupés par nginx jusqu'à la bascule ; sur un nouveau serveur, le DNS ne pointe pas encore vers lui, Caddy ne peut donc pas obtenir de certificat. Dans les deux cas, démarrer la stack en HTTP local en ajoutant temporairement dans `.env` :
+4. **Pour la répétition** : sur le même serveur, les ports 80 et 443 sont occupés par nginx jusqu'à la bascule ; sur un nouveau serveur, le DNS ne pointe pas encore vers lui, Caddy ne peut donc pas obtenir de certificat. Dans les deux cas, démarrer la stack en HTTP local avec ces trois réglages provisoires dans `.env` : **remplacer** la valeur de `SITE_ADDRESS` (le domaine) par `:80`, et ajouter les deux autres lignes (ou les décommenter). Une seconde ligne `SITE_ADDRESS` ne remplacerait pas la première : il n'en faut qu'une.
 
    ```ini
    SITE_ADDRESS=:80
    HTTP_PUBLISH=127.0.0.1:8080
    HTTPS_PUBLISH=127.0.0.1:8443
    ```
+
+   À l'ouverture du trafic (étape 3.6), on fera l'inverse : remettre le domaine dans `SITE_ADDRESS` et retirer les lignes `HTTP_PUBLISH` et `HTTPS_PUBLISH`.
 
 ## 2. Répétition (sans interruption)
 
@@ -191,7 +193,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
 4. **Démarrer et migrer** (étape 2.4), toujours sans `cron` et toujours en HTTP local.
 5. **Recette avant l'ouverture** ([4.1](#41-avant-louverture-du-trafic)), par le port 8080 comme à l'étape 2.5. Au moindre doute : [retour arrière avant l'ouverture](#5-retour-arrière), l'ancienne installation reprend sans perte.
 6. **Ouvrir le trafic** :
-   * **même serveur**, nginx, PHP-FPM et la base ne servent que cette application : retirer `SITE_ADDRESS=:80`, `HTTP_PUBLISH` et `HTTPS_PUBLISH` de `.env` (en remettant le domaine dans `SITE_ADDRESS`), arrêter les anciens services, puis relancer la stack, qui prend les ports 80 et 443 :
+   * **même serveur**, nginx, PHP-FPM et la base ne servent que cette application : dans `.env`, remettre le domaine dans `SITE_ADDRESS` (à la place de `:80`) et retirer les lignes `HTTP_PUBLISH` et `HTTPS_PUBLISH`, arrêter les anciens services, puis relancer la stack, qui prend les ports 80 et 443 :
 
      ```shell
      sudo systemctl disable --now nginx php7.4-fpm
@@ -200,7 +202,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
      ```
 
    * **même serveur**, qui héberge aussi d'autres sites : ne rien arrêter de ce qui les sert (nginx, PHP-FPM, base). Garder la stack en HTTP local et suivre [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) : ajouter `CADDY_TRUSTED_PROXIES=private_ranges` dans `.env` (et vérifier `TRUSTED_PROXIES` dans `app.env`, étape 1.3), puis recréer les conteneurs, car ces réglages ne sont lus qu'au démarrage : `cd /opt/gestion-compte && sudo docker compose up -d --force-recreate --wait web php`. Sans cela, l'application voit l'adresse IP du pont Docker et le contrôle d'adresse du magasin échoue. Enfin, dans le `server` du site, la maintenance cède la place à `proxy_pass http://127.0.0.1:8080`, puis `sudo systemctl reload nginx`.
-   * **nouveau serveur** : d'abord changer les enregistrements DNS : `A` vers l'adresse IPv4 du nouveau serveur et, si le domaine a un enregistrement `AAAA`, le remplacer par l'adresse IPv6 du nouveau serveur, ou le supprimer s'il n'en a pas (sinon les visiteurs IPv6 resteraient sur l'ancien). Attendre que le DNS donne le résultat attendu : `dig A +short <domaine>` doit renvoyer l'adresse IPv4 du nouveau serveur, et `dig AAAA +short <domaine>` son adresse IPv6, ou **rien** si l'enregistrement `AAAA` a été supprimé (quelques minutes avec le TTL abaissé à l'étape 1.2, à condition de l'avoir abaissé sur les deux enregistrements). La stack est encore en HTTP local : pendant la propagation, les visiteurs trouvent soit la maintenance de l'ancienne installation, soit des ports fermés, et personne n'écrit. Ensuite seulement, sur le nouveau serveur, retirer les trois réglages provisoires de l'étape 1.4 de `.env` (en remettant le domaine dans `SITE_ADDRESS`) et relancer : `cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php`. Caddy obtient alors le certificat aussitôt (suivre `sudo docker compose logs -f web`). Dans l'ordre inverse, ses demandes de certificat échoueraient tant que le DNS pointe ailleurs, et il espacerait ensuite ses nouvelles tentatives, prolongeant la coupure.
+   * **nouveau serveur** : d'abord changer les enregistrements DNS : `A` vers l'adresse IPv4 du nouveau serveur et, si le domaine a un enregistrement `AAAA`, le remplacer par l'adresse IPv6 du nouveau serveur, ou le supprimer s'il n'en a pas (sinon les visiteurs IPv6 resteraient sur l'ancien). Attendre que le DNS donne le résultat attendu : `dig A +short <domaine>` doit renvoyer l'adresse IPv4 du nouveau serveur, et `dig AAAA +short <domaine>` son adresse IPv6, ou **rien** si l'enregistrement `AAAA` a été supprimé (quelques minutes avec le TTL abaissé à l'étape 1.2, à condition de l'avoir abaissé sur les deux enregistrements). La stack est encore en HTTP local : pendant la propagation, les visiteurs trouvent soit la maintenance de l'ancienne installation, soit des ports fermés, et personne n'écrit. Ensuite seulement, sur le nouveau serveur, défaire les trois réglages provisoires de l'étape 1.4 dans `.env` (le domaine à la place de `:80` dans `SITE_ADDRESS`, les lignes `HTTP_PUBLISH` et `HTTPS_PUBLISH` retirées) et relancer : `cd /opt/gestion-compte && sudo nano .env && sudo docker compose up -d --wait web php`. Caddy obtient alors le certificat aussitôt (suivre `sudo docker compose logs -f web`). Dans l'ordre inverse, ses demandes de certificat échoueraient tant que le DNS pointe ailleurs, et il espacerait ensuite ses nouvelles tentatives, prolongeant la coupure.
 7. **Vérifications après l'ouverture** ([4.2](#42-après-louverture-du-trafic)), puis démarrer les tâches planifiées (`sudo docker compose up -d --wait`, qui ajoute `cron`) et annoncer la fin de la maintenance aux membres. **À partir de l'étape 6, les membres écrivent dans la nouvelle base.**
 
 ## 4. Recette

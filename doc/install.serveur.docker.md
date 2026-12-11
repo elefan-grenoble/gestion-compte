@@ -237,7 +237,7 @@ Si l'import échoue, la base est vide, partielle ou absente : ne pas relancer l'
 
 ## Derrière un proxy existant
 
-Si un nginx (ou un autre proxy) occupe déjà les ports 80 et 443 et gère le TLS, Caddy écoute seulement en local et en HTTP. Dans `.env` :
+Si un nginx (ou un autre proxy) occupe déjà les ports 80 et 443 et gère le TLS, Caddy écoute seulement en local et en HTTP. Dans `.env`, remplacer la valeur de `SITE_ADDRESS` (une seule ligne `SITE_ADDRESS`) et ajouter ou décommenter les autres :
 
 ```ini
 SITE_ADDRESS=:80
