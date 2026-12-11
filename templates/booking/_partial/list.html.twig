@@ -12,7 +12,7 @@
 <div id="weeks" style="padding: 5px;">
     {% for bucketsByjob in bucketsByDay %}
         {% set first_shift = bucketsByjob|first|first %}
-        {% set weekIndex = ((first_shift.start | date('W') - 1) % 4) %}
+        {% set weekIndex = week_cycle_index(first_shift.start) %}
 
         {% if previousWeekIndex != weekIndex %}
             {% if previousWeekIndex != -1 %}</ul>{% endif %}

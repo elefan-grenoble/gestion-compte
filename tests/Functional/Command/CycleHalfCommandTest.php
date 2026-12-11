@@ -59,6 +59,29 @@ class CycleHalfCommandTest extends CommandTestCase
     }
 
     /**
+     * @dataProvider mondaysAfterTheWeek53Provider
+     */
+    public function testFromTheReferenceMondayTheMidpointIsTheMondayOfWeekC(string $monday, bool $isMidpoint): void
+    {
+        $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '2026-12-28');
+        $this->spyOn(MemberCycleHalfEvent::NAME);
+        $member = $this->membershipWithFirstShiftOn('2025-06-02');
+
+        $this->runCommand('app:user:cycle_half', ['--date' => $monday]);
+
+        $this->assertSame($isMidpoint ? [$member->getId()] : [], $this->notifiedMembershipIds());
+    }
+
+    public function mondaysAfterTheWeek53Provider(): array
+    {
+        return [
+            'week 1 of 2027, week B' => ['2027-01-04', false],
+            'week 2 of 2027, week C' => ['2027-01-11', true],
+            'week 3 of 2027, week C without reference' => ['2027-01-18', false],
+        ];
+    }
+
+    /**
      * @return int[] ids of the memberships the dispatched events were about
      */
     private function notifiedMembershipIds(): array

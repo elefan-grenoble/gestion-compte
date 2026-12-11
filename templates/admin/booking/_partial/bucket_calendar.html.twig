@@ -4,7 +4,7 @@
 
 {% for bucketsByjob in bucketsByDay %}
     {% set first_shift = bucketsByjob|first|first %}
-    {% set weekIndex = ((first_shift.start | date('W') - 1) % 4) %}
+    {% set weekIndex = week_cycle_index(first_shift.start) %}
 
     {# New week --------- #}
     {% if previousWeekIndex != weekIndex %}

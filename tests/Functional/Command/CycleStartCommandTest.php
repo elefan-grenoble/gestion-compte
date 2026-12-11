@@ -105,6 +105,43 @@ class CycleStartCommandTest extends CommandTestCase
         $this->assertSame([$member->getId(), $member->getId()], $this->notifiedMembershipIds());
     }
 
+    public function testWithoutReferenceTheWeek1Of2027StartsACycleOneWeekAfterTheWeek53Of2026(): void
+    {
+        $this->spyOn(MemberCycleEndEvent::NAME);
+        $member = $this->membershipWithFirstShiftOn('2025-06-02');
+
+        $this->runCommand('app:user:cycle_start', ['--date' => '2026-12-28']);
+        $this->runCommand('app:user:cycle_start', ['--date' => '2027-01-04']);
+
+        $this->assertSame([$member->getId(), $member->getId()], $this->notifiedMembershipIds());
+    }
+
+    /**
+     * @dataProvider mondaysAroundTheWeek53Provider
+     */
+    public function testFromTheReferenceMondayACycleStartsEveryFourWeeksAcrossTheWeek53(string $monday, bool $startsACycle): void
+    {
+        $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '2026-12-28');
+        $this->spyOn(MemberCycleEndEvent::NAME);
+        $member = $this->membershipWithFirstShiftOn('2025-06-02');
+
+        $this->runCommand('app:user:cycle_start', ['--date' => $monday]);
+
+        $this->assertSame($startsACycle ? [$member->getId()] : [], $this->notifiedMembershipIds());
+    }
+
+    public function mondaysAroundTheWeek53Provider(): array
+    {
+        return [
+            'week 49 of 2026, before the reference' => ['2026-11-30', true],
+            'week 53 of 2026, the reference' => ['2026-12-28', true],
+            'week 1 of 2027, week B' => ['2027-01-04', false],
+            'week 2 of 2027, week C' => ['2027-01-11', false],
+            'week 3 of 2027, week D' => ['2027-01-18', false],
+            'week 4 of 2027, week A' => ['2027-01-25', true],
+        ];
+    }
+
     public function testBooksTheCycleEndTimeLogOfTheMembersWhoseCycleStarts(): void
     {
         $started = $this->membershipWithFirstShiftOn('2025-06-02');
