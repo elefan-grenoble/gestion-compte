@@ -73,7 +73,9 @@ Deux cas, signalés au fil du texte :
 
 Le but est de valider l'import, les migrations et la configuration sur une copie, sans couper la production.
 
-1. **Exporter** la base de production dans un fichier, sur l'ancien serveur. `--single-transaction` réalise une copie cohérente sans bloquer l'application :
+1. **Exporter** la base de production dans un fichier, sur l'ancien serveur. `--single-transaction` réalise une copie cohérente sans bloquer l'application.
+
+   **Depuis MySQL 8** (et non MariaDB ou MySQL 5.7, pour lesquels rien n'est à faire), deux ajouts, tous deux nécessaires : `--set-gtid-purged=OFF` dans la commande `mysqldump` ci-dessous (sinon l'import échoue sur `Unknown system variable 'GTID_PURGED'`), et, une fois l'export vérifié, sur l'ancien serveur et **avant toute copie**, le remplacement de la collation par défaut de MySQL 8, inconnue de MariaDB (sinon `Unknown collation 'utf8mb4_0900_ai_ci'`) : `sudo sed -i 's/utf8mb4_0900_ai_ci/utf8mb4_unicode_ci/g' /opt/gestion-compte/backups/migration.sql`.
 
    ```shell
    sudo mkdir -p -m 700 /opt/gestion-compte/backups
@@ -81,11 +83,17 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    sudo tail -n 1 /opt/gestion-compte/backups/migration.sql   # doit afficher "-- Dump completed on …"
    ```
 
-   **Ne jamais importer un export qui ne se termine pas par `-- Dump completed`** : un export incomplet ou vide s'importerait sans erreur, et les migrations recréeraient ensuite une base vide qui a l'air saine.
+   **Ne jamais importer un export qui ne se termine pas par `-- Dump completed`** : un export incomplet ou vide s'importerait sans erreur, et les migrations recréeraient ensuite une base vide qui a l'air saine. Dans tous les cas, c'est la répétition qui valide l'import.
 
-   Sur un nouveau serveur, copier ensuite ce fichier dans `/opt/gestion-compte/backups/` du nouveau serveur (`scp`, `rsync`).
+   **Nouveau serveur** : rapatrier ensuite le fichier, depuis le nouveau serveur. `scp` ne peut pas le lire (il n'est lisible que par root, dans un dossier réservé à root) : il est lu en root par `ssh`, et écrit lisible par root seulement. Puis vérifier la copie de la même façon :
 
-   Depuis MySQL 8 : ajouter `--set-gtid-purged=OFF` à `mysqldump`, puis remplacer la collation par défaut de MySQL 8, inconnue de MariaDB : `sudo sed -i 's/utf8mb4_0900_ai_ci/utf8mb4_unicode_ci/g' /opt/gestion-compte/backups/migration.sql`. Depuis MySQL 5.7 ou MariaDB, rien à faire. Dans tous les cas, c'est la répétition qui valide l'import.
+   ```shell
+   cd /opt/gestion-compte
+   ssh ancien 'sudo cat /opt/gestion-compte/backups/migration.sql' | sudo sh -c 'umask 077; cat > backups/migration.sql'
+   sudo tail -n 1 backups/migration.sql   # doit afficher "-- Dump completed on …"
+   ```
+
+   Si `sudo` demande un mot de passe sur l'ancien serveur, procéder comme pour `app.env` à l'étape 1.3 (copie préalable dans le dossier personnel, à supprimer ensuite).
 2. **Importer** dans la nouvelle base, depuis le conteneur (le dossier `backups/` y est monté) :
 
    ```shell
@@ -159,10 +167,25 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed" || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
    ```
 
-   **Nouveau serveur** : copier `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`). Puis, sur l'ancien serveur, lancer les commandes **une par une** :
+   **Nouveau serveur** : copier le fichier sur l'ancien serveur, depuis le nouveau. Comme à l'étape 2.1, `scp` ne convient pas : le fichier n'est lisible que par root, et il doit le rester de l'autre côté :
 
    ```shell
-   f=/opt/gestion-compte/backups/retour-arriere.sql.gz   # nouveau serveur : là où le fichier a été copié
+   cd /opt/gestion-compte
+   sudo cat backups/retour-arriere.sql.gz \
+       | ssh ancien 'sudo sh -c "umask 077; mkdir -p /opt/gestion-compte/backups && cat > /opt/gestion-compte/backups/retour-arriere.sql.gz"'
+   ```
+
+   Si `sudo` demande un mot de passe sur l'ancien serveur, cette commande échoue (pas de terminal pour le saisir) : passer par le dossier personnel, le fichier restant lisible par ce compte seulement, puis l'y déplacer en root :
+
+   ```shell
+   sudo cat backups/retour-arriere.sql.gz | ssh ancien 'umask 077; cat > ~/retour-arriere.sql.gz'
+   ssh -t ancien 'sudo mkdir -p -m 700 /opt/gestion-compte/backups && sudo mv ~/retour-arriere.sql.gz /opt/gestion-compte/backups/'
+   ```
+
+   Puis, sur l'ancien serveur, lancer les commandes **une par une** :
+
+   ```shell
+   f=/opt/gestion-compte/backups/retour-arriere.sql.gz
 
    # 1. Créer la base d'essai. Si elle existe déjà, la commande échoue : s'arrêter là,
    #    elle n'a pas été créée par cette procédure et ne doit pas être supprimée.
@@ -180,6 +203,8 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    ```shell
    sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | sed '1{/sandbox mode/d}' | mysql gestion_compte_essai" && echo "IMPORT OK"
    ```
+
+   Le client de MySQL 8 accepte cette première ligne : avec lui, l'import passe sans la retirer.
 
    Toute autre erreur (syntaxe propre à MariaDB refusée par MySQL, par exemple) est à résoudre avant la bascule ; supprimer la base d'essai (étape 3) avant de recommencer à l'étape 1.
 
@@ -299,12 +324,12 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
          | ssh ancien 'sudo tar -C /var/www/gestion-compte/public/uploads -x'" && echo "COPIE TERMINÉE"
      ```
 
-   Comparer ensuite les listes de fichiers, comme à l'étape 2.3. **Nouveau serveur** : copier aussi `backups/retour-arriere.sql.gz` sur l'ancien serveur (`scp`), les étapes suivantes s'y déroulent. Puis, sur le nouveau serveur, supprimer les conteneurs (`sudo docker compose down`, sans `--volumes`) : un `docker compose up` ultérieur rallumerait `web` et `cron` sur une base devenue obsolète, alors que le DNS pointe de nouveau vers l'ancien serveur.
+   Comparer ensuite les listes de fichiers, comme à l'étape 2.3. **Nouveau serveur** : copier aussi `backups/retour-arriere.sql.gz` sur l'ancien serveur, avec la commande de l'étape 2.6 (pas `scp`), les étapes suivantes s'y déroulent. Puis, sur le nouveau serveur, supprimer les conteneurs (`sudo docker compose down`, sans `--volumes`) : un `docker compose up` ultérieur rallumerait `web` et `cron` sur une base devenue obsolète, alors que le DNS pointe de nouveau vers l'ancien serveur.
 3. Sur l'ancien serveur, démarrer la base si elle avait été arrêtée à l'étape 3.6 (**même serveur** : la stack doit en outre libérer les ports 80 et 443, avec `sudo docker compose down`, sans `--volumes`), puis importer :
 
    ```shell
    sudo systemctl enable --now mysql   # ou mariadb, si la base avait été arrêtée
-   f=/opt/gestion-compte/backups/retour-arriere.sql.gz   # nouveau serveur : là où le fichier a été copié
+   f=/opt/gestion-compte/backups/retour-arriere.sql.gz
    sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte"
    ```
 
