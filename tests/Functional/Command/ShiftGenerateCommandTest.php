@@ -26,6 +26,9 @@ use App\Tests\Support\Builder\UserBuilder;
  *   2026-01-05 week B   2026-01-12 week C   2026-01-19 week D
  *   2026-01-26 week A   2026-02-02 week B
  *
+ * 2026 has 53 ISO weeks: WEEK_CYCLE_REFERENCE_MONDAY keeps the cycle going
+ * across its week 53 (see WeekCycleService).
+ *
  * @internal
  */
 class ShiftGenerateCommandTest extends CommandTestCase
@@ -168,6 +171,44 @@ class ShiftGenerateCommandTest extends CommandTestCase
         // The end date is excluded: 2026-01-19, a Monday, is not generated.
         $this->runCommand('app:shift:generate', ['date' => '2026-01-12', '--to' => '2026-01-19']);
         $this->assertCount(2, $this->allShifts());
+    }
+
+    public function testWithoutReferenceTheWeek53Of2026AndTheWeek1Of2027AreBothWeekA(): void
+    {
+        $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'A', 'B', 'C', 'D');
+
+        $this->runCommand('app:shift:generate', ['date' => '2026-12-21', '--to' => '2027-01-12']);
+
+        $this->assertSame(
+            ['2026-12-21 D', '2026-12-28 A', '2027-01-04 A', '2027-01-11 B'],
+            $this->generated()
+        );
+    }
+
+    public function testFromTheReferenceMondayTheWeeksOfTheCycleFollowEachOtherAcrossTheWeek53(): void
+    {
+        $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '2026-12-28');
+        $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'A', 'B', 'C', 'D');
+
+        $this->runCommand('app:shift:generate', ['date' => '2026-12-21', '--to' => '2027-01-26']);
+
+        $this->assertSame(
+            ['2026-12-21 D', '2026-12-28 A', '2027-01-04 B', '2027-01-11 C', '2027-01-18 D', '2027-01-25 A'],
+            $this->generated()
+        );
+    }
+
+    public function testAReferenceMondayAfterTheDoubleWeekAKeepsTheWeeksAlreadyGenerated(): void
+    {
+        $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '2027-01-04');
+        $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'A', 'B', 'C', 'D');
+
+        $this->runCommand('app:shift:generate', ['date' => '2026-12-28', '--to' => '2027-01-12']);
+
+        $this->assertSame(
+            ['2026-12-28 A', '2027-01-04 A', '2027-01-11 B'],
+            $this->generated()
+        );
     }
 
     public function testGeneratesNothingOnAClosingException(): void
