@@ -51,7 +51,7 @@ cleanup() {
     # Only removes the tags this run added, never the images themselves
     docker image rm "${APP_IMAGE}:${NEXT_VERSION}" "${WEB_IMAGE}:${NEXT_VERSION}" >/dev/null 2>&1
     rm -f "${WORK_DIR}/stack.env" "${WORK_DIR}/app.env" "${WORK_DIR}/body" \
-        "${WORK_DIR}"/backups/*.sql.gz
+        "${WORK_DIR}"/backups/*.sql.gz "${WORK_DIR}"/backups/*.tar.gz
     rmdir "${WORK_DIR}/backups" "${WORK_DIR}"
 }
 trap cleanup EXIT
@@ -271,6 +271,23 @@ truncated_backup_is_removed() {
         && dc exec -T database sh -c 'test -d /backups && test ! -e /backups/truncated.sql.gz'
 }
 check "a fresh dump that fails its check is removed" truncated_backup_is_removed
+
+# The uploads backup of the guide: the archive is made by the application
+# image (no other image to pull) and written by the host shell, root-only.
+# Keep in sync with "Sauvegardes" in doc/install.serveur.docker.md (same
+# run options and archive commands; only the destination path differs)
+uploads_backup() {
+    (umask 077; f="${WORK_DIR}/backups/uploads.tar.gz"
+        dc run --rm --no-deps -T php tar -C public/uploads -cz . > "${f}" && gzip -t "${f}" || { rm -f "${f}"; exit 1; })
+}
+uploads_backup_is_complete() {
+    local listing
+    uploads_backup && listing="$(tar -tzf "${WORK_DIR}/backups/uploads.tar.gz")" \
+        && grep -qx './event/smoke.txt' <<< "${listing}"
+}
+check "the documented uploads backup holds the uploaded files" uploads_backup_is_complete
+check "the uploads backup is readable by its owner only" \
+    test "$(stat -c %a "${WORK_DIR}/backups/uploads.tar.gz")" = 600
 
 # --- Restore (the procedure of doc/install.serveur.docker.md) ----------------
 

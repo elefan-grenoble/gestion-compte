@@ -188,11 +188,12 @@ Pour l'automatiser, une ligne dans la crontab de root (`sudo crontab -e`), avec 
 
 Un échec n'est signalé que par le courrier que cron envoie à root : vérifier qu'il arrive bien quelque part (`MAILTO` dans la crontab), ou contrôler régulièrement la date du dernier fichier.
 
-Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `/opt/gestion-compte/backups` par sa valeur, en gardant les guillemets) :
+Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` par sa valeur). L'archive est créée par l'image de l'application, sans autre image à télécharger, dans un conteneur temporaire qui tourne en `www-data` ; le fichier est écrit sur l'hôte, lisible par root seulement, et supprimé si l'archive échoue :
 
 ```shell
-sudo docker run --rm -v gestion-compte_uploads:/uploads:ro -v "/opt/gestion-compte/backups:/backups" alpine \
-    sh -c 'umask 077; tar -czf /backups/gestion-compte-uploads-$(date +%F).tar.gz -C /uploads .'
+cd /opt/gestion-compte
+sudo bash -c 'umask 077; f=backups/gestion-compte-uploads-$(date +%F).tar.gz; docker compose run --rm --no-deps -T php tar -C public/uploads -cz . > "$f" && gzip -t "$f" || { rm -f "$f"; exit 1; }' \
+    && echo "SAUVEGARDE DES FICHIERS OK" || echo "SAUVEGARDE DES FICHIERS ÉCHOUÉE"
 ```
 
 Copier ensuite le dossier des sauvegardes (`backups/`, ou `BACKUP_DIR` s'il est défini dans `.env`) hors du serveur : une sauvegarde sur la même machine ne protège pas d'une panne de disque.
