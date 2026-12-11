@@ -9,6 +9,7 @@ use App\Entity\Period;
 use App\Entity\PeriodPosition;
 use App\Entity\Shift;
 use App\Event\ShiftReservedEvent;
+use App\Tests\Support\BeneficiarySeniorityHelpers;
 use App\Tests\Support\Builder\MembershipBuilder;
 use App\Tests\Support\Builder\ShiftBuilder;
 use App\Tests\Support\Builder\UniqueSequence;
@@ -29,6 +30,8 @@ use App\Tests\Support\Builder\UserBuilder;
  */
 class ShiftGenerateCommandTest extends CommandTestCase
 {
+    use BeneficiarySeniorityHelpers;
+
     private const MONDAY_OF_WEEK_B = '2026-01-05';
     private const MONDAY = 0;
     private const TUESDAY = 1;
@@ -331,6 +334,53 @@ class ShiftGenerateCommandTest extends CommandTestCase
         $this->assertFalse($free->isFixe());
         $this->assertNull($free->getShifter());
         $this->assertSame([], $this->dispatched(ShiftReservedEvent::NAME));
+    }
+
+    public function testBooksAFixedShiftReservedToNewBeneficiariesWhileItsShifterIsNew(): void
+    {
+        $this->withEnv('USE_FLY_AND_FIXED', 'true');
+        static::persist(UserBuilder::aUser()->withRoles('ROLE_SUPER_ADMIN')->build());
+        $beneficiary = $this->aBeneficiary();
+        $this->aNewcomerPositionFixedTo($beneficiary);
+
+        $this->runCommand('app:shift:generate', ['date' => self::MONDAY_OF_WEEK_B]);
+
+        $shift = $this->shiftStartingOn('2026-01-05 09:00');
+        $this->assertTrue($shift->isNewBeneficiaryOnly());
+        $this->assertSame($beneficiary->getId(), $shift->getShifter()->getId());
+    }
+
+    public function testLeavesFreeAShiftReservedToNewBeneficiariesWhenItsShifterIsNotNewAnymore(): void
+    {
+        $this->withEnv('USE_FLY_AND_FIXED', 'true');
+        $this->withEnv('BENEFICIARY_NEW_MIN_SHIFTS', '0');
+        $this->spyOn(ShiftReservedEvent::NAME);
+        static::persist(UserBuilder::aUser()->withRoles('ROLE_SUPER_ADMIN')->build());
+        $beneficiary = $this->aBeneficiary();
+        $this->backdate($beneficiary, new \DateTime('-1 year'));
+        static::persist($beneficiary);
+        $position = $this->aNewcomerPositionFixedTo($beneficiary);
+        // They also had it the cycle before: it must not be reserved to them either.
+        $this->aBookedShift($position, '2025-12-08 09:00', '2025-12-08 12:00', $beneficiary);
+
+        $this->runCommand('app:shift:generate', ['date' => self::MONDAY_OF_WEEK_B]);
+
+        $shift = $this->shiftStartingOn('2026-01-05 09:00');
+        $this->assertNull($shift->getShifter());
+        $this->assertNull($shift->getLastShifter());
+        $this->assertFalse($shift->isFixe());
+        $this->assertSame([], $this->dispatched(ShiftReservedEvent::NAME));
+    }
+
+    private function aNewcomerPositionFixedTo(Beneficiary $beneficiary): PeriodPosition
+    {
+        $period = $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'B');
+        $position = $period->getPositions()->first();
+        $position->setNewBeneficiaryOnly(true);
+        $position->setShifter($beneficiary);
+        static::persist($period);
+
+        return $position;
     }
 
     /**
