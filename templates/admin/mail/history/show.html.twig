@@ -26,6 +26,9 @@
                         (accepté par le serveur d'envoi ; l'arrivée dans la boîte du destinataire n'est pas vérifiée)
                     {% elseif email_log.status == 'failed' %}
                         <span class="red-text"><i class="material-icons tiny">error</i> Échec</span>
+                    {% elseif email_log.status == 'queued' %}
+                        <span class="orange-text"><i class="material-icons tiny">schedule</i> En attente</span>
+                        (pas encore remis au serveur d'envoi : il part en arrière-plan dans les minutes qui suivent)
                     {% else %}
                         <span class="orange-text"><i class="material-icons tiny">schedule</i> En attente</span>
                         (en cours de remise au serveur d'envoi, ou l'envoi a été interrompu avant sa réponse)
