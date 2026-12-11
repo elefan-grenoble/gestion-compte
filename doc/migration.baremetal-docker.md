@@ -20,10 +20,15 @@ Deux cas, signalés au fil du texte :
 
 1. **Inventaire** de l'ancienne installation, à garder sous la main :
    * le fichier `.env` (`/var/www/gestion-compte/.env`) ;
-   * les tâches planifiées : la crontab de root (`sudo crontab -l`), celle de `www-data` (`sudo crontab -l -u www-data`), `/etc/crontab`, `/etc/cron.d/`, `/etc/cron.{hourly,daily,weekly,monthly}/` et les minuteries systemd (`systemctl list-timers`). Noter où se trouve chacune, y compris celles qui passent par un script plutôt que d'appeler `bin/console` directement ; les comparer avec [`.docker/prod/crontab`](../.docker/prod/crontab), qui reprend les tâches du [guide d'installation](install.serveur.md#crontab). Une tâche locale en plus est à signaler, elle n'existera plus après la bascule ;
+   * les tâches planifiées : la crontab de root (`sudo crontab -l`), celle de `www-data` (`sudo crontab -l -u www-data`), `/etc/crontab`, `/etc/cron.d/`, `/etc/cron.{hourly,daily,weekly,monthly}/` et les minuteries systemd (`systemctl list-timers`). Noter où se trouve chacune, y compris celles qui passent par un script plutôt que d'appeler `bin/console` directement ; les comparer avec [`.docker/prod/crontab`](../.docker/prod/crontab), qui reprend les tâches du [guide d'installation](install.serveur.md#crontab). Une tâche locale en plus est à signaler, elle n'existera plus après la bascule. Ne retenir que les tâches qui appellent `bin/console`, touchent le dossier de l'installation ou la base (sauvegardes comprises) : les autres (`e2scrub_all`, `phpsessionclean`, mises à jour `apt`, `exim`…) appartiennent au système et ne sont pas concernées ;
    * la configuration nginx du site, en particulier toute règle ajoutée localement ;
    * la version de la base : `mysql --version` ;
-   * la taille des données : `du -sh /var/www/gestion-compte/public/uploads` et la taille de la base.
+   * le fuseau horaire de PHP, tel que PHP-FPM le lit : `php-fpm7.4 -i | grep date.timezone` (adapter la version ; `no value` : aucun fuseau défini). La stack règle celui de PHP sur `TZ` (`Europe/Paris` par défaut, réglable dans `.env`) : s'il était autre, ou non défini (PHP était alors en UTC), les horaires affichés ou calculés par l'application changeront ;
+   * la taille des données : `du -sh /var/www/gestion-compte/public/uploads` pour les fichiers et, pour la base (en Mo) :
+
+     ```shell
+     sudo mysql -N -e "SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024) FROM information_schema.tables WHERE table_schema = 'gestion_compte'"
+     ```
 2. **Nouveau serveur uniquement** : baisser le TTL des enregistrements DNS du domaine, `A` et `AAAA` s'il existe (300 secondes, par exemple), au moins une journée avant la bascule.
 3. **Installer la stack** en suivant le [guide d'installation](install.serveur.docker.md), étapes 1 à 3, **sans démarrer** (pas de `docker compose up`). Pour `app.env`, partir de l'ancien `.env` (et non de `app.env.dist`, qui ne sert pas ici) : à l'étape 3 du guide, remplacer les commandes `cp`, `chown` et `chmod` par celle qui convient ici, puis ouvrir le fichier. Dans les deux cas, `app.env` n'est à aucun moment lisible par d'autres que root et le groupe `33` :
 
