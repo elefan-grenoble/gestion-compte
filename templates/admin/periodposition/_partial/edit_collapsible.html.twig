@@ -5,19 +5,21 @@
             <div class="col s12">
                 {% if use_fly_and_fixed %}
                     {% if position.shifter %}
-                        {% if position.formation %}<b data-formation="{{ position.formation.name }}">{% endif %}
+                        {% if position.formation %}<b data-formation="{{ position.formation.name }}">{% elseif position.newBeneficiaryOnly %}<b data-formation="Nouveau">{% endif %}
                         {{ position.shifter.displayNameWithMemberNumber }}
-                        {% if position.formation %}</b>&nbsp;({{ position.formation.name }}){% endif %}
+                        {% if position.formation %}</b>&nbsp;({{ position.formation.name }}){% elseif position.newBeneficiaryOnly %}</b>&nbsp;(Nouveau {{ beneficiary_new_icon }}){% endif %}
                         {% if not position.formation and position.shifter.formations | length > 0 %}
                             &nbsp;<b class="orange-text">({{ position.shifter.formations | join(', ') }})</b>
                         {% endif %}
-                        {% if position.shifter.isNew %}
+                        {% if is_new_beneficiary(position.shifter) %}
                             &nbsp;<strong class="red-text" title="Nouveau membre">{{ beneficiary_new_icon }}</strong>
                         {% endif %}
                     {% else %}
                         <strong style="font-style:italic">libre</strong>
                         {% if position.formation %}
                             &nbsp;({{ position.formation.name }})
+                        {% elseif position.newBeneficiaryOnly %}
+                            &nbsp;(Nouveau {{ beneficiary_new_icon }})
                         {% else %}
                             &nbsp;(sans formation particulière)
                         {% endif %}

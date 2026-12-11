@@ -58,29 +58,85 @@
                 </div>
             </div>
             {{ form_widget(filterForm.filter) }}
+            {{ form_end(filterForm) }}
+        </div>
+    </li>
+    <li>
+        {# Légende ----------------------------------- #}
+        <div class="collapsible-header">
+            <i class="material-icons">help_outline</i>Légende
+        </div>
+        <div class="collapsible-body">
+            <table class="striped">
+                <thead>
+                <tr>
+                    <th>Texte</th>
+                    <th>Explication</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% if use_card_reader_to_validate_shifts %}
+                    <tr>
+                        <td><span class="green-text">&#9673;</span>&nbsp;Prénom N</td>
+                        <td>Créneau passé ou en cours, fait (le membre a badgé)</td>
+                    </tr>
+                    <tr>
+                        <td><span class="red-text">&#9673;</span>&nbsp;Prénom N</td>
+                        <td>Créneau passé ou en cours, absent : pas encore badgé (le point passe au vert au badgeage)</td>
+                    </tr>
+                    <tr>
+                        <td><span class="grey-text">&#9673;</span>&nbsp;<i>libre</i></td>
+                        <td>Créneau passé ou en cours, resté libre (personne d'inscrit)</td>
+                    </tr>
+                {% endif %}
+                <tr>
+                    <td>Prénom N</td>
+                    <td>Membre inscrit sur un créneau sans formation particulière</td>
+                </tr>
+                <tr>
+                    <td><b>Prénom N</b></td>
+                    <td>Membre inscrit sur un créneau qui demande une formation (ou réservé aux nouveaux)</td>
+                </tr>
+                <tr>
+                    <td><i>libre</i></td>
+                    <td>Créneau libre, sans formation particulière</td>
+                </tr>
+                <tr>
+                    <td><b><i>libre</i></b></td>
+                    <td>Créneau libre qui demande une formation (ou réservé aux nouveaux)</td>
+                </tr>
+                <tr>
+                    <td>Prénom N&nbsp;<strong class="purple-text">{{ beneficiary_new_icon }}</strong></td>
+                    <td>Nouveau membre</td>
+                </tr>
+                </tbody>
+            </table>
+            <p class="grey-text text-darken-1">Survoler un créneau affiche son type ; cliquer dessus ouvre son détail.</p>
         </div>
     </li>
 </ul>
-{{ form_end(filterForm) }}
+{% endblock %}
 
-{# Calendar hour line --------- #}
-<div class="row">
-    <div class="col m2 hide-on-small-only">
-    </div>
-    <div class="col s12 m10">
-        <div style="display: flex;">
-            {% for i in range(6, 22) %}
-                <div style="flex: 1">
-                    <div style="text-align: center;width: 100%;margin-left: -50%;">
-                        {{ i }}h
+{# The planning takes the whole page width, like /schedule (see booking/_partial/list.html.twig) #}
+{% block aftercontainer %}
+<div id="weeks" style="padding: 5px;">
+    {# Calendar hour line --------- #}
+    <div class="row" style="margin-bottom: 0;">
+        <div class="col s12">
+            <div style="display: flex;">
+                {% for i in range(6, 22) %}
+                    <div style="flex: 1">
+                        <div style="text-align: center;width: 100%;margin-left: -50%;">
+                            {{ i }}h
+                        </div>
                     </div>
-                </div>
-            {% endfor %}
+                {% endfor %}
+            </div>
         </div>
     </div>
-</div>
 
-{% include "admin/booking/_partial/bucket_calendar.html.twig" with { bucketsByDay: bucketsByDay } %}
+    {% include "admin/booking/_partial/bucket_calendar.html.twig" with { bucketsByDay: bucketsByDay } %}
+</div>
 
 <div id="modal-bucket" class="modal">
     <div id="modal-bucket-content" class="modal-content">

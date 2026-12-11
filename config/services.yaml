@@ -9,6 +9,10 @@ parameters:
   beneficiary_flying_icon: '%env(BENEFICIARY_FLYING_ICON)%'
   beneficiary_main_icon: '%env(BENEFICIARY_MAIN_ICON)%'
   beneficiary_new_icon: '%env(BENEFICIARY_NEW_ICON)%'
+  beneficiary_new_min_months: '%env(default:beneficiary_new_min_months_default:int:BENEFICIARY_NEW_MIN_MONTHS)%'
+  beneficiary_new_min_months_default: 3
+  beneficiary_new_min_shifts: '%env(default:beneficiary_new_min_shifts_default:int:BENEFICIARY_NEW_MIN_SHIFTS)%'
+  beneficiary_new_min_shifts_default: 3
   card_reader_shift_validation_advance_minutes: '%env(default:card_reader_shift_validation_advance_minutes_default:int:CARD_READER_SHIFT_VALIDATION_ADVANCE_MINUTES)%'
   card_reader_shift_validation_advance_minutes_default: 15
   code_generation_enabled: '%env(bool:CODE_GENERATION_ENABLED)%'
@@ -80,6 +84,7 @@ parameters:
   env(REMEMBER_ME_LIFETIME): '2592000'
   env(SESSION_COOKIE_LIFETIME): '0'
   env(SESSION_GC_MAXLIFETIME): '3600'
+  env(OPENING_HOUR_USE_SHIFTS_IN_OPEN_CLOSED_HEADER): 'false'
 
   images_tmp_dir: '%kernel.project_dir%/web/tmp'
   locale: fr_FR.UTF8
@@ -113,6 +118,7 @@ parameters:
   new_users_start_as_beginner: '%env(bool:NEW_USERS_START_AS_BEGINNER)%'
   opening_hour_open_closed_header_closed_message: '%env(OPENING_HOUR_OPEN_CLOSED_HEADER_CLOSED_MESSAGE)%'
   opening_hour_open_closed_header_open_message: '%env(OPENING_HOUR_OPEN_CLOSED_HEADER_OPEN_MESSAGE)%'
+  opening_hour_use_shifts_in_open_closed_header: '%env(bool:OPENING_HOUR_USE_SHIFTS_IN_OPEN_CLOSED_HEADER)%'
   oidc_enable: '%env(bool:OIDC_ENABLE)%'
   oidc_user_attributes_map:
     firstname: "%env(OIDC_USER_ATTRIBUTE_FIRSTNAME)%"
@@ -501,6 +507,12 @@ services:
   beneficiary_service:
     class: App\Service\BeneficiaryService
     public: true
+  # Mail history: every mail goes through the RecordingMailer (see src/Mail)
+  App\Mail\RecordingMailer:
+    decorates: mailer.mailer
+    arguments:
+      $inner: '@App\Mail\RecordingMailer.inner'
+      $connection: '@doctrine.dbal.default_connection'
   mailer_service:
     class: App\Service\MailerService
     public: true
@@ -522,6 +534,8 @@ services:
   opening_hour_service:
     class: App\Service\OpeningHourService
     public: true
+    arguments:
+      $useShifts: '%opening_hour_use_shifts_in_open_closed_header%'
   opening_hour_kind_service:
     class: App\Service\OpeningHourKindService
     public: true
@@ -551,6 +565,10 @@ services:
       - { name: doctrine.fixtures.purger_factory, alias: default }
 
   # Types
+  App\Form\FormationOrNewType:
+    arguments:
+      $newIcon: '%beneficiary_new_icon%'
+
   App\Form\BeneficiaryType:
     arguments:
       $use_fly_and_fixed: '%use_fly_and_fixed%'
