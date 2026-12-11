@@ -94,6 +94,8 @@ sudo docker compose exec php php bin/console app:user:install_super_admin
 
 Puis suivre le [guide de mise en route](start.md).
 
+Si `pull` ne trouve pas une image (`manifest unknown`, `not found`), vérifier `APP_VERSION` dans `.env` : le numéro d'une [release](https://github.com/elefan-grenoble/gestion-compte/releases) existante, sans le `v`. **Ne pas lancer `docker compose build`**, même si `docker compose` le propose : il construirait sur le serveur, pendant de longues minutes, une image qui n'est pas celle publiée par le projet (voir [Construire les images soi-même](#construire-les-images-soi-même) pour les seuls cas où c'est voulu).
+
 En cas de problème : `sudo docker compose ps` et `sudo docker compose logs <service>`. Le premier démarrage de `web` peut prendre quelques dizaines de secondes, le temps d'obtenir le certificat.
 
 ## Mettre à jour
@@ -130,7 +132,7 @@ Avant chaque mise à jour, lire les notes de version, puis procéder **par étap
 Si une commande échoue, les suivantes ne sont pas lancées. Selon l'endroit de l'échec :
 
 * **Ne pas relancer un simple `sudo docker compose up -d --wait`** entre `stop` et la réussite de `migrate` : il démarrerait `web` et `cron` avec le nouveau code sur l'ancien schéma, ce que ces étapes évitent. Seule exception : le retour arrière ci-dessous, qui remet d'abord l'ancienne version.
-* **Échec à l'étape 2** (`cp`, `curl`, `pull` ou `stop`) : la base n'a pas été touchée. Corriger la cause, puis reprendre la chaîne **à partir de la commande qui a échoué** ; ou renoncer, avec le retour arrière sans restauration.
+* **Échec à l'étape 2** (`cp`, `curl`, `pull` ou `stop`) : la base n'a pas été touchée. Corriger la cause (pour `curl` ou `pull` qui ne trouvent pas la version : vérifier `APP_VERSION`, voir [Démarrer](#4-démarrer), et ne pas lancer `build`), puis reprendre la chaîne **à partir de la commande qui a échoué** ; ou renoncer, avec le retour arrière sans restauration.
 * **Échec de la sauvegarde (étape 3)** : l'application est arrêtée, le site coupé. Corriger la cause (le message d'erreur, l'espace disque) et refaire l'étape 3 ; ou renoncer, avec le retour arrière sans restauration.
 * **Échec du démarrage de `php` (étape 4)** : `migrate` n'a pas été lancée. Corriger la cause et reprendre la chaîne à partir de cette commande ; ou retour arrière sans restauration.
 * **`migrate` a échoué ou a été interrompue** (connexion coupée, par exemple) : retour arrière ci-dessous, avec restauration. Vérifier d'abord que la chaîne est bien terminée : dans `tmux` ou `screen`, ou si la connexion s'est coupée sans tuer la session, elle peut continuer et son dernier `up -d --wait` démarrerait `web` et `cron` pendant la restauration (`ps aux | grep '[d]ocker compose'` ne doit plus rien montrer ; les crochets évitent que `grep` se trouve lui-même).
