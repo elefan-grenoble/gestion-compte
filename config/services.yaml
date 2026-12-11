@@ -525,6 +525,7 @@ services:
   # The queue is only used while the crontab runs app:mail:send-pending
   App\Mail\MailQueueStatus:
     arguments:
+      $connection: '@doctrine.dbal.default_connection'
       $enabled: '%mail_queue_enabled%'
   mailer_service:
     class: App\Service\MailerService

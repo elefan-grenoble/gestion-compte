@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use Psr\Cache\CacheItemPoolInterface;
+use Doctrine\DBAL\Connection;
 
 /**
  * Tells whether the mails written by an admin should wait in the queue of the
@@ -11,25 +11,27 @@ use Psr\Cache\CacheItemPoolInterface;
  *
  * MAIL_QUEUE_ENABLED=1 is not enough: a mail put in the queue of an
  * installation whose crontab does not run the command would wait for ever. So
- * the command leaves the time of its last run here, and the queue is only used
- * while that run is recent. Without crontab everything goes on as before.
+ * the command leaves the time of its last run in the database (table
+ * mail_queue_run, shared by the web and cron containers of a Docker
+ * installation), and the queue is only used while that run is recent. Without
+ * crontab everything goes on as before.
  */
 class MailQueueStatus
 {
     /** The command runs every minute: five minutes without a run means that the crontab is not there. */
     public const MAX_AGE = 300;
 
-    private const CACHE_KEY = 'app_mail_queue_last_run';
+    private const ROW = 1;
 
-    /** @var CacheItemPoolInterface */
-    private $cache;
+    /** @var Connection */
+    private $connection;
 
     /** @var bool */
     private $enabled;
 
-    public function __construct(CacheItemPoolInterface $cache, bool $enabled)
+    public function __construct(Connection $connection, bool $enabled)
     {
-        $this->cache = $cache;
+        $this->connection = $connection;
         $this->enabled = $enabled;
     }
 
@@ -38,22 +40,23 @@ class MailQueueStatus
      */
     public function touch(): void
     {
-        $item = $this->cache->getItem(self::CACHE_KEY);
-        $item->set(time());
-        $item->expiresAfter(86400 * 30);
-        $this->cache->save($item);
+        $this->connection->executeStatement(
+            'INSERT INTO mail_queue_run (id, last_run) VALUES (:id, :now) ON DUPLICATE KEY UPDATE last_run = :now',
+            ['id' => self::ROW, 'now' => time()]
+        );
     }
 
     public function lastRun(): ?\DateTimeImmutable
     {
-        $item = $this->cache->getItem(self::CACHE_KEY);
+        $lastRun = $this->connection->fetchOne('SELECT last_run FROM mail_queue_run WHERE id = ?', [self::ROW]);
 
-        return $item->isHit() ? (new \DateTimeImmutable())->setTimestamp((int) $item->get()) : null;
+        return false === $lastRun || null === $lastRun ? null : (new \DateTimeImmutable())->setTimestamp((int) $lastRun);
     }
 
     /**
      * Whether the mails of an admin go to the queue: wanted (MAIL_QUEUE_ENABLED)
-     * and the command ran recently.
+     * and the command ran recently. When the table cannot be read (migration
+     * not played yet), the mails are sent at once.
      */
     public function shouldQueue(): bool
     {
@@ -61,7 +64,11 @@ class MailQueueStatus
             return false;
         }
 
-        $lastRun = $this->lastRun();
+        try {
+            $lastRun = $this->lastRun();
+        } catch (\Throwable $e) {
+            return false;
+        }
 
         return null !== $lastRun && time() - $lastRun->getTimestamp() <= self::MAX_AGE;
     }
@@ -71,6 +78,6 @@ class MailQueueStatus
      */
     public function reset(): void
     {
-        $this->cache->deleteItem(self::CACHE_KEY);
+        $this->connection->executeStatement('DELETE FROM mail_queue_run WHERE id = ?', [self::ROW]);
     }
 }

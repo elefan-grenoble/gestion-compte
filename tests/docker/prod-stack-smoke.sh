@@ -200,8 +200,8 @@ check "the front controller source is not served" answered_without /index.php '<
 check "supercronic accepts the crontab" \
     dc exec -T cron supercronic -test /etc/supercronic/crontab
 # Scheduling is only logged at debug level: a short debug run lists the jobs
-check "supercronic schedules the 6 jobs" \
-    test "$(dc exec -T cron sh -c 'timeout 3 supercronic -debug /etc/supercronic/crontab 2>&1' | grep -c 'job will run next')" -eq 6
+check "supercronic schedules the 7 jobs" \
+    test "$(dc exec -T cron sh -c 'timeout 3 supercronic -debug /etc/supercronic/crontab 2>&1' | grep -c 'job will run next')" -eq 7
 check "a scheduled command runs (date arithmetic included)" \
     dc exec -T cron sh -c 'php bin/console app:shift:generate "$(date -d "+27 days" +%Y-%m-%d)"'
 

@@ -73,6 +73,8 @@ Pour ne plus faire attendre le navigateur lors d'un envoi à beaucoup de membres
 * * * * * php /chemin/vers/le/projet/bin/console app:mail:send-pending
 ```
 
+Avec l'installation Docker, rien à faire : la ligne est déjà dans `.docker/prod/crontab`.
+
 Tant que cette ligne n'est pas en place, rien ne change : les mails partent pendant la requête comme avant. `MAIL_QUEUE_ENABLED=0` dans le `.env` désactive l'envoi en arrière-plan même avec la ligne.
 
 ### Novembre 2026 : historique des mails

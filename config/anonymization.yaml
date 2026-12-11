@@ -91,6 +91,12 @@ tables:
       History of the sent mails: recipient addresses, and the body of
       the mails written by admins.
 
+  mail_queue_run:
+    strategy: truncate
+    reason: >-
+      Last run of the background mail sending. No personal data, but a copy
+      must not believe that its crontab runs: emptied, its page sends at once.
+
   # ---- Identities --------------------------------------------------
 
   fos_user:
