@@ -112,10 +112,10 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    ```shell
    sudo docker compose up -d --wait web php
    sudo docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
-   sudo docker compose exec php php bin/console doctrine:schema:validate
+   sudo docker compose exec php php bin/console doctrine:schema:validate --skip-sync
    ```
 
-   Sur une base qui était déjà à jour, il ne doit y avoir aucune migration à jouer.
+   Sur une base qui était déjà à jour, il ne doit y avoir aucune migration à jouer. `doctrine:schema:validate` ne doit signaler aucune erreur de **Mapping** : c'est elle qui compte. Sans `--skip-sync`, la commande compare aussi la base au mapping et peut afficher `[ERROR]` sur la partie Database : cet écart existe déjà dans les installations actuelles, à l'identique avant et après la migration. **Ne jamais lancer `doctrine:schema:update`** pour le « corriger » : seules les migrations modifient le schéma.
 5. Tester (voir [Recette](#4-recette)) :
    * **même serveur** (stack sur le port 8080, étape 1.4) : depuis le serveur, `curl -H 'Host: <domaine>' http://127.0.0.1:8080/login`. Depuis un poste, par un tunnel SSH, **sous le nom de domaine du site** :
      1. ajouter la ligne `127.0.0.1 <domaine>` au fichier hosts du poste (`/etc/hosts`, ou `C:\Windows\System32\drivers\etc\hosts` sous Windows) ;
