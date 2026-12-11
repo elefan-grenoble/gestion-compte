@@ -8,14 +8,22 @@ on:
     branches:
       - main
 
+# Each job asks for what it needs: the repository default token is read-write
+permissions: {}
+
 jobs:
   release-please:
     runs-on: ubuntu-slim
+    # The permissions documented by release-please-action
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         id: release
         with:
           token: ${{ secrets.GITHUB_TOKEN }}

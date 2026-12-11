@@ -141,6 +141,11 @@ jobs:
           APP_DIGEST: ${{ steps.push-app.outputs.digest }}
           WEB_DIGEST: ${{ steps.push-web.outputs.digest }}
         run: |
+          # An empty digest would silently drop this architecture from the
+          # multi-arch tag
+          for digest in "${APP_DIGEST}" "${WEB_DIGEST}"; do
+            [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::invalid image digest: '${digest}'"; exit 1; }
+          done
           mkdir -p digests/app digests/web
           touch "digests/app/${APP_DIGEST#sha256:}" "digests/web/${WEB_DIGEST#sha256:}"
 
@@ -209,6 +214,9 @@ jobs:
           IMAGE: ${{ steps.name.outputs.image }}
           DIGEST_DIR: digests/${{ matrix.image }}
         run: |
+          # One digest per architecture of the build matrix (amd64, arm64)
+          count=$(find "${DIGEST_DIR}" -type f | wc -l)
+          [ "${count}" -eq 2 ] || { echo "::error::expected 2 digests in ${DIGEST_DIR}, found ${count}"; exit 1; }
           tags=$(jq -r '.tags | map("--tag " + .) | join(" ")' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
           sources=$(find "${DIGEST_DIR}" -type f -printf "${IMAGE}@sha256:%f ")
           # shellcheck disable=SC2086 # word splitting is intended

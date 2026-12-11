@@ -14,14 +14,14 @@ Internet ──443/80──> web (Caddy, TLS) ──FastCGI──> php (php-fpm)
 | `cron` | même image que `php` | Tâches planifiées (`.docker/prod/crontab`) |
 | `database` | `mariadb:10.11.19` (épinglée par digest dans `compose.yaml`) | Base de données, jamais exposée hors de la stack |
 
-Les données persistantes sont dans des volumes Docker : base (`db_data`), fichiers envoyés (`uploads`), sessions (`sessions`, pour que les membres ne soient pas déconnectés à chaque mise à jour), journaux (`logs`), miniatures (`media_cache`) et certificats (`caddy_data`). Les sauvegardes de la base sont écrites dans le dossier `backups/`, à côté de `compose.yaml` (réglable par `BACKUP_DIR`).
+Les données persistantes sont dans des volumes Docker : base (`db_data`), fichiers envoyés (`uploads`), sessions (`sessions`, pour que les membres ne soient pas déconnectés à chaque mise à jour), journaux (`logs`), miniatures (`media_cache`) et certificats (`caddy_data`). Les sauvegardes de la base sont écrites dans le dossier `backups/`, à côté de `compose.yaml` (réglable par `BACKUP_DIR`, avec un chemin **sans espace** : les guides ne le protègent pas partout).
 
 Vous migrez une installation existante sans Docker ? Suivez plutôt la [procédure de migration](migration.baremetal-docker.md), qui reprend cette page.
 
 ## Prérequis
 
-* Un serveur Linux amd64 ou arm64 avec Docker Engine et le plugin `docker compose` ([installation](https://docs.docker.com/engine/install/)) ; vérifier avec `docker compose version`. 2 Go de mémoire suffisent pour une coopérative de quelques milliers de membres.
-* Docker **rootful** (installation standard). Avec Docker rootless, l'application ne voit pas l'adresse IP réelle des visiteurs, ce qui fausse `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK`.
+* Un serveur Linux amd64 ou arm64 avec Docker Engine et le plugin `docker compose` ([installation](https://docs.docker.com/engine/install/)) ; vérifier avec `docker compose version`. Debian 11 n'est plus citée par cette page, mais le dépôt de Docker la sert encore (`bullseye`) et la stack y fonctionne ; Debian 11 n'étant plus maintenue depuis la fin de son support LTS (août 2026), préférer Debian 12 ou plus récent pour un nouveau serveur. 2 Go de mémoire suffisent pour une coopérative de quelques milliers de membres.
+* Docker **rootful** (installation standard). Avec Docker rootless, l'application ne voit pas l'adresse IP réelle des visiteurs, ce qui fausse `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK`. Même en rootful, les réseaux de la stack n'ont que de l'IPv4 : si le domaine a une adresse IPv6 (enregistrement `AAAA`), Docker peut relayer les connexions IPv6 en remplaçant l'adresse du visiteur par celle de son pont. Si ce contrôle est activé, vérifier depuis le magasin que son adresse est bien reconnue, en IPv6 comme en IPv4.
 * Un nom de domaine (par exemple `membres.macoop.fr`) qui pointe vers le serveur, ports 80 et 443 ouverts. Docker ouvre lui-même les ports qu'il publie, **sans passer par le pare-feu de l'hôte** (`ufw` ne les filtre pas) : seuls 80 et 443 sont publiés. Si le serveur a déjà un nginx ou un autre proxy sur ces ports, voir [Derrière un proxy existant](#derrière-un-proxy-existant).
 * Un serveur SMTP pour l'envoi des e-mails (`sendmail://` ne fonctionne pas dans un conteneur).
 
@@ -94,44 +94,64 @@ sudo docker compose exec php php bin/console app:user:install_super_admin
 
 Puis suivre le [guide de mise en route](start.md).
 
+Si `pull` ne trouve pas une image (`manifest unknown`, `not found`), vérifier `APP_VERSION` dans `.env` : le numéro d'une [release](https://github.com/elefan-grenoble/gestion-compte/releases) existante, sans le `v`. **Ne pas lancer `docker compose build`**, même si `docker compose` le propose : il construirait sur le serveur, pendant de longues minutes, une image qui n'est pas celle publiée par le projet (voir [Construire les images soi-même](#construire-les-images-soi-même) pour les seuls cas où c'est voulu).
+
 En cas de problème : `sudo docker compose ps` et `sudo docker compose logs <service>`. Le premier démarrage de `web` peut prendre quelques dizaines de secondes, le temps d'obtenir le certificat.
 
 ## Mettre à jour
 
 Avant chaque mise à jour, lire les notes de version, puis procéder **par étapes**, en ne passant à la suivante que si la précédente s'est bien terminée.
 
-1. **Sauvegarder la base**, avec la commande de [Sauvegardes](#sauvegardes). Ne continuer que si elle affiche `SAUVEGARDE OK` : un échec s'affiche `SAUVEGARDE ÉCHOUÉE`, et il ne faut alors rien changer.
-2. **Indiquer la nouvelle version** : `APP_VERSION` dans `.env` (sans le `v`).
+1. **Indiquer la nouvelle version** : `APP_VERSION` dans `.env` (sans le `v`).
 
    ```shell
    cd /opt/gestion-compte
    sudo nano .env
    ```
 
-3. **Basculer et migrer.** Les commandes sont chaînées : la première qui échoue arrête les suivantes. Le `compose.yaml` actuel est gardé pour un retour arrière.
+2. **Préparer et arrêter l'application.** Les commandes sont chaînées : la première qui échoue arrête les suivantes. Le `compose.yaml` actuel est gardé pour un retour arrière, et les nouvelles images sont téléchargées avant toute coupure. Le site est coupé à partir de `stop`, qui arrête aussi `php` : une requête déjà transmise par `web` pourrait sinon écrire après la sauvegarde.
 
    ```shell
    sudo cp compose.yaml compose.yaml.precedent \
        && sudo curl -fsSLo compose.yaml https://raw.githubusercontent.com/elefan-grenoble/gestion-compte/v<VERSION>/.docker/prod/compose.yaml \
        && sudo docker compose pull \
-       && sudo docker compose stop web cron \
-       && sudo docker compose up -d --wait php \
+       && sudo docker compose stop web php cron
+   ```
+
+3. **Sauvegarder la base**, avec la commande de [Sauvegardes](#sauvegardes). L'application est arrêtée : la sauvegarde contient toutes les données, rien ne peut plus être écrit après elle. Ne continuer que si elle affiche `SAUVEGARDE OK`.
+4. **Migrer et redémarrer**, chaîné de la même façon :
+
+   ```shell
+   sudo docker compose up -d --wait php \
        && sudo docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction \
        && sudo docker compose up -d --wait
    ```
 
-   Le site est coupé pendant les migrations (quelques secondes, davantage si l'une d'elles est lourde) : `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Si une commande échoue, les suivantes ne sont pas lancées. À partir de `stop`, `web` et `cron` restent alors arrêtés : le site est coupé jusqu'au retour arrière ci-dessous, ou jusqu'à la correction de la cause suivie d'un `sudo docker compose up -d --wait`.
+   `web` et `cron` ne redémarrent qu'une fois le schéma à jour, de sorte que le nouveau code ne sert jamais de requête sur l'ancien schéma. Le site reste coupé de `stop` jusqu'à la fin de cette étape : le temps de la sauvegarde et des migrations (quelques minutes au plus, sauf base très volumineuse ou migration lourde).
+
+Si une commande échoue, les suivantes ne sont pas lancées. Selon l'endroit de l'échec :
+
+* **Ne pas relancer un simple `sudo docker compose up -d --wait`** entre `stop` et la réussite de `migrate` : il démarrerait `web` et `cron` avec le nouveau code sur l'ancien schéma, ce que ces étapes évitent. Seule exception : le retour arrière ci-dessous, qui remet d'abord l'ancienne version.
+* **Échec à l'étape 2** (`cp`, `curl`, `pull` ou `stop`) : la base n'a pas été touchée. Corriger la cause (pour `curl` ou `pull` qui ne trouvent pas la version : vérifier `APP_VERSION`, voir [Démarrer](#4-démarrer), et ne pas lancer `build`), puis reprendre la chaîne **à partir de la commande qui a échoué** ; ou renoncer, avec le retour arrière sans restauration.
+* **Échec de la sauvegarde (étape 3)** : l'application est arrêtée, le site coupé. Corriger la cause (le message d'erreur, l'espace disque) et refaire l'étape 3 ; ou renoncer, avec le retour arrière sans restauration.
+* **Échec du démarrage de `php` (étape 4)** : `migrate` n'a pas été lancée. Corriger la cause et reprendre la chaîne à partir de cette commande ; ou retour arrière sans restauration.
+* **`migrate` a échoué ou a été interrompue** (connexion coupée, par exemple) : retour arrière ci-dessous, avec restauration. Vérifier d'abord que la chaîne est bien terminée : dans `tmux` ou `screen`, ou si la connexion s'est coupée sans tuer la session, elle peut continuer et son dernier `up -d --wait` démarrerait `web` et `cron` pendant la restauration (`ps aux | grep '[d]ocker compose'` ne doit plus rien montrer ; les crochets évitent que `grep` se trouve lui-même).
+* **Seule la dernière commande échoue** (`web` ne devient pas sain), donc `migrate` a réussi et le schéma est à jour : `sudo docker compose ps` pour voir ce qui tourne, corriger la cause, puis relancer `sudo docker compose up -d --wait`. `cron` ne dépend que de la base : il peut déjà tourner pendant que `web` est en échec. Pour renoncer à ce stade, le retour arrière ci-dessous (avec restauration) s'applique aussi : les écritures faites depuis la sauvegarde (par `cron`, ou par des visiteurs si `web` a démarré) sont alors perdues.
 
 **Retour arrière** : remettre l'ancienne `APP_VERSION` dans `.env` et l'ancien fichier (`sudo cp compose.yaml.precedent compose.yaml`), puis :
 
-* si la commande `migrate` n'a **pas été lancée** (l'échec vient de `cp`, `curl`, `pull` ou du démarrage de `php`) : `sudo docker compose up -d --wait` ;
-* si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la sauvegarde de l'étape 1 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). Les données écrites depuis cette sauvegarde sont perdues.
+* si la commande `migrate` n'a **pas été lancée** (l'ancien code retrouve l'ancien schéma) : `sudo docker compose up -d --wait` ;
+* si `migrate` a été lancée, **même si elle a échoué** : le schéma peut être partiellement modifié (MariaDB ne rend pas ces changements transactionnels) et l'ancien code ne connaît pas le nouveau. Restaurer la sauvegarde de l'étape 3 (voir [Restaurer une sauvegarde](#restaurer-une-sauvegarde), qui arrête puis relance l'application). L'application étant arrêtée depuis cette sauvegarde, aucune donnée n'est perdue, sauf dans le dernier cas ci-dessus.
 
 Vérifier l'origine d'une image (facultatif, nécessite la CLI `gh`) :
 
 ```shell
-gh attestation verify oci://ghcr.io/elefan-grenoble/gestion-compte:<VERSION> --owner elefan-grenoble
+gh attestation verify oci://ghcr.io/elefan-grenoble/gestion-compte:<VERSION> \
+    --repo elefan-grenoble/gestion-compte \
+    --signer-workflow elefan-grenoble/gestion-compte/.github/workflows/docker-images.yml
 ```
+
+`--signer-workflow` exige que l'image ait été attestée par le workflow de publication du projet, et non par n'importe quel workflow de l'organisation.
 
 ## Exploitation
 
@@ -148,31 +168,34 @@ Les commandes tournent sous l'utilisateur `www-data` des conteneurs : pas besoin
 
 ### Sauvegardes
 
-Aucune sauvegarde automatique n'est incluse. La commande de sauvegarde de la base écrit le fichier **depuis le conteneur**, dans `backups/` (à côté de `compose.yaml`, réglable par `BACKUP_DIR`) : pas de redirection à faire en root sur l'hôte. Avec `pipefail`, elle échoue si `mariadb-dump` échoue, au lieu de laisser un fichier vide qui ressemble à une sauvegarde.
+Aucune sauvegarde automatique n'est incluse. La commande de sauvegarde de la base écrit le fichier **depuis le conteneur**, dans `backups/` (à côté de `compose.yaml`, réglable par `BACKUP_DIR`) : pas de redirection à faire en root sur l'hôte. Avec `pipefail`, elle échoue si `mariadb-dump` échoue, et supprime alors le fichier commencé : sinon, un fichier vide ou tronqué resterait dans le dossier, avec le nom d'une sauvegarde.
 
-Elle vérifie ensuite le fichier **dans le conteneur** (le même chemin que celui de la restauration, quel que soit `BACKUP_DIR`) : une sauvegarde complète se termine par une ligne `-- Dump completed`.
+Elle vérifie ensuite le fichier **dans le conteneur** (le même chemin que celui de la restauration, quel que soit `BACKUP_DIR`) : une sauvegarde complète se termine par une ligne `-- Dump completed`. Un fichier qui ne passe pas cette vérification est supprimé lui aussi.
 
 ```shell
 cd /opt/gestion-compte
-f=gestion-compte-$(date +%F-%H%M).sql.gz
-sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"' \
-    && sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+f=gestion-compte-$(date +%F-%H%M%S).sql.gz
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f" || { rm -f "/backups/$f"; exit 1; }' \
+    && sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }' \
     && echo "SAUVEGARDE OK : $f" || echo "SAUVEGARDE ÉCHOUÉE"
 ```
 
 Les fichiers ne sont lisibles que par root (`umask 077`) : ils contiennent les données personnelles des membres et les empreintes de mots de passe.
 
-Pour l'automatiser, la même commande dans la crontab de root (`sudo crontab -e`), en échappant les `%`. Si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` dans le `find` par ce dossier : la rétention doit s'appliquer au dossier réellement monté sur `/backups`, sinon les dumps s'accumulent jusqu'à remplir le disque :
+Pour l'automatiser, une ligne dans la crontab de root (`sudo crontab -e`), avec les `%` échappés. Elle fait la même sauvegarde et la même vérification, et supprime le fichier si l'une des deux échoue ; la rétention ne tourne qu'après une sauvegarde réussie. Si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` dans le `find` par ce dossier, **en gardant les guillemets** (un chemin qui contient un espace s'en passerait mal) : la rétention doit s'appliquer au dossier réellement monté sur `/backups`, sinon les dumps s'accumulent jusqu'à remplir le disque :
 
 ```
-30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > /backups/gestion-compte-$(date +\%F).sql.gz' && find backups/ -name '*.sql.gz' -mtime +30 -delete
+30 3 * * * cd /opt/gestion-compte && docker compose exec -T database bash -o pipefail -c 'f=/backups/gestion-compte-$(date +\%F).sql.gz; umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "$f" && gunzip -c "$f" | tail -n 1 | grep -q "Dump completed" || { rm -f "$f"; exit 1; }' && find "backups/" -name '*.sql.gz' -mtime +30 -delete
 ```
 
-Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `/opt/gestion-compte/backups` par sa valeur) :
+Un échec n'est signalé que par le courrier que cron envoie à root : vérifier qu'il arrive bien quelque part (`MAILTO` dans la crontab), ou contrôler régulièrement la date du dernier fichier.
+
+Les fichiers envoyés (logos, images d'événements), dans le même dossier que les dumps (si `BACKUP_DIR` est défini dans `.env`, remplacer `backups/` par sa valeur). L'archive est créée par l'image de l'application, sans autre image à télécharger, dans un conteneur temporaire qui tourne en `www-data` ; le fichier est écrit sur l'hôte, lisible par root seulement, et supprimé si l'archive échoue :
 
 ```shell
-sudo docker run --rm -v gestion-compte_uploads:/uploads:ro -v /opt/gestion-compte/backups:/backups alpine \
-    sh -c 'umask 077; tar -czf /backups/gestion-compte-uploads-$(date +%F).tar.gz -C /uploads .'
+cd /opt/gestion-compte
+sudo bash -c 'umask 077; f=backups/gestion-compte-uploads-$(date +%F).tar.gz; docker compose run --rm --no-deps -T php tar -C public/uploads -cz . > "$f" && gzip -t "$f" || { rm -f "$f"; exit 1; }' \
+    && echo "SAUVEGARDE DES FICHIERS OK" || echo "SAUVEGARDE DES FICHIERS ÉCHOUÉE"
 ```
 
 Copier ensuite le dossier des sauvegardes (`backups/`, ou `BACKUP_DIR` s'il est défini dans `.env`) hors du serveur : une sauvegarde sur la même machine ne protège pas d'une panne de disque.
@@ -200,23 +223,23 @@ sudo docker compose stop web php cron
 
 # 3. Garder l'état actuel : l'étape 4 le détruit. Ne continuer que si ÉTAT ACTUEL GARDÉ s'affiche
 #    (si la base est inutilisable, il n'y a rien à garder : passer à l'étape 4 est alors un choix assumé).
-g=avant-restauration-$(date +%F-%H%M).sql.gz
-sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f"' \
-    && sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"' \
+g=avant-restauration-$(date +%F-%H%M%S).sql.gz
+sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" | gzip > "/backups/$f" || { rm -f "/backups/$f"; exit 1; }' \
+    && sudo docker compose exec -T -e f="$g" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }' \
     && echo "ÉTAT ACTUEL GARDÉ : $g" || echo "SAUVEGARDE ÉCHOUÉE"
 
 # 4. Vider la base puis importer (pipefail : une erreur de décompression fait échouer l'import)
-sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+sudo docker compose exec -T -e f="$f" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
 
 # 5. Relancer l'application, seulement si l'import s'est bien terminé
 sudo docker compose up -d --wait
 ```
 
-Si l'import échoue, la base est vide ou partielle : ne pas relancer l'application, corriger la cause (le message d'erreur de `mariadb`) et reprendre à l'étape 4.
+Si l'import échoue, la base est vide, partielle ou absente : ne pas relancer l'application, corriger la cause (le message d'erreur de `mariadb`) et reprendre à l'étape 4, qui repart d'une base vide dans tous ces cas.
 
 ## Derrière un proxy existant
 
-Si un nginx (ou un autre proxy) occupe déjà les ports 80 et 443 et gère le TLS, Caddy écoute seulement en local et en HTTP. Dans `.env` :
+Si un nginx (ou un autre proxy) occupe déjà les ports 80 et 443 et gère le TLS, Caddy écoute seulement en local et en HTTP. Dans `.env`, remplacer la valeur de `SITE_ADDRESS` (une seule ligne `SITE_ADDRESS`) et ajouter ou décommenter les autres :
 
 ```ini
 SITE_ADDRESS=:80
@@ -225,13 +248,16 @@ HTTPS_PUBLISH=127.0.0.1:8443
 CADDY_TRUSTED_PROXIES=private_ranges
 ```
 
-Dans `app.env`, faire confiance au proxy pour l'adresse IP des visiteurs (les réseaux Docker) :
+Dans `app.env`, faire confiance au proxy pour l'adresse IP des visiteurs (les réseaux Docker), et n'accepter que le nom de domaine du site :
 
 ```ini
 TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
+TRUSTED_HOSTS='^membres\.macoop\.fr$'
 ```
 
-Et côté nginx, **remplacer** l'en-tête `X-Forwarded-For` reçu par l'adresse du visiteur, au lieu de la lui ajouter (`$proxy_add_x_forwarded_for`). Sinon, un visiteur dont l'adresse est dans ces plages (le réseau local du magasin, par exemple) pourrait annoncer n'importe quelle adresse et contourner `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK` :
+`TRUSTED_HOSTS` est **indispensable** dans ce mode. Avec `SITE_ADDRESS=:80`, Caddy accepte n'importe quel nom d'hôte, et nginx transmet celui que le visiteur envoie (`$host`) quand son `server` est celui par défaut. L'application construit les liens de ses e-mails à partir de ce nom : un attaquant qui demande la réinitialisation du mot de passe d'un membre avec `Host: site-pirate.example` lui ferait envoyer un lien, jeton compris, vers son propre site. Sans proxy, rien à faire : Caddy ne répond qu'au domaine de `SITE_ADDRESS`.
+
+Et côté nginx, **remplacer** les en-têtes `X-Forwarded-*` reçus par les valeurs connues du proxy, au lieu de les transmettre ou de les compléter (`$proxy_add_x_forwarded_for`). Sinon, un visiteur dont l'adresse est dans ces plages (le réseau local du magasin, par exemple) pourrait annoncer n'importe quelle adresse et contourner `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK`, et n'importe quel visiteur pourrait choisir le port des liens générés :
 
 ```nginx
 location / {
@@ -239,9 +265,12 @@ location / {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Port $server_port;
     client_max_body_size 32m;
 }
 ```
+
+Si nginx est lui-même derrière un autre proxy ou un répartiteur de charge, ces valeurs sont celles de ce dernier saut : les adapter (adresse du visiteur et port public transmis par le proxy amont, à condition de lui faire confiance).
 
 ## Construire les images soi-même
 

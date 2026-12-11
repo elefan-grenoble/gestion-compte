@@ -41,13 +41,17 @@ readonly BASE_URL="http://127.0.0.1:${HTTP_PORT}"
 export APP_IMAGE="${APP_IMAGE:-gestion-compte-smoke}"
 export WEB_IMAGE="${WEB_IMAGE:-gestion-compte-smoke-web}"
 export APP_VERSION="${APP_VERSION:-local}"
+# Tag given to the same images to simulate a version change (see Update)
+readonly NEXT_VERSION="${APP_VERSION}-next$$"
 
 dc() { docker compose -p "${PROJECT}" -f "${COMPOSE_FILE}" --env-file "${WORK_DIR}/stack.env" "$@"; }
 
 cleanup() {
     dc down --volumes --remove-orphans >/dev/null 2>&1
+    # Only removes the tags this run added, never the images themselves
+    docker image rm "${APP_IMAGE}:${NEXT_VERSION}" "${WEB_IMAGE}:${NEXT_VERSION}" >/dev/null 2>&1
     rm -f "${WORK_DIR}/stack.env" "${WORK_DIR}/app.env" "${WORK_DIR}/body" \
-        "${WORK_DIR}"/backups/*.sql.gz
+        "${WORK_DIR}"/backups/*.sql.gz "${WORK_DIR}"/backups/*.tar.gz
     rmdir "${WORK_DIR}/backups" "${WORK_DIR}"
 }
 trap cleanup EXIT
@@ -122,6 +126,23 @@ check "php runs as www-data" \
     test "$(dc exec -T php id -un)" = www-data
 check "cron runs as www-data" \
     test "$(dc exec -T cron id -un)" = www-data
+# PHP ignores TZ on its own: without date.timezone it would run in UTC, while
+# the cron schedules and `date` in the crontab follow TZ
+check "PHP follows TZ (default Europe/Paris)" \
+    test "$(dc exec -T php php -r 'echo date_default_timezone_get();')" = Europe/Paris
+check "PHP follows TZ in cron" \
+    test "$(dc exec -T cron php -r 'echo date_default_timezone_get();')" = Europe/Paris
+# (read into a variable: `grep -q` closing the pipe early would fail it)
+fpm_follows_tz() {
+    local info
+    info="$(dc exec -T php php-fpm -i)" && grep -q '^date.timezone => Europe/Paris' <<< "${info}"
+}
+check "php-fpm follows TZ" fpm_follows_tz
+# Read from TZ, not hard-coded: another zone must be followed too
+follows_other_tz() {
+    test "$(dc run --rm --no-deps -T -e TZ=America/New_York php php -r 'echo date_default_timezone_get();')" = America/New_York
+}
+check "PHP follows another TZ" follows_other_tz
 # Must fail, and for the right reason (a missing image would fail too)
 refuses_without_env() {
     local out
@@ -176,6 +197,10 @@ check "build assets are cached as immutable" \
 
 dc exec -T php sh -c 'printf "uploaded" > public/uploads/event/smoke.txt'
 dc exec -T php sh -c 'printf "<?php echo \"EXEC\" . \"UTED\";" > public/uploads/event/smoke.php'
+# Precondition: without the files, the checks below would pass on a request
+# that Caddy routes to the front controller anyway (404, no marker)
+check "the uploaded test files are visible to Caddy" \
+    dc exec -T web sh -c 'test -f /var/www/app/public/uploads/event/smoke.txt && test -f /var/www/app/public/uploads/event/smoke.php'
 
 # answered_without <path> <marker>: a real answer (not a connection error,
 # not a 5xx) whose body does not contain <marker>
@@ -210,7 +235,7 @@ check "a scheduled command runs (date arithmetic included)" \
 # backup <password-variable> <name>: the documented dump, written inside the
 # container (the file name travels in $f, as in the guide)
 backup() {
-    dc exec -T -e "f=$2.sql.gz" database bash -o pipefail -c "umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p\"\$$1\" \"\$MARIADB_DATABASE\" | gzip > \"/backups/\$f\""
+    dc exec -T -e "f=$2.sql.gz" database bash -o pipefail -c "umask 077; mariadb-dump --single-transaction --routines --triggers -uroot -p\"\$$1\" \"\$MARIADB_DATABASE\" | gzip > \"/backups/\$f\" || { rm -f \"/backups/\$f\"; exit 1; }"
 }
 # A complete dump ends with mariadb-dump's "Dump completed" trailer. Read from
 # the container: the dump is root-only (umask 077), as it holds personal data.
@@ -227,8 +252,42 @@ backup_is_complete() {
 check "the documented backup produces a complete dump" backup_is_complete
 check "the dump is readable by its owner only" \
     test "$(dc exec -T database stat -c %a /backups/ok.sql.gz)" = 600
-# Wrong password (the user name): the pipeline must fail, not leave an empty .gz
+# Wrong password (the user name): the pipeline must fail, and remove the file
+# the redirection had already created (it would look like a backup)
 check "a failing dump makes the backup command fail" not backup MARIADB_USER broken
+check "a failing dump leaves no file behind" \
+    dc exec -T database sh -c 'test -d /backups && test ! -e /backups/broken.sql.gz'
+# A dump written without error but truncated afterwards (disk full, say):
+# the check of a fresh dump must fail and remove it. Defined here, used
+# again by the restore and the update below.
+verify_new_backup() {
+    dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed" || { rm -f "/backups/$f"; exit 1; }'
+}
+truncated_backup_is_removed() {
+    backup MARIADB_ROOT_PASSWORD truncated \
+        && dc exec -T database sh -c 'head -c 200 /backups/truncated.sql.gz > /backups/t.sql.gz && mv /backups/t.sql.gz /backups/truncated.sql.gz' \
+        && dc exec -T database test -f /backups/truncated.sql.gz \
+        && ! verify_new_backup truncated.sql.gz \
+        && dc exec -T database sh -c 'test -d /backups && test ! -e /backups/truncated.sql.gz'
+}
+check "a fresh dump that fails its check is removed" truncated_backup_is_removed
+
+# The uploads backup of the guide: the archive is made by the application
+# image (no other image to pull) and written by the host shell, root-only.
+# Keep in sync with "Sauvegardes" in doc/install.serveur.docker.md (same
+# run options and archive commands; only the destination path differs)
+uploads_backup() {
+    (umask 077; f="${WORK_DIR}/backups/uploads.tar.gz"
+        dc run --rm --no-deps -T php tar -C public/uploads -cz . > "${f}" && gzip -t "${f}" || { rm -f "${f}"; exit 1; })
+}
+uploads_backup_is_complete() {
+    local listing
+    uploads_backup && listing="$(tar -tzf "${WORK_DIR}/backups/uploads.tar.gz")" \
+        && grep -qx './event/smoke.txt' <<< "${listing}"
+}
+check "the documented uploads backup holds the uploaded files" uploads_backup_is_complete
+check "the uploads backup is readable by its owner only" \
+    test "$(stat -c %a "${WORK_DIR}/backups/uploads.tar.gz")" = 600
 
 # --- Restore (the procedure of doc/install.serveur.docker.md) ----------------
 
@@ -236,13 +295,15 @@ check "a failing dump makes the backup command fail" not backup MARIADB_USER bro
 verify_archive() {
     dc exec -T -e "f=$1" database bash -o pipefail -c 'gzip -t "/backups/$f" && gunzip -c "/backups/$f" | tail -n 1 | grep "Dump completed"'
 }
+# (verify_new_backup, defined above, is the check of a dump just written: it
+# removes the file on failure, so it is never used on an archive to restore)
 # restore <file>: steps 1 to 5 of "Restaurer une sauvegarde", chained
 restore() {
     verify_archive "$1" \
         && dc stop web php cron \
         && backup MARIADB_ROOT_PASSWORD avant-restauration \
-        && verify_archive avant-restauration.sql.gz \
-        && dc exec -T -e "f=$1" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' \
+        && verify_new_backup avant-restauration.sql.gz \
+        && dc exec -T -e "f=$1" database bash -o pipefail -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS $MARIADB_DATABASE; CREATE DATABASE $MARIADB_DATABASE" && gunzip -c "/backups/$f" | mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' \
         && dc up --detach --wait --wait-timeout 300
 }
 # table_count <table>: 1 if the table exists in the application database, else 0
@@ -276,16 +337,37 @@ check "the application answers again after the restore" test "$(status /login)" 
 
 # --- Update (the sequence of "Mettre à jour", without the download steps) ----
 
-# web and cron stay down while the schema migrates, so that the new code never
-# serves a request on the old schema
+# The backup is taken once web, php and cron are stopped (nothing can write
+# after it, not even a request web had already passed to php); web and cron
+# stay down while the schema migrates, so that the new code never serves a
+# request on the old schema
 update_stack() {
-    dc stop web cron \
+    dc stop web php cron \
+        && backup MARIADB_ROOT_PASSWORD avant-maj \
+        && verify_new_backup avant-maj.sql.gz \
         && dc up --detach --wait --wait-timeout 300 php \
         && [ "$(dc ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "database php " ] \
         && dc exec -T php php bin/console doctrine:migrations:migrate --no-interaction \
         && dc up --detach --wait --wait-timeout 300
 }
+# A real update changes the image: the same images under a new tag make
+# compose recreate php (and later web and cron), as a new version would
+php_before="$(dc ps -q php)"
+if docker tag "${APP_IMAGE}:${APP_VERSION}" "${APP_IMAGE}:${NEXT_VERSION}" \
+    && docker tag "${WEB_IMAGE}:${APP_VERSION}" "${WEB_IMAGE}:${NEXT_VERSION}"; then
+    export APP_VERSION="${NEXT_VERSION}"
+else
+    # The update then runs on the same version, and the recreation check fails
+    fail "the images can be tagged as a new version"
+fi
 check "the documented update sequence succeeds" update_stack
+# php_before is not empty: otherwise any container would pass for a new one
+runs_new_version() {
+    local id
+    id="$(dc ps -q php)" && [ -n "${php_before}" ] && [ -n "${id}" ] && [ "${id}" != "${php_before}" ] \
+        && [ "$(docker inspect --format '{{.Config.Image}}' "${id}")" = "${APP_IMAGE}:${NEXT_VERSION}" ]
+}
+check "the update recreates php on the new version" runs_new_version
 check "web and cron run again after the update" \
     test "$(dc ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "cron database php web "
 check "the application answers after the update" test "$(status /login)" = 200
