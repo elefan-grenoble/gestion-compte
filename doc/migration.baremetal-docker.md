@@ -183,6 +183,8 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
 
    Toute autre erreur (syntaxe propre à MariaDB refusée par MySQL, par exemple) est à résoudre avant la bascule ; supprimer la base d'essai (étape 3) avant de recommencer à l'étape 1.
 
+   `IMPORT OK` suffit : inutile d'interroger la base d'essai. Une requête sur une de ses vues échoue avec `ERROR 1143` ou `ERROR 1356` : le `DEFINER` de la vue est un compte qui n'a de droits que sur `gestion_compte`, pas sur `gestion_compte_essai`. C'est une fausse alerte, propre à la base d'essai : le vrai retour arrière importe dans `gestion_compte`.
+
    Supprimer ensuite `retour-arriere.sql.gz` des deux côtés : il contient les données des membres.
 7. Remettre à zéro avant la vraie bascule : `sudo docker compose down --volumes` et `sudo rm backups/migration.sql`. **Attention** : `--volumes` supprime la base et les fichiers de la stack, ce qui est voulu ici. Une fois la stack en production, ne plus l'utiliser, sauf pour [retenter la bascule](#retenter-la-bascule) après un retour arrière, dans les conditions qui y sont décrites.
 
