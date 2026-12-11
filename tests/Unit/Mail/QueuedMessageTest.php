@@ -43,6 +43,21 @@ class QueuedMessageTest extends TestCase
         $this->assertSame('<abc123@example.org>', $copy->getHeaders()->get('Message-ID')->getBodyAsString());
     }
 
+    public function testABodyGivenAsAStreamIsReadFromTheStart(): void
+    {
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, '<p>Bonjour</p>');
+        // Already read, as the history does before the queue.
+        rewind($stream);
+        stream_get_contents($stream);
+
+        $email = (new Email())->from('from@example.org')->to('to@example.org')->subject('S')->html($stream);
+        $json = QueuedMessage::encode($email);
+
+        $this->assertSame('<p>Bonjour</p>', QueuedMessage::decode((string) $json)->getHtmlBody());
+        $this->assertSame('<p>Bonjour</p>', stream_get_contents($stream), 'Left at the start: the mail may still be sent at once.');
+    }
+
     public function testAMailWithAttachmentsCannotWaitInTheQueue(): void
     {
         $email = (new Email())->from('a@example.org')->to('b@example.org')->subject('x')->html('y')->attach('data', 'file.txt', 'text/plain');

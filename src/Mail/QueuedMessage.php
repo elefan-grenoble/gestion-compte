@@ -82,7 +82,17 @@ final class QueuedMessage
     private static function read($body): ?string
     {
         if (is_resource($body)) {
-            $body = stream_get_contents($body);
+            // The history may have read the stream already, and the mail may still be sent at once
+            // (see RecordingMailer): read it from the start and leave it at the start.
+            $seekable = stream_get_meta_data($body)['seekable'];
+            if ($seekable) {
+                rewind($body);
+            }
+            $stream = $body;
+            $body = stream_get_contents($stream);
+            if ($seekable) {
+                rewind($stream);
+            }
         }
 
         return null === $body ? null : (string) $body;

@@ -15,7 +15,9 @@ use Symfony\Component\Mailer\MailerInterface;
  * the server refuses is marked "failed" and does not stop the others.
  *
  * Only one sender works at a time (database lock): a run that is still going
- * when the next one starts is not doubled.
+ * when the next one starts is not doubled. A mail is set "pending" before it is
+ * handed to the server: if its final status cannot be written, it is not sent
+ * again by the next run (it stays "pending", shown as interrupted).
  */
 class MailQueueSender
 {
@@ -75,24 +77,40 @@ class MailQueueSender
         $sent = 0;
         $failed = 0;
 
-        $rows = $this->connection->fetchAllAssociative(
-            'SELECT id, queued_message FROM email_log WHERE status = ? ORDER BY id ASC LIMIT ' . max(1, $limit),
+        // Only the ids: the mails are read one by one, a batch of big mails must not fill the memory.
+        $ids = $this->connection->fetchFirstColumn(
+            'SELECT id FROM email_log WHERE status = ? ORDER BY id ASC LIMIT ' . max(1, $limit),
             [EmailLog::STATUS_QUEUED]
         );
 
-        foreach ($rows as $row) {
+        foreach ($ids as $id) {
             if ($maxSeconds > 0 && time() - $start >= $maxSeconds) {
                 break;
             }
+            $id = (int) $id;
+
+            // Taken out of the queue before talking to the mail server: if its final status
+            // cannot be written afterwards, it stays "pending" and is not sent a second time.
+            $taken = $this->connection->executeStatement(
+                'UPDATE email_log SET status = ? WHERE id = ? AND status = ?',
+                [EmailLog::STATUS_PENDING, $id, EmailLog::STATUS_QUEUED]
+            );
+            if (1 !== $taken) {
+                continue;
+            }
 
             try {
-                $this->mailer->send(QueuedMessage::decode((string) $row['queued_message']));
-                $this->close((int) $row['id'], EmailLog::STATUS_SENT, null);
-                ++$sent;
+                $json = $this->connection->fetchOne('SELECT queued_message FROM email_log WHERE id = ?', [$id]);
+                $this->mailer->send(QueuedMessage::decode((string) $json));
             } catch (\Throwable $e) {
-                $this->close((int) $row['id'], EmailLog::STATUS_FAILED, $e->getMessage());
+                $this->close($id, EmailLog::STATUS_FAILED, $e->getMessage());
                 ++$failed;
+
+                continue;
             }
+
+            $this->close($id, EmailLog::STATUS_SENT, null);
+            ++$sent;
         }
 
         return ['sent' => $sent, 'failed' => $failed, 'remaining' => $this->countQueued()];

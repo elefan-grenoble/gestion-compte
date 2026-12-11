@@ -97,6 +97,30 @@ class MailQueueSenderTest extends KernelTestCase
         $this->assertSame([EmailLog::STATUS_FAILED, EmailLog::STATUS_SENT], array_column($this->rows(), 'status'));
     }
 
+    public function testAMailIsTakenOutOfTheQueueBeforeTheServerGetsIt(): void
+    {
+        $this->queue('a@example.org');
+        $statusDuringTheSending = null;
+
+        $this->sender(function () use (&$statusDuringTheSending) {
+            $statusDuringTheSending = $this->rows()[0]['status'];
+        })->send();
+
+        $this->assertSame(EmailLog::STATUS_PENDING, $statusDuringTheSending, 'If its final status cannot be written, the next run must not send it again.');
+        $this->assertSame(EmailLog::STATUS_SENT, $this->rows()[0]['status']);
+    }
+
+    public function testAMailLeftBeingHandedOverIsNotSentAgain(): void
+    {
+        $this->queue('a@example.org', 'b@example.org');
+        $this->connection()->update('email_log', ['status' => EmailLog::STATUS_PENDING], ['id' => $this->rows()[0]['id']]);
+
+        $this->sender()->send();
+
+        $this->assertSame(['b@example.org'], $this->mailsSent);
+        $this->assertSame([EmailLog::STATUS_PENDING, EmailLog::STATUS_SENT], array_column($this->rows(), 'status'));
+    }
+
     public function testOnlyOneSenderWorksAtATime(): void
     {
         $this->queue('a@example.org');
