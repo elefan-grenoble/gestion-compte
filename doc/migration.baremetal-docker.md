@@ -160,7 +160,7 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    Toute autre erreur (syntaxe propre à MariaDB refusée par MySQL, par exemple) est à résoudre avant la bascule ; supprimer la base d'essai (étape 3) avant de recommencer à l'étape 1.
 
    Supprimer ensuite `retour-arriere.sql.gz` des deux côtés : il contient les données des membres.
-7. Remettre à zéro avant la vraie bascule : `sudo docker compose down --volumes` et `sudo rm backups/migration.sql`. **Attention** : `--volumes` supprime la base et les fichiers de la stack, ce qui est voulu ici, mais ne doit plus jamais être utilisé une fois en production.
+7. Remettre à zéro avant la vraie bascule : `sudo docker compose down --volumes` et `sudo rm backups/migration.sql`. **Attention** : `--volumes` supprime la base et les fichiers de la stack, ce qui est voulu ici. Une fois la stack en production, ne plus l'utiliser, sauf pour [retenter la bascule](#retenter-la-bascule) après un retour arrière, dans les conditions qui y sont décrites.
 
 ## 3. Bascule (fenêtre de maintenance)
 
@@ -187,7 +187,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
 
      La première liste les processus nginx qui terminent leurs requêtes, la seconde les connexions encore ouvertes sur la base (requêtes web, `bin/console`, sauvegarde en cours…). Une connexion qui ne se ferme jamais appartient à un autre programme : l'identifier (colonnes `user` et `command`) avant de continuer. De même, si nginx sert d'autres sites, un de ses anciens processus peut rester ouvert pour une connexion longue (websocket, keep-alive) : vérifier avec `ps` qu'il ne sert pas ce site avant de l'ignorer.
 2. **Remettre le vrai `MAILER_DSN`** dans `app.env`.
-3. **Copier les données**, avec les commandes de la répétition (étapes 2.1 à 2.3, vérification du `-- Dump completed`, des comptages et de `COPIE IDENTIQUE` comprises), sur une stack vide (`docker compose down --volumes` fait en fin de répétition).
+3. **Copier les données**, avec les commandes de la répétition (étapes 2.1 à 2.3, vérification du `-- Dump completed`, des comptages et de `COPIE IDENTIQUE` comprises), sur une stack vide (`docker compose down --volumes` fait en fin de répétition, ou pour [retenter la bascule](#retenter-la-bascule)).
 4. **Démarrer et migrer** (étape 2.4), toujours sans `cron` et toujours en HTTP local.
 5. **Recette avant l'ouverture** ([4.1](#41-avant-louverture-du-trafic)), par le port 8080 comme à l'étape 2.5. Au moindre doute : [retour arrière avant l'ouverture](#5-retour-arrière), l'ancienne installation reprend sans perte.
 6. **Ouvrir le trafic** :
@@ -239,7 +239,7 @@ Valable tant que l'étape 3.6 n'est pas commencée : aucun `systemctl disable`, 
 
 Si l'étape 3.6 a été commencée sans aboutir (port déjà pris, erreur dans `.env`…), remettre d'abord en service ce qu'elle a arrêté (`sudo systemctl enable --now nginx php7.4-fpm mysql`, selon ce qui l'a été) et, sur un nouveau serveur, les anciens enregistrements DNS (`A` et `AAAA`), puis appliquer ce qui précède. Un DNS déjà changé ne suffit pas à rendre la stack publique tant qu'elle reste en HTTP local. Si la stack a déjà reçu du trafic public (ports 80 et 443 publiés par la stack, ou `proxy_pass` en place), des membres ont pu écrire dedans : appliquer la section suivante.
 
-Pour retenter la bascule plus tard, repartir d'une stack vide, comme l'exige l'étape 3.3 : `cd /opt/gestion-compte && sudo docker compose down --volumes`. Rien n'y a été ouvert au public, la stack ne contient que la copie et les essais de la recette ; sans cela, la copie des fichiers ne serait plus identique (fichiers supprimés entre-temps dans l'ancienne installation) et l'import partirait d'une base déjà remplie.
+Pour retenter la bascule plus tard : [Retenter la bascule](#retenter-la-bascule).
 
 ### Après l'ouverture du trafic
 
@@ -285,6 +285,15 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    Si la répétition (étape 2.6) a demandé de retirer la première ligne de l'export, faire de même ici (`| sed '1{/sandbox mode/d}' |` entre `gunzip` et `mysql`).
 
 4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), les tâches planifiées réactivées et, sur un nouveau serveur, les anciens enregistrements DNS (`A` et `AAAA`). Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
+
+### Retenter la bascule
+
+Après l'un ou l'autre retour arrière, une nouvelle bascule repart des réglages de la répétition et d'une stack vide, comme l'exige l'étape 3.3 :
+
+1. **Remettre les trois réglages provisoires** de l'étape 1.4 dans `.env` (`SITE_ADDRESS=:80` à la place du domaine, `HTTP_PUBLISH`, `HTTPS_PUBLISH`), s'ils ont été retirés à l'étape 3.6. Sans eux, la stack reprendrait les ports 80 et 443 : sur le même serveur, nginx les tient de nouveau et elle ne démarre pas (`address already in use`) ; sur un nouveau serveur, elle serait ouverte au public avant la recette.
+2. **Après un retour arrière après l'ouverture** : vérifier que l'import de l'étape 5.3 a réussi, l'ancienne installation servant de nouveau les données écrites dans la stack. L'étape suivante détruit la base de la stack : garder `retour-arriere.sql.gz` jusqu'à la fin de la nouvelle bascule, c'est alors la seule autre copie de ces données.
+3. **Vider la stack** : `cd /opt/gestion-compte && sudo docker compose down --volumes`. Sans cela, la copie des fichiers ne serait plus identique (fichiers supprimés entre-temps dans l'ancienne installation) et l'import partirait d'une base déjà remplie.
+4. Reprendre la [bascule](#3-bascule-fenêtre-de-maintenance) à l'étape 3.1.
 
 ## 6. Après la migration
 
