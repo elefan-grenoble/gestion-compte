@@ -85,6 +85,12 @@ tables:
       Pending invitations, holding e-mail addresses of people who are
       not even members yet.
 
+  email_log:
+    strategy: truncate
+    reason: >-
+      History of the sent mails: recipient addresses, and the body of
+      the mails written by admins.
+
   # ---- Identities --------------------------------------------------
 
   fos_user:
@@ -355,6 +361,12 @@ tables:
       created_at: keep
       updated_at: keep
 
+  setting:
+    strategy: anonymize
+    columns:
+      setting_key: keep            # functional key looked up by the app
+      value: keep                  # application settings (colour, display options)
+
   formation:
     strategy: anonymize
     columns:
@@ -455,6 +467,7 @@ tables:
       formation_id: keep
       job_id: keep
       position_id: keep
+      new_beneficiary_only: keep
       created_by_id: keep
       start: keep
       end: keep
@@ -488,6 +501,7 @@ tables:
       created_by_id: keep
       updated_by_id: keep
       week_cycle: keep
+      new_beneficiary_only: keep
       booked_time: keep
       created_at: keep
       updated_at: keep

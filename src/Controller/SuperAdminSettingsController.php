@@ -29,7 +29,8 @@ class SuperAdminSettingsController extends AbstractController
      */
     public function settings(Request $request): Response
     {
-        $form = $this->createForm(SettingsType::class, $this->settingsManager->all());
+        // the values in use, defaults included: an empty colour field would save black
+        $form = $this->createForm(SettingsType::class, $this->settingsManager->values());
 
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {

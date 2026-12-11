@@ -11,12 +11,17 @@ use Doctrine\ORM\Mapping as ORM;
  */
 class Setting
 {
+    /**
+     * Value of each setting as long as it is not saved in the database.
+     */
     public const DEFAULTS = [
-        'main_color' => '#51CAE9'
+        'display_gauge' => true,
+        'main_color' => '#51CAE9',
     ];
 
     /**
      * @ORM\Column(name="setting_key", type="string")
+     *
      * @ORM\Id
      */
     private string $key;

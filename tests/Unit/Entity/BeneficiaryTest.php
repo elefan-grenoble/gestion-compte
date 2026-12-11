@@ -9,6 +9,7 @@ use App\Entity\Membership;
 use App\Entity\Shift;
 use App\Entity\SwipeCard;
 use App\Entity\User;
+use App\Tests\Support\BeneficiarySeniorityHelpers;
 use Doctrine\Common\Collections\ArrayCollection;
 use PHPUnit\Framework\TestCase;
 
@@ -17,6 +18,8 @@ use PHPUnit\Framework\TestCase;
  */
 class BeneficiaryTest extends TestCase
 {
+    use BeneficiarySeniorityHelpers;
+
     private function createBeneficiary(
         string $firstname = 'alice',
         string $lastname = 'dupont'
@@ -175,38 +178,105 @@ class BeneficiaryTest extends TestCase
 
     // ── isNew ────────────────────────────────────────────────────────
 
-    public function testIsNewTrueWhenFewShifts(): void
+    public function testIsNewTrueWhenLessThanMinMonthsEvenWithEnoughShifts(): void
     {
         $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('-2 months'));
+        $this->addShifts($b, 10, true);
 
-        // 0 shifts -> new
-        $this->assertTrue($b->isNew());
+        $this->assertTrue($b->isNew(3, 3));
     }
 
-    public function testIsNewTrueWhenExactlyThresholdShifts(): void
+    public function testIsNewTrueWhenNotEnoughShiftsDoneEvenWithEnoughSeniority(): void
     {
         $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('-6 months'));
+        $this->addShifts($b, 2, true);
+        $this->addShifts($b, 5, false); // booked but not validated: not counted
 
-        for ($i = 0; $i < 3; ++$i) {
-            $shift = $this->createMock(Shift::class);
-            $b->addShift($shift);
-        }
-
-        // exactly 3 shifts -> still new (<= 3)
-        $this->assertTrue($b->isNew());
+        $this->assertTrue($b->isNew(3, 3));
     }
 
-    public function testIsNewFalseWhenAboveThreshold(): void
+    public function testIsNewFalseWhenBothConditionsAreMet(): void
     {
         $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('-6 months'));
+        $this->addShifts($b, 3, true);
 
-        for ($i = 0; $i < 4; ++$i) {
-            $shift = $this->createMock(Shift::class);
-            $b->addShift($shift);
-        }
+        $this->assertFalse($b->isNew(3, 3));
+    }
 
-        // 4 shifts -> not new
-        $this->assertFalse($b->isNew());
+    public function testIsNewWithoutCardReaderCountsOnlyShiftsAlreadyOver(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('-6 months'));
+        $this->addShifts($b, 2, false, '-1 day');
+        $this->addShifts($b, 5, false, '+1 day');
+
+        $this->assertTrue($b->isNew(3, 3, false));
+
+        $this->addShifts($b, 1, false, '-2 days');
+        $this->assertFalse($b->isNew(3, 3, false));
+    }
+
+    public function testIsNewStillTrueTheDayBeforeTheSeniorityIsReached(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('2026-03-02 10:00'));
+        $this->addShifts($b, 3, true);
+
+        $this->assertTrue($b->isNew(3, 3, true, new \DateTime('2026-06-02 09:59')));
+    }
+
+    public function testIsNewFalseExactlyWhenTheSeniorityIsReached(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('2026-03-02 10:00'));
+        $this->addShifts($b, 3, true);
+
+        $this->assertFalse($b->isNew(3, 3, true, new \DateTime('2026-06-02 10:00')));
+    }
+
+    public function testIsNewDoesNotFlickerAroundTheEndOfAMonth(): void
+    {
+        // Created on 2 March, 3 shifts done: no longer new on 31 May, and still not on 1 June.
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('2026-03-02 10:00'));
+        $this->addShifts($b, 3, true);
+
+        $this->assertTrue($b->isNew(3, 3, true, new \DateTime('2026-05-31 12:00')));
+        $this->assertTrue($b->isNew(3, 3, true, new \DateTime('2026-06-01 12:00')));
+        $this->assertFalse($b->isNew(3, 3, true, new \DateTime('2026-06-02 12:00')));
+        $this->assertFalse($b->isNew(3, 3, true, new \DateTime('2026-06-03 12:00')));
+    }
+
+    public function testIsNewSeniorityFallsBackToTheLastDayOfAShorterMonth(): void
+    {
+        // Created on 30 November + 3 months: February has no 30th, so it is reached on 28 February.
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('2025-11-30 10:00'));
+        $this->addShifts($b, 3, true);
+
+        $this->assertTrue($b->isNew(3, 3, true, new \DateTime('2026-02-28 09:59')));
+        $this->assertFalse($b->isNew(3, 3, true, new \DateTime('2026-02-28 10:00')));
+    }
+
+    public function testIsNewTrueWithJustBelowTheShiftThreshold(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('-6 months'));
+        $this->addShifts($b, 2, true);
+
+        $this->assertTrue($b->isNew(3, 3));
+    }
+
+    public function testIsNewFalseWithExactlyTheShiftThreshold(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('-6 months'));
+        $this->addShifts($b, 3, true);
+
+        $this->assertFalse($b->isNew(3, 3));
     }
 
     // ── Commissions ──────────────────────────────────────────────────

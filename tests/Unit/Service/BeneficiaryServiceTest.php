@@ -9,6 +9,7 @@ use App\Entity\Shift;
 use App\Repository\ShiftRepository;
 use App\Service\BeneficiaryService;
 use App\Service\MembershipService;
+use App\Tests\Support\BeneficiarySeniorityHelpers;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -20,6 +21,8 @@ use PHPUnit\Framework\MockObject\MockObject;
  */
 class BeneficiaryServiceTest extends TestCase
 {
+    use BeneficiarySeniorityHelpers;
+
     /** @var ContainerInterface|MockObject */
     private $container;
 
@@ -53,6 +56,9 @@ class BeneficiaryServiceTest extends TestCase
             'member_flying_icon' => '🦅',
             'member_exempted_icon' => '🏖️',
             'member_registration_missing_icon' => '⚠️',
+            'beneficiary_new_min_months' => 3,
+            'beneficiary_new_min_shifts' => 3,
+            'use_card_reader_to_validate_shifts' => true,
         ];
         $params = array_merge($defaults, $params);
 
@@ -88,6 +94,28 @@ class BeneficiaryServiceTest extends TestCase
         $membership->setMainBeneficiary($beneficiary);
 
         return $beneficiary;
+    }
+
+    // -------------------------------------------------------
+    // isNew()
+    // -------------------------------------------------------
+
+    public function testIsNewUsesConfiguredThresholds(): void
+    {
+        $beneficiary = $this->createBeneficiary();
+        $this->backdate($beneficiary, new \DateTime('-4 months'));
+        $this->addShifts($beneficiary, 3, true);
+
+        $this->assertTrue($this->createService(['beneficiary_new_min_months' => 6])->isNew($beneficiary));
+    }
+
+    public function testIsNewCountsShiftsAlreadyOverWhenCardReaderIsNotUsed(): void
+    {
+        $beneficiary = $this->createBeneficiary();
+        $this->backdate($beneficiary, new \DateTime('-4 months'));
+        $this->addShifts($beneficiary, 3, false);
+
+        $this->assertFalse($this->createService(['use_card_reader_to_validate_shifts' => false])->isNew($beneficiary));
     }
 
     // -------------------------------------------------------
