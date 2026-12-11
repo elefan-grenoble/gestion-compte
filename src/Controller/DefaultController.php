@@ -20,15 +20,23 @@ use App\Entity\Event;
 use App\Entity\Shift;
 use App\Entity\SocialNetwork;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Twig\Error\Error as TwigError;
 
 class DefaultController extends AbstractController
 {
+    /**
+     * Re-registration message when the dynamic content REREGISTRATION_MESSAGE is missing or invalid.
+     */
+    private const REREGISTRATION_MESSAGE_DEFAULT = "Ton adhésion expire dans {{ remainingDays }} jours.\n\n"
+        . 'Tu peux ré-adhérer en ligne par carte bancaire ou bien au bureau des membres par chèque, espèce ou {{ local_currency_name }}.';
+
     /**
      * @Route("/", name="homepage")
      */
     public function indexAction(Request $request, MembershipService $membership_service, ShiftService $shift_service)
     {
         $first = null;
+        $reregistrationMessage = '';
         $em = $this->getDoctrine()->getManager();
         $securityContext = $this->container->get('security.authorization_checker');
 
@@ -82,13 +90,7 @@ class DefaultController extends AbstractController
                         if ($remainingDays < 0) {
                             $this->addFlash('error', 'Oups, ton adhésion a expiré il y a ' . $remainder->format('%a jours') . '... n\'oublie pas de ré-adhérer !');
                         } else {
-                            $this->addFlash(
-                                'warning',
-                                'Ton adhésion expire dans ' . $remainingDays . ' jours.<br>'
-                                . 'Tu peux ré-adhérer en ligne par carte bancaire ou bien au bureau des membres par chèque, espèce ou '
-                                . $this->getParameter('local_currency_name')
-                                . '.'
-                            );
+                            $reregistrationMessage = $this->reregistrationMessage($remainingDays, $membership_service->getExpire($membership));
                         }
                     }
                 } elseif ($membership->getRegistrations()->count() <= 0) {
@@ -118,7 +120,26 @@ class DefaultController extends AbstractController
             'eventsFutureOrOngoingDisplayedHome' => $eventsFutureOrOngoingDisplayedHome,
             'dynamicContentTop' => $dynamicContentTop,
             'dynamicContentBottom' => $dynamicContentBottom,
+            'reregistrationMessage' => $reregistrationMessage,
         ]);
+    }
+
+    /**
+     * The dynamic content REREGISTRATION_MESSAGE with its Twig variables replaced.
+     */
+    private function reregistrationMessage(int $remainingDays, ?\DateTime $expirationDate): string
+    {
+        $dynamicContent = $this->getDoctrine()->getRepository(DynamicContent::class)->findOneBy(['code' => 'REREGISTRATION_MESSAGE']);
+        $content = $dynamicContent ? $dynamicContent->getContent() : self::REREGISTRATION_MESSAGE_DEFAULT;
+        $variables = ['remainingDays' => $remainingDays, 'expirationDate' => $expirationDate];
+        $twig = $this->container->get('twig');
+
+        try {
+            return $twig->createTemplate($content)->render($variables);
+        } catch (TwigError $e) {
+            // an invalid content must not break the home page
+            return $twig->createTemplate(self::REREGISTRATION_MESSAGE_DEFAULT)->render($variables);
+        }
     }
 
     public function footerAction()

@@ -9,9 +9,9 @@ const $ = require('jquery');
 // create global $ and jQuery variables
 global.$ = global.jQuery = $;
 
-require('materialize-css/dist/js/materialize');
-require('materialize-css/dist/css/materialize.css');
-require('materialize-css/')
+require('@materializecss/materialize/dist/js/materialize');
+require('@materializecss/materialize/dist/css/materialize.css');
+require('@materializecss/materialize/')
 
 
 require('./barcode.js');
@@ -89,7 +89,8 @@ global.myCookieInit = function(defaultData){
     return data;
 }
 
-function initCollapsible(id){
+// Called from the templates (member/show.html.twig): exposed like myCookieInit().
+global.initCollapsible = function(id){
     $(id+' .collapsible-header').on('click', function () {
         var data = myCookieInit();
         data.user_show[id.substr(1)+"_open"] = !$(this).hasClass("active");

@@ -18,6 +18,8 @@ parameters:
   code_generation_enabled: '%env(bool:CODE_GENERATION_ENABLED)%'
   cycle_duration: '%env(CYCLE_DURATION)%'
   cycle_type: '%env(CYCLE_TYPE)%'
+  display_address_field: '%env(default:display_address_field_default:bool:DISPLAY_ADDRESS_FIELD)%'
+  display_address_field_default: false
   display_freeze_account: '%env(bool:DISPLAY_FREEZE_ACCOUNT)%'
   display_freeze_account_false_message: '%env(DISPLAY_FREEZE_ACCOUNT_FALSE_MESSAGE)%'
   display_gauge: '%env(bool:DISPLAY_GAUGE)%'
@@ -71,8 +73,6 @@ parameters:
   helloasso_api_base_url: '%env(default::HELLOASSO_API_BASE_URL)%'
   helloasso_api_auth_url: '%env(default::HELLOASSO_API_AUTH_URL)%'
 
-  hide_address_field: '%env(default:hide_address_field_default:bool:HIDE_ADDRESS_FIELD)%'
-  hide_address_field_default: true
   igloohome_client_id: '%env(default::IGLOOHOME_CLIENT_ID)%'
   igloohome_client_secret: '%env(default::IGLOOHOME_CLIENT_SECRET)%'
   igloohome_api_auth_url: '%env(default::IGLOOHOME_API_AUTH_URL)%'
@@ -85,6 +85,7 @@ parameters:
   env(REMEMBER_ME_LIFETIME): '2592000'
   env(SESSION_COOKIE_LIFETIME): '0'
   env(SESSION_GC_MAXLIFETIME): '3600'
+  env(OPENING_HOUR_USE_SHIFTS_IN_OPEN_CLOSED_HEADER): 'false'
 
   images_tmp_dir: '%kernel.project_dir%/web/tmp'
   locale: fr_FR.UTF8
@@ -119,6 +120,7 @@ parameters:
   new_users_start_as_beginner: '%env(bool:NEW_USERS_START_AS_BEGINNER)%'
   opening_hour_open_closed_header_closed_message: '%env(OPENING_HOUR_OPEN_CLOSED_HEADER_CLOSED_MESSAGE)%'
   opening_hour_open_closed_header_open_message: '%env(OPENING_HOUR_OPEN_CLOSED_HEADER_OPEN_MESSAGE)%'
+  opening_hour_use_shifts_in_open_closed_header: '%env(bool:OPENING_HOUR_USE_SHIFTS_IN_OPEN_CLOSED_HEADER)%'
   oidc_enable: '%env(bool:OIDC_ENABLE)%'
   oidc_user_attributes_map:
     firstname: "%env(OIDC_USER_ATTRIBUTE_FIRSTNAME)%"
@@ -148,6 +150,8 @@ parameters:
   oidc_formations_map: '%env(OIDC_FORMATIONS_MAP)%'
   oidc_commissions_claim: '%env(OIDC_COMMISSIONS_CLAIM)%'
   oidc_commissions_map: '%env(OIDC_COMMISSIONS_MAP)%'
+  phone_required_for_membership: '%env(default:phone_required_for_membership_default:bool:PHONE_REQUIRED_FOR_MEMBERSHIP)%'
+  phone_required_for_membership_default: true
   place_local_ip_address: '%env(PLACE_LOCAL_IP_ADDRESS)%'
   profile_display_period_position_free_log: '%env(bool:PROFILE_DISPLAY_PERIOD_POSITION_FREE_LOG)%'
   profile_display_shift_free_log: '%env(bool:PROFILE_DISPLAY_SHIFT_FREE_LOG)%'
@@ -348,6 +352,7 @@ services:
       $entityManager: "@doctrine.orm.entity_manager"
       $container: "@service_container"
       $mailer: "@mailer"
+      $swipeCardHelper: '@App\Helper\SwipeCard'
     tags:
       - { name: kernel.event_listener, event: helloasso.payment_after_save, method: onPaymentAfterSave }
       - { name: kernel.event_listener, event: helloasso.orphan_solve, method: onOrphanSolve }
@@ -504,6 +509,12 @@ services:
   beneficiary_service:
     class: App\Service\BeneficiaryService
     public: true
+  # Mail history: every mail goes through the RecordingMailer (see src/Mail)
+  App\Mail\RecordingMailer:
+    decorates: mailer.mailer
+    arguments:
+      $inner: '@App\Mail\RecordingMailer.inner'
+      $connection: '@doctrine.dbal.default_connection'
   mailer_service:
     class: App\Service\MailerService
     public: true
@@ -525,6 +536,8 @@ services:
   opening_hour_service:
     class: App\Service\OpeningHourService
     public: true
+    arguments:
+      $useShifts: '%opening_hour_use_shifts_in_open_closed_header%'
   opening_hour_kind_service:
     class: App\Service\OpeningHourKindService
     public: true
@@ -563,14 +576,16 @@ services:
       $use_fly_and_fixed: '%use_fly_and_fixed%'
       $fly_and_fixed_entity_flying: '%fly_and_fixed_entity_flying%'
       $address_required_for_membership: '%address_required_for_membership%'
-      $hide_address_field: '%hide_address_field%'
+      $display_address_field: '%display_address_field%'
+      $phone_required_for_membership: '%phone_required_for_membership%'
 
   App\Form\BeneficiaryWithoutUserType:
     arguments:
       $use_fly_and_fixed: '%use_fly_and_fixed%'
       $fly_and_fixed_entity_flying: '%fly_and_fixed_entity_flying%'
       $address_required_for_membership: '%address_required_for_membership%'
-      $hide_address_field: '%hide_address_field%'
+      $display_address_field: '%display_address_field%'
+      $phone_required_for_membership: '%phone_required_for_membership%'
 
 
 
