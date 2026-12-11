@@ -340,6 +340,7 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    Si la répétition (étape 2.6) a demandé de retirer la première ligne de l'export, faire de même ici (`| sed '1{/sandbox mode/d}' |` entre `gunzip` et `mysql`).
 
 4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), les tâches planifiées réactivées et, sur un nouveau serveur, les anciens enregistrements DNS (`A` et `AAAA`). Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
+5. **Supprimer `retour-arriere.sql.gz`** sur chaque serveur où il se trouve, une fois l'ancienne installation de nouveau en service : il contient les données personnelles des membres. Seule exception : pour [retenter la bascule](#retenter-la-bascule), le garder jusqu'à la fin de la nouvelle bascule.
 
 ### Retenter la bascule
 
