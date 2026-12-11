@@ -32,7 +32,7 @@ Deux cas, signalés au fil du texte :
    | `DATABASE_URL` | `mysql://gestion_compte:<MARIADB_PASSWORD>@database:3306/gestion_compte?serverVersion=mariadb-10.11.19&charset=utf8mb4` |
    | `MAILER_DSN` | un `smtp://…` (ni `sendmail://`, ni `localhost`, qui désigne désormais le conteneur) |
    | `TRUSTED_PROXIES` | vide, sauf [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) |
-   | `TRUSTED_HOSTS` | le domaine du site et `localhost` (`'^(membres\.macoop\.fr\|localhost)$'`) : **obligatoire** [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant), sans inconvénient dans les autres cas (`localhost` garde possible la recette par tunnel SSH) |
+   | `TRUSTED_HOSTS` | le domaine du site (`'^membres\.macoop\.fr$'`) : **obligatoire** [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant), sans inconvénient dans les autres cas |
 
    Garder `APP_SECRET` à l'identique : il sert notamment à chiffrer certains liens envoyés par e-mail. `APP_ENV` peut rester tel quel : l'image impose `prod`.
 
@@ -117,7 +117,12 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
 
    Sur une base qui était déjà à jour, il ne doit y avoir aucune migration à jouer.
 5. Tester (voir [Recette](#4-recette)) :
-   * **même serveur** (stack sur le port 8080, étape 1.4) : depuis le serveur, `curl -H 'Host: <domaine>' http://127.0.0.1:8080/login` ; depuis un poste, avec un tunnel SSH (`ssh -L 8080:127.0.0.1:8080 serveur`, puis `http://localhost:8080`). La connexion fonctionne, mais certains liens absolus pointent vers le vrai domaine.
+   * **même serveur** (stack sur le port 8080, étape 1.4) : depuis le serveur, `curl -H 'Host: <domaine>' http://127.0.0.1:8080/login`. Depuis un poste, par un tunnel SSH, **sous le nom de domaine du site** :
+     1. ajouter la ligne `127.0.0.1 <domaine>` au fichier hosts du poste (`/etc/hosts`, ou `C:\Windows\System32\drivers\etc\hosts` sous Windows) ;
+     2. ouvrir le tunnel : `ssh -L 8080:127.0.0.1:8080 serveur` ;
+     3. ouvrir `http://<domaine>:8080` dans le navigateur.
+
+     Par `http://localhost:8080`, les pages s'affichent mais **la connexion échoue** : le cookie de session est réservé au domaine du site (`ROUTER_REQUEST_CONTEXT_HOST`), le navigateur le refuse pour `localhost`. Les e-mails envoyés pendant la recette contiennent des liens en `http://<domaine>:8080/…`, qui ne fonctionnent que pendant la recette. **Retirer la ligne du fichier hosts** une fois la recette terminée : sinon, ce poste continue d'aller chercher le site sur lui-même.
    * **nouveau serveur** : tant que le DNS pointe vers l'ancien, Caddy ne peut pas obtenir de certificat pour le domaine. Le plus simple est de répéter aussi en HTTP local : mêmes réglages provisoires qu'à l'étape 1.4 dans le `.env` du nouveau serveur, puis les mêmes tests sur son port 8080. Ces réglages provisoires restent en place pendant toute la bascule, jusqu'à l'ouverture du trafic (étape 3.6) : la recette de la bascule se fait elle aussi par le port 8080.
 6. **Répéter l'import du [retour arrière après l'ouverture](#après-louverture-du-trafic)**, qui réimporte la base de la stack dans l'ancien serveur. C'est l'import dans l'autre sens : un export de MariaDB 10.11 que l'ancien client `mysql` doit accepter, à vérifier maintenant plutôt qu'en pleine maintenance. L'import se fait dans une base d'essai, l'ancienne base n'est pas touchée ; il s'agit toutefois d'une copie complète, sur le serveur de production : prévoir l'espace disque, et un moment creux si la base est volumineuse.
 
@@ -208,7 +213,7 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
 * Planning des créneaux, inscription puis désinscription à un créneau.
 * Fiche d'un membre (historique, badge, QR code `/sw/…/qr.png`).
 * Logo d'un service et image d'un événement (fichiers copiés).
-* Envoi d'un e-mail (mot de passe oublié, sur un compte de test) : le vrai `MAILER_DSN` est en place, le message part réellement. Pendant la répétition, avec `MAILER_DSN=null://null`, aucun e-mail ne part, c'est voulu.
+* Envoi d'un e-mail (mot de passe oublié, sur un compte de test) : le vrai `MAILER_DSN` est en place, le message part réellement. Son lien pointe vers `http://<domaine>:8080/…` : il ne sert que pendant la recette. Pendant la répétition, avec `MAILER_DSN=null://null`, aucun e-mail ne part, c'est voulu.
 
 ### 4.2 Après l'ouverture du trafic
 

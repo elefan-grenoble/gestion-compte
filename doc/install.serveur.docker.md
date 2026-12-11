@@ -249,10 +249,10 @@ Dans `app.env`, faire confiance au proxy pour l'adresse IP des visiteurs (les r�
 
 ```ini
 TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
-TRUSTED_HOSTS='^(membres\.macoop\.fr|localhost)$'
+TRUSTED_HOSTS='^membres\.macoop\.fr$'
 ```
 
-`TRUSTED_HOSTS` est **indispensable** dans ce mode. Avec `SITE_ADDRESS=:80`, Caddy accepte n'importe quel nom d'hôte, et nginx transmet celui que le visiteur envoie (`$host`) quand son `server` est celui par défaut. L'application construit les liens de ses e-mails à partir de ce nom : un attaquant qui demande la réinitialisation du mot de passe d'un membre avec `Host: site-pirate.example` lui ferait envoyer un lien, jeton compris, vers son propre site. `localhost` reste accepté pour une recette par tunnel SSH : un lien vers `localhost` ne mène qu'à la machine du visiteur lui-même. Sans proxy, rien à faire : Caddy ne répond qu'au domaine de `SITE_ADDRESS`.
+`TRUSTED_HOSTS` est **indispensable** dans ce mode. Avec `SITE_ADDRESS=:80`, Caddy accepte n'importe quel nom d'hôte, et nginx transmet celui que le visiteur envoie (`$host`) quand son `server` est celui par défaut. L'application construit les liens de ses e-mails à partir de ce nom : un attaquant qui demande la réinitialisation du mot de passe d'un membre avec `Host: site-pirate.example` lui ferait envoyer un lien, jeton compris, vers son propre site. Sans proxy, rien à faire : Caddy ne répond qu'au domaine de `SITE_ADDRESS`.
 
 Et côté nginx, **remplacer** les en-têtes `X-Forwarded-*` reçus par les valeurs connues du proxy, au lieu de les transmettre ou de les compléter (`$proxy_add_x_forwarded_for`). Sinon, un visiteur dont l'adresse est dans ces plages (le réseau local du magasin, par exemple) pourrait annoncer n'importe quelle adresse et contourner `ENABLE_PLACE_LOCAL_IP_ADDRESS_CHECK`, et n'importe quel visiteur pourrait choisir le port des liens générés :
 
