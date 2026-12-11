@@ -324,7 +324,11 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
          | ssh ancien 'sudo tar -C /var/www/gestion-compte/public/uploads -x'" && echo "COPIE TERMINÉE"
      ```
 
-   Comparer ensuite les listes de fichiers, comme à l'étape 2.3. **Nouveau serveur** : copier aussi `backups/retour-arriere.sql.gz` sur l'ancien serveur, avec la commande de l'étape 2.6 (pas `scp`), les étapes suivantes s'y déroulent. Puis, sur le nouveau serveur, supprimer les conteneurs (`sudo docker compose down`, sans `--volumes`) : un `docker compose up` ultérieur rallumerait `web` et `cron` sur une base devenue obsolète, alors que le DNS pointe de nouveau vers l'ancien serveur.
+   Les fichiers ramenés appartiennent à `www-data` (uid 33 dans les conteneurs). Si PHP-FPM de l'ancienne installation tourne sous un autre compte, lui rendre le dossier : `sudo chown -R <compte>: /var/www/gestion-compte/public/uploads`.
+
+   Comparer ensuite les listes de fichiers, avec les commandes de l'étape 2.3. Le résultat attendu n'est pas le même : `tar -x` ajoute sans rien supprimer, l'ancienne installation garde donc les fichiers supprimés dans la stack depuis l'ouverture. Des lignes `<` (fichiers en trop côté ancienne installation) sont normales et `COPIE IDENTIQUE` peut ne pas s'afficher ; en revanche, il ne doit y avoir **aucune ligne `>`** : ce serait un fichier de la stack qui manque, ou qui diffère, dans l'ancienne installation. Pour ne voir que celles-ci, remplacer la fin de la commande, `&& echo "COPIE IDENTIQUE"`, par `| grep '^>'` : elle ne doit alors rien afficher.
+
+   **Nouveau serveur** : copier aussi `backups/retour-arriere.sql.gz` sur l'ancien serveur, avec la commande de l'étape 2.6 (pas `scp`), les étapes suivantes s'y déroulent. Puis, sur le nouveau serveur, supprimer les conteneurs (`sudo docker compose down`, sans `--volumes`) : un `docker compose up` ultérieur rallumerait `web` et `cron` sur une base devenue obsolète, alors que le DNS pointe de nouveau vers l'ancien serveur.
 3. Sur l'ancien serveur, démarrer la base si elle avait été arrêtée à l'étape 3.6 (**même serveur** : la stack doit en outre libérer les ports 80 et 443, avec `sudo docker compose down`, sans `--volumes`), puis importer :
 
    ```shell
