@@ -25,7 +25,24 @@ Deux cas, signalés au fil du texte :
    * la version de la base : `mysql --version` ;
    * la taille des données : `du -sh /var/www/gestion-compte/public/uploads` et la taille de la base.
 2. **Nouveau serveur uniquement** : baisser le TTL des enregistrements DNS du domaine, `A` et `AAAA` s'il existe (300 secondes, par exemple), au moins une journée avant la bascule.
-3. **Installer la stack** en suivant le [guide d'installation](install.serveur.docker.md), étapes 1 à 3, **sans démarrer** (pas de `docker compose up`). Pour `app.env`, partir de l'ancien `.env` et changer seulement :
+3. **Installer la stack** en suivant le [guide d'installation](install.serveur.docker.md), étapes 1 à 3, **sans démarrer** (pas de `docker compose up`). Pour `app.env`, partir de l'ancien `.env` (et non de `app.env.dist`, qui ne sert pas ici) : à l'étape 3 du guide, remplacer les commandes `cp`, `chown` et `chmod` par celle qui convient ici, puis ouvrir le fichier. Dans les deux cas, `app.env` n'est à aucun moment lisible par d'autres que root et le groupe `33` :
+
+   ```shell
+   cd /opt/gestion-compte
+   # même serveur
+   sudo install -m 640 -o root -g 33 /var/www/gestion-compte/.env app.env
+   # nouveau serveur, depuis le nouveau serveur (`ancien` étant l'ancien serveur)
+   bash -o pipefail -c "ssh ancien 'sudo cat /var/www/gestion-compte/.env' | sudo sh -c 'umask 077; cat > app.env'" \
+       && sudo test -s app.env && sudo chown root:33 app.env && sudo chmod 640 app.env && echo "COPIE OK"
+   # dans les deux cas
+   sudo nano app.env
+   ```
+
+   Sur un nouveau serveur, ne continuer que si `COPIE OK` s'affiche : sinon, `app.env` est vide ou incomplet.
+
+   Si `sudo` demande un mot de passe sur l'ancien serveur, la commande `ssh` échoue : elle n'a pas de terminal pour le saisir. Copier alors d'abord le fichier dans le dossier personnel, lisible par ce compte seulement (`ssh -t ancien 'sudo install -m 600 -o "$USER" /var/www/gestion-compte/.env ~/app.env'`), remplacer `sudo cat /var/www/gestion-compte/.env` par `cat ~/app.env` dans la commande ci-dessus, puis supprimer `~/app.env` sur l'ancien serveur.
+
+   Dans `app.env`, changer seulement :
 
    | Variable | Nouvelle valeur |
    |---|---|
