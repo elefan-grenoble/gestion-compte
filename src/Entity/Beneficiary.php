@@ -734,7 +734,7 @@ class Beneficiary
      * Detect new beneficiaries: a beneficiary is no longer new once they have BOTH
      * at least $minMonths months of seniority AND at least $minShifts shifts done.
      *
-     * Seniority is computed from the creation date of the beneficiary.
+     * Seniority is computed from the creation date of the beneficiary (see getSeniorityReachedAt()).
      * A shift is "done" when it was validated (card reader) or, when the card reader
      * is not used to validate shifts ($onlyCarriedOut = false), when it is already over.
      *
@@ -751,8 +751,7 @@ class Beneficiary
     {
         $now ??= new \DateTime();
 
-        $seniorityLimit = (new \DateTime())->setTimestamp($now->getTimestamp())->modify('-' . max(0, $minMonths) . ' months');
-        if ($this->createdAt > $seniorityLimit) {
+        if ($this->getSeniorityReachedAt($minMonths) > $now) {
             return true;
         }
 
@@ -768,5 +767,26 @@ class Beneficiary
         }
 
         return $this->shifts->matching($criteria)->count() < $minShifts;
+    }
+
+    /**
+     * Date at which the beneficiary reaches $minMonths months of seniority: the creation
+     * date plus $minMonths months. A day missing from the target month falls back to the
+     * last day of that month (created on 30 Nov + 3 months = 28 Feb, never 2 March).
+     * Computed forward from the creation date, so the result never changes over time
+     * (no flickering of the "new" status around the end of a month).
+     */
+    private function getSeniorityReachedAt(int $minMonths): \DateTimeInterface
+    {
+        $reachedAt = clone $this->createdAt;
+
+        $day = (int) $reachedAt->format('j');
+        $reachedAt->modify('first day of +' . max(0, $minMonths) . ' months');
+
+        return $reachedAt->setDate(
+            (int) $reachedAt->format('Y'),
+            (int) $reachedAt->format('n'),
+            min($day, (int) $reachedAt->format('t'))
+        );
     }
 }
