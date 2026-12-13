@@ -101,6 +101,22 @@ class WeekCycleServiceTest extends TestCase
         $this->assertSame('C', $service->getWeekCycleLetter(new \DateTime('2033-01-03')), 'week 1 of 2033');
     }
 
+    public function testAReferenceOnAWeek1ChangesNothingUntilTheNextYearOf53Weeks(): void
+    {
+        // The shifts are generated in advance: such a reference can be set without touching them.
+        $iso = new WeekCycleService();
+        $service = new WeekCycleService('2027-01-04');
+
+        for ($monday = new \DateTimeImmutable('2027-01-04'); $monday < new \DateTimeImmutable('2033-01-03'); $monday = $monday->modify('+7 days')) {
+            $this->assertSame($iso->getWeekCycleIndex($monday), $service->getWeekCycleIndex($monday), $monday->format('Y-m-d'));
+        }
+
+        // Week 53 of 2032 is A in both; the following week 1 is B instead of A again.
+        $this->assertSame('A', $service->getWeekCycleLetter(new \DateTime('2032-12-27')));
+        $this->assertSame('B', $service->getWeekCycleLetter(new \DateTime('2033-01-03')));
+        $this->assertSame('A', $iso->getWeekCycleLetter(new \DateTime('2033-01-03')));
+    }
+
     /**
      * @dataProvider daysOfTheWeekOf20270104Provider
      */

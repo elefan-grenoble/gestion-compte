@@ -107,6 +107,8 @@ class CycleStartCommandTest extends CommandTestCase
 
     public function testWithoutReferenceTheWeek1Of2027StartsACycleOneWeekAfterTheWeek53Of2026(): void
     {
+        // Whatever the instance running the tests is configured with
+        $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '');
         $this->spyOn(MemberCycleEndEvent::NAME);
         $member = $this->membershipWithFirstShiftOn('2025-06-02');
 

@@ -175,6 +175,8 @@ class ShiftGenerateCommandTest extends CommandTestCase
 
     public function testWithoutReferenceTheWeek53Of2026AndTheWeek1Of2027AreBothWeekA(): void
     {
+        // Whatever the instance running the tests is configured with
+        $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '');
         $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'A', 'B', 'C', 'D');
 
         $this->runCommand('app:shift:generate', ['date' => '2026-12-21', '--to' => '2027-01-12']);
