@@ -2,10 +2,12 @@
 
 namespace App\Command;
 
+use App\Entity\Beneficiary;
 use App\Entity\Shift;
 use App\Entity\ClosingException;
 use App\Event\ShiftReservedEvent;
-use App\Service\PeriodService;
+use App\Service\BeneficiaryService;
+use App\Service\WeekCycleService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -22,18 +24,25 @@ class ShiftGenerateCommand extends Command
     private $em;
     private $params;
     private $event_dispatcher;
-    private $period_service;
+
+    /** @var BeneficiaryService */
+    private $beneficiary_service;
+
+    /** @var WeekCycleService */
+    private $week_cycle_service;
 
     public function __construct(
         EntityManagerInterface $em,
         ContainerBagInterface $params,
         EventDispatcherInterface $event_dispatcher,
-        PeriodService $period_service
+        BeneficiaryService $beneficiary_service,
+        WeekCycleService $week_cycle_service
     ) {
         $this->em = $em;
         $this->params = $params;
         $this->event_dispatcher = $event_dispatcher;
-        $this->period_service = $period_service;
+        $this->beneficiary_service = $beneficiary_service;
+        $this->week_cycle_service = $week_cycle_service;
 
         parent::__construct();
     }
@@ -55,7 +64,6 @@ class ShiftGenerateCommand extends Command
         $use_fly_and_fixed = $this->params->get('use_fly_and_fixed');
         $reserve_new_shift_to_prior_shifter = $this->params->get('reserve_new_shift_to_prior_shifter');
         $cycle_type = $this->params->get('cycle_type');
-        $week_cycle_array = $this->period_service->getWeekCycleArray();
 
         $from_given = $input->getArgument('date');
         $to_given = $input->getOption('to');
@@ -115,8 +123,7 @@ class ShiftGenerateCommand extends Command
                     foreach ($period->getPositions() as $position) {
                         if ($cycle_type == 'abcd') {
                             // Semaine ABCD : ignorer les positions qui ne correspondent pas à la date
-                            $weekCycleIndex = ($date->format('W') - 1) % 4; // 0 = (1-1) % 4 (first week) through 2 = (51-1) % 4 (last week)
-                            if ($week_cycle_array[$weekCycleIndex] != $position->getWeekCycle()) {
+                            if ($this->week_cycle_service->getWeekCycleLetter($date) != $position->getWeekCycle()) {
                                 continue;
                             }
                         }
@@ -129,16 +136,19 @@ class ShiftGenerateCommand extends Command
                             $current_shift = clone $shift;
                             $current_shift->setJob($period->getJob());
                             $current_shift->setFormation($position->getFormation());
+                            $current_shift->setNewBeneficiaryOnly($position->isNewBeneficiaryOnly());
                             $current_shift->setPosition($position);
+                            // un créneau réservé aux nouveaux ne revient pas à quelqu'un qui ne l'est plus
+                            $priorShifter = $last_cycle_shift ? $last_cycle_shift->getShifter() : null;
                             // si c'est un créneau fixe + membre non exempté
-                            if ($use_fly_and_fixed && $position->getShifter() != null && !$position->getShifter()->getMembership()->isCurrentlyExemptedFromShifts($current_shift->getStart())) {
+                            if ($use_fly_and_fixed && $position->getShifter() != null && !$position->getShifter()->getMembership()->isCurrentlyExemptedFromShifts($current_shift->getStart()) && $this->canHold($current_shift, $position->getShifter())) {
                                 $current_shift->setFixe(true);
                                 $current_shift->setShifter($position->getShifter());
                                 $current_shift->setBookedTime(new \DateTime('now'));
                                 $current_shift->setBooker($admin);
                                 // créneau pré-reservé
-                            } elseif ($reserve_new_shift_to_prior_shifter && $last_cycle_shift && $last_cycle_shift->getShifter()) {
-                                $current_shift->setLastShifter($last_cycle_shift->getShifter());
+                            } elseif ($reserve_new_shift_to_prior_shifter && $priorShifter && $this->canHold($current_shift, $priorShifter)) {
+                                $current_shift->setLastShifter($priorShifter);
                                 $reservedShifts[$count_new_all] = $current_shift;
                                 $formerShifts[$count_new_all] = $last_cycle_shift;
                             } else {
@@ -186,5 +196,10 @@ class ShiftGenerateCommand extends Command
         $output->writeln('<fg=cyan;>>>></><fg=green;> ' . $message . ' </>');
         $message = $count_existing . ' créneau' . (($count_existing > 1) ? 'x' : '') . ' existe' . (($count_existing > 1) ? 'nt' : '');
         $output->writeln('<fg=cyan;>>>></><fg=red;> ' . $message . ' déjà </>');
+    }
+
+    private function canHold(Shift $shift, Beneficiary $beneficiary): bool
+    {
+        return !$shift->isNewBeneficiaryOnly() || $this->beneficiary_service->isNew($beneficiary);
     }
 }

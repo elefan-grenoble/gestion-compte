@@ -1,16 +1,17 @@
 {# Same presentation as /schedule (booking/_partial/list.html.twig): a title per week, then one collapsible card per day.
    Days are open by default since everything is rendered at once. #}
-{% set previousWeekIndex = -1 %}
+{% set previousWeek = '' %}
 
 {% for bucketsByjob in bucketsByDay %}
     {% set first_shift = bucketsByjob|first|first %}
-    {% set weekIndex = ((first_shift.start | date('W') - 1) % 4) %}
+    {# ISO year and week: two weeks in a row can have the same week of the cycle #}
+    {% set week = first_shift.start | date('o-W') %}
 
     {# New week --------- #}
-    {% if previousWeekIndex != weekIndex %}
-        {% if previousWeekIndex != -1 %}</ul>{% endif %}
+    {% if previousWeek != week %}
+        {% if previousWeek != '' %}</ul>{% endif %}
         {% include "booking/_partial/week_title.html.twig" with { first_shift: first_shift } %}
-        {% set previousWeekIndex = weekIndex %}
+        {% set previousWeek = week %}
         <ul class="collapsible collapsible-expandable">
     {% endif %}
 
@@ -29,4 +30,4 @@
         </div>
     </li>
 {% endfor %}
-{% if previousWeekIndex != -1 %}</ul>{% endif %}
+{% if previousWeek != '' %}</ul>{% endif %}

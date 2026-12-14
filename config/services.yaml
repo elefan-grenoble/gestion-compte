@@ -9,6 +9,10 @@ parameters:
   beneficiary_flying_icon: '%env(BENEFICIARY_FLYING_ICON)%'
   beneficiary_main_icon: '%env(BENEFICIARY_MAIN_ICON)%'
   beneficiary_new_icon: '%env(BENEFICIARY_NEW_ICON)%'
+  beneficiary_new_min_months: '%env(default:beneficiary_new_min_months_default:int:BENEFICIARY_NEW_MIN_MONTHS)%'
+  beneficiary_new_min_months_default: 3
+  beneficiary_new_min_shifts: '%env(default:beneficiary_new_min_shifts_default:int:BENEFICIARY_NEW_MIN_SHIFTS)%'
+  beneficiary_new_min_shifts_default: 3
   card_reader_shift_validation_advance_minutes: '%env(default:card_reader_shift_validation_advance_minutes_default:int:CARD_READER_SHIFT_VALIDATION_ADVANCE_MINUTES)%'
   card_reader_shift_validation_advance_minutes_default: 15
   code_generation_enabled: '%env(bool:CODE_GENERATION_ENABLED)%'
@@ -92,6 +96,8 @@ parameters:
   logging.mattermost.url: '%env(LOGGING_MATTERMOST_URL)%'
   logging.stdout.enabled: '%env(bool:LOGGING_STDOUT_ENABLED)%'
   logging.stdout.level: '%env(LOGGING_STDOUT_LEVEL)%'
+  mail_queue_enabled: '%env(default:mail_queue_enabled_default:bool:MAIL_QUEUE_ENABLED)%'
+  mail_queue_enabled_default: true
   main_color: '%env(MAIN_COLOR)%'
   max_event_proxy_per_member: '%env(MAX_EVENT_PROXY_PER_MEMBER)%'
   max_nb_of_past_cycles_to_display: '%env(MAX_NB_OF_PAST_CYCLES_TO_DISPLAY)%'
@@ -180,6 +186,8 @@ parameters:
   user_account_enabled_icon: '%env(USER_ACCOUNT_ENABLED_ICON)%'
   user_account_enabled_material_icon: '%env(USER_ACCOUNT_ENABLED_MATERIAL_ICON)%'
   user_account_not_enabled_material_icon: '%env(USER_ACCOUNT_NOT_ENABLED_MATERIAL_ICON)%'
+  week_cycle_reference_monday: '%env(default:week_cycle_reference_monday_default:WEEK_CYCLE_REFERENCE_MONDAY)%'
+  week_cycle_reference_monday_default: ''
   wiki_keys_url: '%env(WIKI_KEYS_URL)%'
 
 services:
@@ -490,6 +498,12 @@ services:
   period_service:
     class: App\Service\PeriodService
     public: true
+  App\Service\WeekCycleService:
+    arguments:
+      $referenceMonday: '%week_cycle_reference_monday%'
+  week_cycle_service:
+    alias: App\Service\WeekCycleService
+    public: true
   period_position_free_log_service:
     class: App\Service\PeriodPositionFreeLogService
     public: true
@@ -511,6 +525,16 @@ services:
     arguments:
       $inner: '@App\Mail\RecordingMailer.inner'
       $connection: '@doctrine.dbal.default_connection'
+  # Background sending: talks to the real mailer, the history line already exists
+  App\Mail\MailQueueSender:
+    arguments:
+      $mailer: '@App\Mail\RecordingMailer.inner'
+      $connection: '@doctrine.dbal.default_connection'
+  # The queue is only used while the crontab runs app:mail:send-pending
+  App\Mail\MailQueueStatus:
+    arguments:
+      $connection: '@doctrine.dbal.default_connection'
+      $enabled: '%mail_queue_enabled%'
   mailer_service:
     class: App\Service\MailerService
     public: true
@@ -563,6 +587,10 @@ services:
       - { name: doctrine.fixtures.purger_factory, alias: default }
 
   # Types
+  App\Form\FormationOrNewType:
+    arguments:
+      $newIcon: '%beneficiary_new_icon%'
+
   App\Form\BeneficiaryType:
     arguments:
       $use_fly_and_fixed: '%use_fly_and_fixed%'

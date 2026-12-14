@@ -505,12 +505,6 @@ parameters:
 			path: src/Command/ShiftGenerateCommand.php
 
 		-
-			message: '#^Property App\\Command\\ShiftGenerateCommand\:\:\$period_service has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: src/Command/ShiftGenerateCommand.php
-
-		-
 			message: '#^Method App\\Command\\ShiftReminderCommand\:\:configure\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -7807,32 +7801,8 @@ parameters:
 			path: src/Repository/MembershipRepository.php
 
 		-
-			message: '#^Method App\\Repository\\MembershipRepository\:\:findWithHalfCyclePast\(\) has parameter \$cycle_type with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Repository/MembershipRepository.php
-
-		-
-			message: '#^Method App\\Repository\\MembershipRepository\:\:findWithHalfCyclePast\(\) has parameter \$date with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Repository/MembershipRepository.php
-
-		-
 			message: '#^Method App\\Repository\\MembershipRepository\:\:findWithNewCycleStarting\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: src/Repository/MembershipRepository.php
-
-		-
-			message: '#^Method App\\Repository\\MembershipRepository\:\:findWithNewCycleStarting\(\) has parameter \$cycle_type with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Repository/MembershipRepository.php
-
-		-
-			message: '#^Method App\\Repository\\MembershipRepository\:\:findWithNewCycleStarting\(\) has parameter \$date with no type specified\.$#'
-			identifier: missingType.parameter
 			count: 1
 			path: src/Repository/MembershipRepository.php
 

@@ -85,6 +85,14 @@ services:
   cron:
     <<: *app
     command: ["supercronic", "/etc/supercronic/crontab"]
+    # After php: both mount the same named volumes, and Docker fills an empty
+    # volume with the image's content when a container is created. Two
+    # containers created at once race on it ("mkdir ... file exists").
+    depends_on:
+      database:
+        condition: service_healthy
+      php:
+        condition: service_started
     networks: [edge, db]
 
   database:

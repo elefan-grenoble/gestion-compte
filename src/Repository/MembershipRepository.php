@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Service\WeekCycleService;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\EntityRepository;
 
@@ -63,7 +64,12 @@ class MembershipRepository extends EntityRepository
         ;
     }
 
-    public function findWithNewCycleStarting($date, $cycle_type, int $cycle_days = 28)
+    /**
+     * @param \DateTimeInterface    $date
+     * @param string                $cycle_type
+     * @param null|WeekCycleService $week_cycle week of the ABCD cycle of the date (the historical ISO week formula if null)
+     */
+    public function findWithNewCycleStarting($date, $cycle_type, int $cycle_days = 28, ?WeekCycleService $week_cycle = null)
     {
         $qb = $this->createQueryBuilder('u')
             ->where('u.withdrawn = 0')
@@ -73,7 +79,7 @@ class MembershipRepository extends EntityRepository
 
         if ($cycle_type == 'abcd') {
             $day = $date->format('N') - 1; // 0 (for Monday) through 6 (for Sunday)
-            $week = ($date->format('W') - 1) % 4; // 0 (for week A) through 3 (for week D)
+            $week = ($week_cycle ?? new WeekCycleService())->getWeekCycleIndex($date); // 0 (for week A) through 3 (for week D)
             if ($day != 0 or $week != 0) {
                 return [];
             }
@@ -90,7 +96,12 @@ class MembershipRepository extends EntityRepository
         ;
     }
 
-    public function findWithHalfCyclePast($date, $cycle_type, int $cycle_days = 28)
+    /**
+     * @param \DateTimeInterface    $date
+     * @param string                $cycle_type
+     * @param null|WeekCycleService $week_cycle week of the ABCD cycle of the date (the historical ISO week formula if null)
+     */
+    public function findWithHalfCyclePast($date, $cycle_type, int $cycle_days = 28, ?WeekCycleService $week_cycle = null)
     {
         $qb = $this->createQueryBuilder('u')
             ->where('u.withdrawn = 0')
@@ -100,7 +111,7 @@ class MembershipRepository extends EntityRepository
 
         if ($cycle_type == 'abcd') {
             $day = $date->format('N') - 1; // 0 (for Monday) through 6 (for Sunday)
-            $week = ($date->format('W') - 1) % 4; // 0 (for week A) through 3 (for week D)
+            $week = ($week_cycle ?? new WeekCycleService())->getWeekCycleIndex($date); // 0 (for week A) through 3 (for week D)
             if ($day != 0 or $week != 2) {
                 return [];
             }

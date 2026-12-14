@@ -65,6 +65,18 @@ php bin/console cache:clear --env=prod
 
 ## Rétro-compatibilité et nouveautés
 
+### Décembre 2026 : envoi des mails en arrière-plan
+
+Pour ne plus faire attendre le navigateur lors d'un envoi à beaucoup de membres, les mails écrits depuis la page d'envoi peuvent partir en arrière-plan (migration à jouer). Il suffit d'ajouter une ligne au crontab du serveur (voir [install.serveur.md](install.serveur.md#crontab)) :
+
+```
+* * * * * php /chemin/vers/le/projet/bin/console app:mail:send-pending
+```
+
+Avec l'installation Docker, rien à faire : la ligne est déjà dans `.docker/prod/crontab`.
+
+Tant que cette ligne n'est pas en place, rien ne change : les mails partent pendant la requête comme avant. `MAIL_QUEUE_ENABLED=0` dans le `.env` désactive l'envoi en arrière-plan même avec la ligne.
+
 ### Novembre 2026 : historique des mails
 
 Tous les mails envoyés par l'application sont maintenant enregistrés (table `email_log`, migration à jouer) et visibles dans **Administration > Mails > Historique**. Seul le contenu des mails écrits par un administrateur est conservé.

@@ -4,6 +4,7 @@ namespace App\Command;
 
 use App\Event\MemberCycleHalfEvent;
 use App\Service\MembershipService;
+use App\Service\WeekCycleService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,16 +22,21 @@ class CycleHalfCommand extends Command
     private $membership_service;
     private $event_dispatcher;
 
+    /** @var WeekCycleService */
+    private $week_cycle_service;
+
     public function __construct(
         EntityManagerInterface $em,
         ContainerBagInterface $params,
         MembershipService $membership_service,
-        EventDispatcherInterface $event_dispatcher
+        EventDispatcherInterface $event_dispatcher,
+        WeekCycleService $week_cycle_service
     ) {
         $this->em = $em;
         $this->params = $params;
         $this->event_dispatcher = $event_dispatcher;
         $this->membership_service = $membership_service;
+        $this->week_cycle_service = $week_cycle_service;
 
         parent::__construct();
     }
@@ -67,7 +73,7 @@ class CycleHalfCommand extends Command
 
         $cycle_type = $this->params->get('cycle_type');
 
-        $members_with_half_cycle = $this->em->getRepository(Membership::class)->findWithHalfCyclePast($date, $cycle_type, $cycle_type === 'abcd' ? 28 : MembershipService::durationInDays($this->params->get('cycle_duration')));
+        $members_with_half_cycle = $this->em->getRepository(Membership::class)->findWithHalfCyclePast($date, $cycle_type, $cycle_type === 'abcd' ? 28 : MembershipService::durationInDays($this->params->get('cycle_duration')), $this->week_cycle_service);
         $count = 0;
         foreach ($members_with_half_cycle as $member) {
             $current_cycle_start = $this->membership_service->getStartOfCycle($member, 0);

@@ -4,6 +4,7 @@ namespace App\Command;
 
 use App\Event\MemberCycleEndEvent;
 use App\Service\MembershipService;
+use App\Service\WeekCycleService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -19,14 +20,19 @@ class CycleStartCommand extends Command
     private $params;
     private $event_dispatcher;
 
+    /** @var WeekCycleService */
+    private $week_cycle_service;
+
     public function __construct(
         EntityManagerInterface $em,
         ContainerBagInterface $params,
-        EventDispatcherInterface $event_dispatcher
+        EventDispatcherInterface $event_dispatcher,
+        WeekCycleService $week_cycle_service
     ) {
         $this->em = $em;
         $this->params = $params;
         $this->event_dispatcher = $event_dispatcher;
+        $this->week_cycle_service = $week_cycle_service;
 
         parent::__construct();
     }
@@ -63,7 +69,7 @@ class CycleStartCommand extends Command
 
         $cycle_type = $this->params->get('cycle_type');
 
-        $members_with_cycle_starting_today = $this->em->getRepository(Membership::class)->findWithNewCycleStarting($date, $cycle_type, $cycle_type === 'abcd' ? 28 : MembershipService::durationInDays($this->params->get('cycle_duration')));
+        $members_with_cycle_starting_today = $this->em->getRepository(Membership::class)->findWithNewCycleStarting($date, $cycle_type, $cycle_type === 'abcd' ? 28 : MembershipService::durationInDays($this->params->get('cycle_duration')), $this->week_cycle_service);
         $count = 0;
         foreach ($members_with_cycle_starting_today as $member) {
             $this->event_dispatcher->dispatch(new MemberCycleEndEvent($member, $date), MemberCycleEndEvent::NAME);
