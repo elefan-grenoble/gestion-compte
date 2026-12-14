@@ -597,6 +597,14 @@ class Shift
     }
 
     /**
+     * Position of the typical week the shift was generated from, if any.
+     */
+    public function getPosition(): ?PeriodPosition
+    {
+        return $this->position;
+    }
+
+    /**
      * Get createdAt.
      *
      * @return \DateTime

@@ -25,7 +25,10 @@ class MembershipService
     protected $use_fly_and_fixed;
     protected $fly_and_fixed_entity_flying;
 
-    public function __construct(ContainerInterface $container, EntityManagerInterface $em)
+    /** @var WeekCycleService */
+    protected $week_cycle_service;
+
+    public function __construct(ContainerInterface $container, EntityManagerInterface $em, ?WeekCycleService $week_cycle_service = null)
     {
         $this->container = $container;
         $this->em = $em;
@@ -36,6 +39,7 @@ class MembershipService
         $this->cycle_days = $this->cycle_type === 'abcd' ? 28 : self::durationInDays($this->container->getParameter('cycle_duration'));
         $this->use_fly_and_fixed = $this->container->getParameter('use_fly_and_fixed');
         $this->fly_and_fixed_entity_flying = $this->container->getParameter('fly_and_fixed_entity_flying');
+        $this->week_cycle_service = $week_cycle_service ?? new WeekCycleService();
     }
 
     /**
@@ -140,24 +144,19 @@ class MembershipService
     /**
      * Get start date of current cycle.
      *
-     * @param int $cycleOffset
+     * @param int                     $cycleOffset
+     * @param null|\DateTimeInterface $now         the day the current cycle is the one of (today by default)
      *
      * @return null|\Datetime
      */
-    public function getStartOfCycle(Membership $member, $cycleOffset = 0)
+    public function getStartOfCycle(Membership $member, $cycleOffset = 0, ?\DateTimeInterface $now = null)
     {
         // init
-        $now = new \DateTime('now');
+        $now = $now ? new \DateTime($now->format('Y-m-d H:i:s'), $now->getTimezone()) : new \DateTime('now');
         $date = clone $now;
         if ($this->cycle_type == 'abcd') {
-            // Set date to last monday
-            // format "N": 0 (for Monday) through 6 (for Sunday))
-            $day = $date->format('N') - 1;
-            $date->modify('-' . $day . ' days');
-            // Set date to monday of week A
-            // format "W": 0 (for week A) through 3 (for week D))
-            $week = ($date->format('W') - 1) % 4;
-            $date->modify('-' . (7 * $week) . ' days');
+            // Monday of week A of the current cycle
+            $date = new \DateTime($this->week_cycle_service->getMondayOfWeekA($now)->format('Y-m-d'), $now->getTimezone());
         } else {
             // firstShiftDate = start of cycle
             $firstShiftDate = $member->getFirstShiftDate();

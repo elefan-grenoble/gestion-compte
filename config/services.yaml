@@ -186,6 +186,8 @@ parameters:
   user_account_enabled_icon: '%env(USER_ACCOUNT_ENABLED_ICON)%'
   user_account_enabled_material_icon: '%env(USER_ACCOUNT_ENABLED_MATERIAL_ICON)%'
   user_account_not_enabled_material_icon: '%env(USER_ACCOUNT_NOT_ENABLED_MATERIAL_ICON)%'
+  week_cycle_reference_monday: '%env(default:week_cycle_reference_monday_default:WEEK_CYCLE_REFERENCE_MONDAY)%'
+  week_cycle_reference_monday_default: ''
   wiki_keys_url: '%env(WIKI_KEYS_URL)%'
 
 services:
@@ -495,6 +497,12 @@ services:
       $tokenStorage: '@security.token_storage'
   period_service:
     class: App\Service\PeriodService
+    public: true
+  App\Service\WeekCycleService:
+    arguments:
+      $referenceMonday: '%week_cycle_reference_monday%'
+  week_cycle_service:
+    alias: App\Service\WeekCycleService
     public: true
   period_position_free_log_service:
     class: App\Service\PeriodPositionFreeLogService

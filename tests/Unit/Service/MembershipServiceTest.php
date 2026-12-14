@@ -5,6 +5,7 @@ namespace App\Tests\Unit\Service;
 use App\Entity\Membership;
 use App\Entity\Registration;
 use App\Service\MembershipService;
+use App\Service\WeekCycleService;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -33,7 +34,7 @@ class MembershipServiceTest extends TestCase
     /**
      * Create a MembershipService with the given parameters.
      */
-    private function createService(array $params = []): MembershipService
+    private function createService(array $params = [], ?WeekCycleService $weekCycleService = null): MembershipService
     {
         $defaults = [
             'registration_duration' => '1 year',
@@ -51,7 +52,7 @@ class MembershipServiceTest extends TestCase
             })
         ;
 
-        return new MembershipService($this->container, $this->em);
+        return new MembershipService($this->container, $this->em, $weekCycleService);
     }
 
     /**
@@ -300,6 +301,29 @@ class MembershipServiceTest extends TestCase
 
         $diff = $startMinus1->diff($start0)->days;
         $this->assertEquals(28, $diff, 'Previous cycle should be 28 days before');
+    }
+
+    /**
+     * @dataProvider startOfCycleAcrossWeek53Provider
+     */
+    public function testGetStartOfCycleAbcdAcrossTheWeek53Of2026(string $reference, string $now, int $offset, string $start): void
+    {
+        $service = $this->createService(['cycle_type' => 'abcd'], new WeekCycleService($reference));
+
+        $membership = $this->createMembershipWithRegistration(new \DateTime('2026-06-01'));
+
+        $this->assertSame($start . ' 00:00:00', $service->getStartOfCycle($membership, $offset, new \DateTime($now))->format('Y-m-d H:i:s'));
+    }
+
+    public function startOfCycleAcrossWeek53Provider(): array
+    {
+        return [
+            'without reference: week 1 of 2027 starts a cycle of one week' => ['', '2027-01-06 10:00', 0, '2027-01-04'],
+            'reference 2026-12-28: week 1 of 2027 is week B' => ['2026-12-28', '2027-01-06 10:00', 0, '2026-12-28'],
+            'reference 2026-12-28: next cycle' => ['2026-12-28', '2027-01-06 10:00', 1, '2027-01-25'],
+            'reference 2026-12-28: previous cycle' => ['2026-12-28', '2027-01-06 10:00', -1, '2026-11-30'],
+            'reference 2027-01-04: week 1 of 2027 is week A' => ['2027-01-04', '2027-01-06 10:00', 0, '2027-01-04'],
+        ];
     }
 
     // -------------------------------------------------------
