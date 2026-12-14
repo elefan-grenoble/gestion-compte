@@ -62,8 +62,9 @@ class ShiftReconcileWeekCycleCommand extends Command
         $this
             ->setName('app:shift:reconcile-week-cycle')
             ->setDescription('Regenerate the shifts already generated with the wrong week of the cycle (WEEK_CYCLE_REFERENCE_MONDAY)')
-            ->setHelp('Lists the shifts generated with another week of the cycle than the one of their day since WEEK_CYCLE_REFERENCE_MONDAY. With --force, deletes those nobody booked (or booked by the generation for their fixed shifter, who is told by e-mail) and generates the right ones. Shifts booked by a member are only listed.')
+            ->setHelp('Lists the shifts generated with another week of the cycle than the one of their day since WEEK_CYCLE_REFERENCE_MONDAY. With --force, deletes those nobody booked (or booked by the generation for their fixed shifter, who is told by e-mail unless --no-mail) and generates the right ones. Shifts booked by a member are only listed.')
             ->addOption('force', null, InputOption::VALUE_NONE, 'Apply the changes (default: only list them)')
+            ->addOption('no-mail', null, InputOption::VALUE_NONE, 'Do not send the "shift deleted" e-mail to the fixed shifters (to tell them another way)')
             ->addOption('date', null, InputOption::VALUE_REQUIRED, 'Only the shifts from this day (format yyyy-mm-dd, default: now)', '')
         ;
     }
@@ -171,11 +172,22 @@ class ShiftReconcileWeekCycleCommand extends Command
             return 0;
         }
 
+        $noMail = $input->getOption('no-mail');
         foreach ($toDelete as $shift) {
-            // the usual deletion: e-mail to the fixed shifter, time log cleanup
-            // (the listeners subscribe to the event name, the second argument of the Symfony 4.4 dispatcher)
-            // @phpstan-ignore-next-line
-            $this->event_dispatcher->dispatch(new ShiftDeletedEvent($shift, $shift->getShifter()), ShiftDeletedEvent::NAME);
+            if ($noMail) {
+                // what the time log listener does on deletion, without the e-mail
+                $member = $shift->getShifter() ? $shift->getShifter()->getMembership() : null;
+                foreach ($shift->getTimeLogs() as $log) {
+                    if ($member && $log->getMembership() == $member) {
+                        $this->em->remove($log);
+                    }
+                }
+            } else {
+                // the usual deletion: e-mail to the fixed shifter, time log cleanup
+                // (the listeners subscribe to the event name, the second argument of the Symfony 4.4 dispatcher)
+                // @phpstan-ignore-next-line
+                $this->event_dispatcher->dispatch(new ShiftDeletedEvent($shift, $shift->getShifter()), ShiftDeletedEvent::NAME);
+            }
             $this->em->remove($shift);
         }
         $this->em->flush();

@@ -97,6 +97,21 @@ class ShiftReconcileWeekCycleCommandTest extends CommandTestCase
         $this->assertSame('[ESPACE MEMBRES] Créneau supprimé', $emails[0]->getSubject());
     }
 
+    public function testDoesNotSendTheDeletionEmailWithNoMail(): void
+    {
+        $this->spyOn(ShiftDeletedEvent::NAME);
+        $this->aShift($this->positionA, '2027-01-04', $this->fixedA, true);
+
+        $tester = $this->reconcile(['--date' => '2026-12-13', '--force' => true, '--no-mail' => true]);
+
+        $this->assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        $this->assertSame([
+            '2027-01-04 B fixe ' . $this->fixedB->getId(),
+        ], $this->shiftsSummary());
+        $this->assertSame([], $this->dispatched(ShiftDeletedEvent::NAME));
+        $this->assertSame([], $this->sentEmails());
+    }
+
     public function testKeepsTheShiftsAMemberBookedThemselves(): void
     {
         $member = $this->aBeneficiary();
