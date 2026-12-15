@@ -55,6 +55,8 @@ sudo mkdir -m 700 backups
 
 Renseigner `APP_VERSION` (sans le `v`), `SITE_ADDRESS` (le domaine), `MARIADB_PASSWORD` et `MARIADB_ROOT_PASSWORD`. Pour générer un mot de passe : `openssl rand -hex 24`. Le mot de passe de la base est repris tel quel dans `DATABASE_URL`, qui est une URL : il ne doit contenir ni `/`, ni `+`, ni `=`, ni `@`, ni `:` (c'est le cas d'un mot de passe en hexadécimal, pas d'un mot de passe en base64).
 
+Le fuseau horaire est celui de Paris (`Europe/Paris`), pour les conteneurs comme pour PHP. Une coopérative située ailleurs le change avec `TZ` dans `.env` (un nom de la base des fuseaux : `America/Cayenne`, `Indian/Reunion`…), **dès l'installation** : les dates sont enregistrées en base sans fuseau, et un changement ultérieur décalerait la lecture de toutes celles déjà enregistrées.
+
 ## 3. Configurer l'application
 
 ```shell

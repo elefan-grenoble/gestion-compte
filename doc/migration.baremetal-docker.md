@@ -23,7 +23,18 @@ Deux cas, signalés au fil du texte :
    * les tâches planifiées : la crontab de root (`sudo crontab -l`), celle de `www-data` (`sudo crontab -l -u www-data`), `/etc/crontab`, `/etc/cron.d/`, `/etc/cron.{hourly,daily,weekly,monthly}/` et les minuteries systemd (`systemctl list-timers`). Noter où se trouve chacune, y compris celles qui passent par un script plutôt que d'appeler `bin/console` directement ; les comparer avec [`.docker/prod/crontab`](../.docker/prod/crontab), qui reprend les tâches du [guide d'installation](install.serveur.md#crontab). Une tâche locale en plus est à signaler, elle n'existera plus après la bascule. Ne retenir que les tâches qui appellent `bin/console`, touchent le dossier de l'installation ou la base (sauvegardes comprises) : les autres (`e2scrub_all`, `phpsessionclean`, mises à jour `apt`, `exim`…) appartiennent au système et ne sont pas concernées ;
    * la configuration nginx du site, en particulier toute règle ajoutée localement ;
    * la version de la base : `mysql --version` ;
-   * le fuseau horaire de PHP, tel que PHP-FPM le lit : `php-fpm7.4 -i | grep date.timezone` (adapter la version ; `no value` : aucun fuseau défini). La stack règle celui de PHP sur `TZ` (`Europe/Paris` par défaut, réglable dans `.env`) : s'il était autre, ou non défini (PHP était alors en UTC), les horaires affichés ou calculés par l'application changeront ;
+   * le fuseau horaire de PHP et celui de la base. Pour PHP, côté web et côté tâches planifiées (adapter la version ; `no value` : aucun fuseau défini, PHP était alors en UTC), plus un éventuel réglage propre au pool PHP-FPM, que `-i` ne montre pas :
+
+     ```shell
+     php-fpm7.4 -i | grep date.timezone
+     php7.4 -i | grep date.timezone
+     grep -r date.timezone /etc/php/7.4/fpm/pool.d/
+     sudo mysql -N -e "SELECT @@system_time_zone, @@global.time_zone"
+     ```
+
+     La stack règle sur `TZ` (`Europe/Paris` par défaut, réglable dans `.env`) le fuseau de PHP **et** celui de MariaDB. Les dates sont enregistrées en base sans fuseau : si l'ancien fuseau était autre, les dates déjà enregistrées (dates de création, d'historique) seront lues avec un décalage égal à l'écart entre les deux fuseaux (1 ou 2 h selon la saison, depuis UTC). Deux choix, à faire avant la bascule :
+     * garder l'ancien fuseau, en mettant `TZ` à cette valeur dans `.env` (`TZ=UTC` si aucun n'était défini) : rien ne change, à condition que PHP (web et tâches) et la base aient eu le même fuseau ; sinon, le signaler dans une issue du projet avant de migrer ;
+     * passer à l'heure locale (`Europe/Paris`) : l'application calcule désormais « maintenant » à l'heure du magasin, mais les dates enregistrées avant la migration apparaissent décalées ;
    * la taille des données : `du -sh /var/www/gestion-compte/public/uploads` pour les fichiers et, pour la base (en Mo) :
 
      ```shell
