@@ -212,6 +212,9 @@ class AutomaticMailPreview
                 // The shift is the one of the member who writes, as in ShiftController::contactFormAction().
                 return ['message' => "Bonjour !\nJe pourrai arriver dix minutes en retard mardi, désolé·e.", 'from' => $other, 'firstnames' => ['Camille'], 'shift' => $this->shift($other, new \DateTime('next tuesday 9:30'))];
 
+            case 'beneficiary-no-longer-new':
+                return ['beneficiary' => $member, 'home_url' => $url];
+
             case 'cycle-start':
                 return ['beneficiary' => $member, 'home_url' => $url];
 

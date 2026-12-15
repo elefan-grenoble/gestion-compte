@@ -140,6 +140,9 @@ Références : [GHSA-w8hw-w9fx-j79w](https://github.com/php/php-src/security/adv
 # execute routine for cycle_end/cycle_start, everyday
 5 6 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:user:cycle_start
 
+# mail to the members who are no longer new (disabled until written in Administration > Mails automatiques)
+0 9 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:user:no_longer_new
+
 # send alert on shifts booking (low)
 0 10 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:shift:send_alerts $(date -d "+2 days" +\%Y-\%m-\%d) 1
 

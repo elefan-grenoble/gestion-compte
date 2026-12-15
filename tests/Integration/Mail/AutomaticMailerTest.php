@@ -103,6 +103,42 @@ class AutomaticMailerTest extends KernelTestCase
         $this->assertEmailHtmlBodyContains($email, 'https://example.org/register');
     }
 
+    public function testAMailDisabledByDefaultLeavesOnlyOnceEnabled(): void
+    {
+        $context = ['beneficiary' => null, 'home_url' => 'https://example.org/'];
+        $this->assertFalse($this->mailer()->isSent('beneficiary-no-longer-new'));
+        $this->assertFalse($this->mailer()->send('beneficiary-no-longer-new', $this->email(), $context));
+
+        $this->setting('beneficiary-no-longer-new')->setEnabled(true)->setSubject('Bravo')->setBody('<p>Bravo, et à bientôt sur {{ home_url }}</p>');
+        static::entityManager()->flush();
+
+        $this->assertTrue($this->mailer()->isSent('beneficiary-no-longer-new'));
+        $this->assertTrue($this->mailer()->send('beneficiary-no-longer-new', $this->email(), $context));
+        $email = $this->theOnlyEmail();
+        $this->assertSame('Bravo', $email->getSubject());
+        $this->assertEmailHtmlBodyContains($email, 'Bravo, et à bientôt sur https://example.org/');
+    }
+
+    public function testAnEmptySubjectDoesNotLeave(): void
+    {
+        $this->setting('beneficiary-no-longer-new')->setEnabled(true)->setBody('<p>Bravo</p>');
+        static::entityManager()->flush();
+
+        $this->assertFalse($this->mailer()->send('beneficiary-no-longer-new', (new Email())->subject('')->from('membres@yourcoop.local')->to('camille@example.org'), ['beneficiary' => null, 'home_url' => 'https://example.org/']));
+
+        $this->assertEmailCount(0);
+    }
+
+    public function testAnEmptyBodyDoesNotLeave(): void
+    {
+        $this->setting('beneficiary-no-longer-new')->setEnabled(true)->setSubject('Bravo');
+        static::entityManager()->flush();
+
+        $this->assertFalse($this->mailer()->send('beneficiary-no-longer-new', $this->email(), ['beneficiary' => null, 'home_url' => 'https://example.org/']));
+
+        $this->assertEmailCount(0);
+    }
+
     public function testAnUnknownMailIsAProgrammingError(): void
     {
         $this->expectException(\LogicException::class);

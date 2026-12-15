@@ -32,7 +32,7 @@
             {% endif %}
             <a href="{{ path('admin_automatic_mail_edit', {code: mail.code}) }}" class="btn"><i class="material-icons left">edit</i>Modifier</a>
             {% if reset_form %}
-                {{ form_start(reset_form, {attr: {style: 'display: inline-block;', onsubmit: "return confirm('Revenir au mail d\\'origine (activé, avec le sujet et le contenu du code) ?');"}}) }}
+                {{ form_start(reset_form, {attr: {style: 'display: inline-block;', onsubmit: "return confirm('Revenir au mail d\\'origine (" ~ (mail.enabledByDefault ? 'activé' : 'désactivé') ~ ", avec le sujet et le contenu du code) ?');"}}) }}
                     <button type="submit" class="btn white red-text"><i class="material-icons left">restore</i>Rétablir l'original</button>
                 {{ form_end(reset_form) }}
             {% endif %}
@@ -55,7 +55,7 @@
             </tr>
             <tr>
                 <td>Sujet</td>
-                <td>{{ subject }}</td>
+                <td>{% if subject is empty %}<span class="grey-text text-darken-1">Pas encore de sujet.</span>{% else %}{{ subject }}{% endif %}</td>
             </tr>
             {% if mail.dynamicContent %}
                 <tr>
@@ -83,7 +83,9 @@
     </table>
 
     <h5>Aperçu</h5>
-    {% if body is not null %}
+    {% if body is not null and body|striptags|trim is empty %}
+        <p class="grey-text text-darken-1">Ce mail n'a pas encore de contenu.</p>
+    {% elseif body is not null %}
         <iframe title="Aperçu du mail" sandbox srcdoc="{{ body }}" style="width: 100%; height: 450px; border: 1px solid #ddd; background: #fff;"></iframe>
     {% else %}
         <p class="red-text">

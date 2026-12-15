@@ -65,6 +65,16 @@ php bin/console cache:clear --env=prod
 
 ## Rétro-compatibilité et nouveautés
 
+### Décembre 2026 : mail de fin du statut « nouveau »
+
+Un mail automatique peut partir quand un membre perd le statut « nouveau » (`BENEFICIARY_NEW_MIN_MONTHS` mois d'ancienneté et `BENEFICIARY_NEW_MIN_SHIFTS` créneaux faits). Il est vide et désactivé par défaut : il faut écrire son sujet et son contenu puis l'activer dans **Administration > Mails automatiques** (migration à jouer). Il faut aussi ajouter une ligne au crontab du serveur (voir [install.serveur.md](install.serveur.md#crontab)) :
+
+```
+0 9 * * * php /chemin/vers/le/projet/bin/console app:user:no_longer_new
+```
+
+Avec l'installation Docker, rien à faire : la ligne est déjà dans `.docker/prod/crontab`. Seuls les membres qui ont perdu le statut dans les 7 derniers jours le reçoivent, une seule fois : les anciens membres ne le reçoivent pas à l'activation.
+
 ### Décembre 2026 : envoi des mails en arrière-plan
 
 Pour ne plus faire attendre le navigateur lors d'un envoi à beaucoup de membres, les mails écrits depuis la page d'envoi peuvent partir en arrière-plan (migration à jouer). Il suffit d'ajouter une ligne au crontab du serveur (voir [install.serveur.md](install.serveur.md#crontab)) :

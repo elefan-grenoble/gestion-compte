@@ -37,8 +37,12 @@ class AutomaticMailCatalogTest extends TestCase
             $this->assertMatchesRegularExpression('/^[a-z0-9-]+$/', $code);
             $this->assertContains($mail->getCategory(), AutomaticMailCatalog::CATEGORIES, $code);
             $this->assertContains($mail->getSender(), $senders, $code);
-            foreach ([$mail->getLabel(), $mail->getWhen(), $mail->getRecipient(), $mail->getSubject()] as $text) {
+            foreach ([$mail->getLabel(), $mail->getWhen(), $mail->getRecipient()] as $text) {
                 $this->assertNotSame('', trim($text), $code);
+            }
+            // A mail disabled by default may wait for the admin to write its subject.
+            if ($mail->isEnabledByDefault()) {
+                $this->assertNotSame('', trim($mail->getSubject()), $code);
             }
             $this->assertNotEmpty($mail->getVariables(), $code);
             $this->assertTrue(method_exists(...explode('::', $mail->getSentBy())), $code . ': ' . $mail->getSentBy() . ' does not exist.');

@@ -52,16 +52,20 @@ final class AutomaticMail
     /** @var bool */
     private $mandatory;
 
+    /** @var bool */
+    private $enabledByDefault;
+
     /**
-     * @param string                $code           stable identifier, used in the URL of the admin
-     * @param string                $when           when the mail leaves, in a sentence
-     * @param string                $sender         one of the SENDER_* constants
-     * @param string                $subject        the subject, with its variable parts between « »
-     * @param string                $template       Twig template of the body, under templates/
-     * @param array<string, string> $variables      variables given to the template: name => meaning
-     * @param null|string           $dynamicContent code of the editable text (Contenus) shown in the mail, if any
-     * @param string                $sentBy         class and method that send it
-     * @param bool                  $mandatory      the admin cannot disable it (a member would be stuck without it)
+     * @param string                $code             stable identifier, used in the URL of the admin
+     * @param string                $when             when the mail leaves, in a sentence
+     * @param string                $sender           one of the SENDER_* constants
+     * @param string                $subject          the subject, with its variable parts between « »
+     * @param string                $template         Twig template of the body, under templates/
+     * @param array<string, string> $variables        variables given to the template: name => meaning
+     * @param null|string           $dynamicContent   code of the editable text (Contenus) shown in the mail, if any
+     * @param string                $sentBy           class and method that send it
+     * @param bool                  $mandatory        the admin cannot disable it (a member would be stuck without it)
+     * @param bool                  $enabledByDefault false: the mail leaves only once enabled in the admin
      */
     public function __construct(
         string $code,
@@ -75,7 +79,8 @@ final class AutomaticMail
         array $variables,
         ?string $dynamicContent,
         string $sentBy,
-        bool $mandatory = false
+        bool $mandatory = false,
+        bool $enabledByDefault = true
     ) {
         $this->code = $code;
         $this->label = $label;
@@ -89,6 +94,7 @@ final class AutomaticMail
         $this->dynamicContent = $dynamicContent;
         $this->sentBy = $sentBy;
         $this->mandatory = $mandatory;
+        $this->enabledByDefault = $enabledByDefault;
     }
 
     public function getCode(): string
@@ -152,5 +158,14 @@ final class AutomaticMail
     public function isMandatory(): bool
     {
         return $this->mandatory;
+    }
+
+    /**
+     * Sent when the admin changed nothing. A mail disabled by default (an empty
+     * one, for instance) waits for the admin to write it and enable it.
+     */
+    public function isEnabledByDefault(): bool
+    {
+        return $this->mandatory || $this->enabledByDefault;
     }
 }

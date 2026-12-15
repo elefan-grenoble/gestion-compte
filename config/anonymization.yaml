@@ -131,6 +131,7 @@ tables:
       openid: 'null'
       openid_member_number: 'null'
       created_at: keep
+      no_longer_new_mail_sent_at: keep
 
   address:
     strategy: anonymize

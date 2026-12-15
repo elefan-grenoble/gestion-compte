@@ -35,17 +35,22 @@ class AutomaticMailController extends AbstractController
      *
      * @Security("is_granted('ROLE_USER_MANAGER') or is_granted('ROLE_PROCESS_MANAGER')")
      */
-    public function indexAction(AutomaticMailCatalog $catalog, EntityManagerInterface $em): Response
+    public function indexAction(AutomaticMailCatalog $catalog, AutomaticMailer $mailer, EntityManagerInterface $em): Response
     {
         $settings = [];
         foreach ($em->getRepository(AutomaticMailSetting::class)->findAll() as $setting) {
             $settings[$setting->getCode()] = $setting;
+        }
+        $enabled = [];
+        foreach ($catalog->all() as $code => $mail) {
+            $enabled[$code] = $mailer->isEnabled($mail, $settings[$code] ?? null);
         }
 
         return $this->render('admin/mail/automatic/index.html.twig', [
             'mails_by_category' => $catalog->byCategory(),
             'senders' => $this->senders(),
             'settings' => $settings,
+            'enabled' => $enabled,
         ]);
     }
 
@@ -122,9 +127,17 @@ class AutomaticMailController extends AbstractController
             }
 
             $save = $form->get('save');
+            $enabled = $mail->isMandatory() || (bool) $data['enabled'];
+            if ($save instanceof ClickableInterface && $save->isClicked() && $enabled) {
+                if (null === $subject && '' === trim($mail->getSubject())) {
+                    $form->get('subject')->addError(new FormError('Un mail sans sujet ne peut pas être envoyé : écris son sujet, ou décoche « Envoyer ce mail ».'));
+                }
+                if ($this->isBlank($data['body'])) {
+                    $form->get('body')->addError(new FormError('Un mail sans contenu ne peut pas être envoyé : écris son contenu, ou décoche « Envoyer ce mail ».'));
+                }
+            }
             if ($form->isValid() && $save instanceof ClickableInterface && $save->isClicked()) {
-                $enabled = $mail->isMandatory() || (bool) $data['enabled'];
-                if ($enabled && null === $subject && null === $body) {
+                if ($enabled === $mail->isEnabledByDefault() && null === $subject && null === $body) {
                     // Back to the mail of the code.
                     if ($setting) {
                         $em->remove($setting);
@@ -157,7 +170,7 @@ class AutomaticMailController extends AbstractController
      *
      * @Security("is_granted('ROLE_PROCESS_MANAGER')")
      */
-    public function toggleAction(Request $request, string $code, AutomaticMailCatalog $catalog, AutomaticMailer $mailer, EntityManagerInterface $em): Response
+    public function toggleAction(Request $request, string $code, AutomaticMailCatalog $catalog, AutomaticMailer $mailer, AutomaticMailPreview $preview, EntityManagerInterface $em): Response
     {
         $mail = $this->find($catalog, $code);
         $back = 'index' === $request->request->get('back')
@@ -177,8 +190,14 @@ class AutomaticMailController extends AbstractController
 
         $enabled = (bool) $request->request->get('enabled');
         $setting = $mailer->setting($code);
-        if ($enabled && (null === $setting || !$setting->isContentChanged())) {
-            // Enabled with the subject and the body of the code: nothing to store.
+        $noSubject = '' === trim($setting && null !== $setting->getSubject() ? $setting->getSubject() : $mail->getSubject());
+        if ($enabled && ($noSubject || $this->isBlank($setting && null !== $setting->getBody() ? $setting->getBody() : $preview->defaultBodySource($mail)))) {
+            $this->addFlash('error', 'Le mail « ' . $mail->getLabel() . ' » n\'a pas encore de sujet ou de contenu : écris-le (bouton Modifier) avant de l\'activer.');
+
+            return $back;
+        }
+        if ($enabled === $mail->isEnabledByDefault() && (null === $setting || !$setting->isContentChanged())) {
+            // As in the code (enabled or not, subject and body): nothing to store.
             if ($setting) {
                 $em->remove($setting);
             }
@@ -188,13 +207,13 @@ class AutomaticMailController extends AbstractController
             $em->persist($setting);
         }
         $em->flush();
-        $this->addFlash('success', 'Le mail « ' . $mail->getLabel() . ' » ' . ($enabled ? 'est de nouveau envoyé.' : 'ne part plus.'));
+        $this->addFlash('success', 'Le mail « ' . $mail->getLabel() . ' » ' . ($enabled ? 'est envoyé.' : 'ne part plus.'));
 
         return $back;
     }
 
     /**
-     * Back to the mail of the code: enabled, with its subject and its body.
+     * Back to the mail of the code: enabled or not as in the code, with its subject and its body.
      *
      * @Route("/{code}/retablir", name="admin_automatic_mail_reset", methods={"POST"}, requirements={"code"="[a-z0-9-]+"})
      *
@@ -228,6 +247,14 @@ class AutomaticMailController extends AbstractController
             ->setMethod('POST')
             ->getForm()
         ;
+    }
+
+    /**
+     * A body with no text (nor image): an empty mail.
+     */
+    private function isBlank(?string $body): bool
+    {
+        return null === $body || '' === trim(strip_tags($body, '<img>'));
     }
 
     private function blankToNull(?string $text): ?string

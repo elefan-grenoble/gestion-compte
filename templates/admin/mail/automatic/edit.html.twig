@@ -28,9 +28,11 @@ Modifier
         </p>
 
         {{ form_row(form.subject) }}
-        <p class="grey-text text-darken-1" style="margin-top: -10px;">
-            <small>Vide : le sujet du code, « {{ mail.subject }} ».</small>
-        </p>
+        {% if mail.subject is not empty %}
+            <p class="grey-text text-darken-1" style="margin-top: -10px;">
+                <small>Vide : le sujet du code, « {{ mail.subject }} ».</small>
+            </p>
+        {% endif %}
 
         {{ form_row(form.body) }}
 

@@ -22,6 +22,11 @@ class AutomaticMailControllerTest extends FunctionalTestCase
 
     private const SWITCH = '//form[contains(@action, "/pre-membership-invite/envoi")]';
 
+    /** A mail empty and disabled by default. */
+    private const NEW_EDIT = '/admin/mails/automatiques/beneficiary-no-longer-new/modifier';
+
+    private const NEW_SWITCH = '//form[contains(@action, "/beneficiary-no-longer-new/envoi")]';
+
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
@@ -54,7 +59,15 @@ class AutomaticMailControllerTest extends FunctionalTestCase
 
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         $this->assertStringContainsString($mail->getSubject(), $crawler->text());
-        $this->assertSame(0, $crawler->filterXPath('//p[contains(@class, "red-text")]')->count(), 'The preview failed: ' . $crawler->filterXPath('//p[contains(@class, "red-text")]')->text(''));
+        $failed = $crawler->filterXPath('//p[contains(@class, "red-text")][contains(., "aperçu")]');
+        $this->assertSame(0, $failed->count(), 'The preview failed: ' . $failed->text(''));
+        if (!$mail->isEnabledByDefault()) {
+            // empty until written in the admin
+            $this->assertStringContainsString('pas encore de contenu', $crawler->text());
+            $this->assertStringContainsString('Pas encore de sujet', $crawler->text());
+
+            return;
+        }
         $preview = $crawler->filterXPath('//iframe')->attr('srcdoc');
         $this->assertNotEmpty(trim(strip_tags((string) $preview)));
     }
@@ -157,7 +170,7 @@ class AutomaticMailControllerTest extends FunctionalTestCase
 
         $crawler = $client->followRedirect();
         $this->assertStringContainsString('ce mail ne part plus', $crawler->text());
-        $this->assertCount(1, $client->request('GET', '/admin/mails/automatiques/')->filterXPath('//small[contains(., "désactivé")]'));
+        $this->assertCount(1, $client->request('GET', '/admin/mails/automatiques/')->filterXPath('//tr[.//a[contains(@href, "/pre-membership-invite")]]//small[contains(., "désactivé")]'));
     }
 
     public function testTheSwitchOfTheListDisablesThenEnablesAMail(): void
@@ -293,6 +306,91 @@ class AutomaticMailControllerTest extends FunctionalTestCase
 
         $this->assertTrue($client->getResponse()->isRedirect('/admin/mails/automatiques/pre-membership-invite'));
         $this->assertNull($this->settingOf('pre-membership-invite'));
+    }
+
+    public function testAMailDisabledByDefaultCannotBeEnabledWhileEmpty(): void
+    {
+        $client = $this->loginAs('admin');
+        $crawler = $client->request('GET', '/admin/mails/automatiques/');
+        $this->assertCount(1, $crawler->filterXPath('//tr[.//a[contains(@href, "/beneficiary-no-longer-new")]]//small[contains(., "désactivé")]'));
+        $this->assertNull($crawler->filterXPath(self::NEW_SWITCH . '//input[@type="checkbox"]')->attr('checked'));
+
+        $client->submit($crawler->filterXPath(self::NEW_SWITCH)->form());
+
+        $this->assertStringContainsString('n\'a pas encore de sujet ou de contenu', $client->followRedirect()->text());
+        $this->assertNull($this->settingOf('beneficiary-no-longer-new'));
+
+        $form = $client->request('GET', self::NEW_EDIT)->selectButton('Enregistrer')->form();
+        $this->assertSame('', trim((string) $form['automatic_mail_setting[body]']->getValue()));
+        $form['automatic_mail_setting[enabled]']->tick();
+        $crawler = $client->submit($form);
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertStringContainsString('Un mail sans sujet ne peut pas être envoyé', $crawler->text());
+        $this->assertStringContainsString('Un mail sans contenu ne peut pas être envoyé', $crawler->text());
+        $this->assertNull($this->settingOf('beneficiary-no-longer-new'));
+
+        // a body without a subject is not enough
+        $form = $crawler->selectButton('Enregistrer')->form();
+        $form['automatic_mail_setting[enabled]']->tick();
+        $form['automatic_mail_setting[body]'] = '<p>Bravo !</p>';
+        $crawler = $client->submit($form);
+
+        $this->assertStringContainsString('Un mail sans sujet ne peut pas être envoyé', $crawler->text());
+        $this->assertStringNotContainsString('Un mail sans contenu ne peut pas être envoyé', $crawler->text());
+        $this->assertNull($this->settingOf('beneficiary-no-longer-new'));
+    }
+
+    public function testTheSwitchRefusesAMailDisabledByDefaultWithABodyButNoSubject(): void
+    {
+        $client = $this->loginAs('admin');
+        $form = $client->request('GET', self::NEW_EDIT)->selectButton('Enregistrer')->form();
+        $form['automatic_mail_setting[body]'] = '<p>Bravo !</p>';
+        $client->submit($form);
+
+        $client->submit($client->followRedirect()->filterXPath(self::NEW_SWITCH)->form());
+
+        $this->assertStringContainsString('n\'a pas encore de sujet ou de contenu', $client->followRedirect()->text());
+        $this->assertFalse($this->settingOf('beneficiary-no-longer-new')->isEnabled());
+    }
+
+    public function testAMailDisabledByDefaultIsWrittenEnabledThenReset(): void
+    {
+        $client = $this->loginAs('admin');
+        $crawler = $client->request('GET', self::NEW_EDIT);
+        $this->assertNull($crawler->filterXPath('//input[@type="checkbox"]')->attr('checked'));
+        $form = $crawler->selectButton('Enregistrer')->form();
+        $form['automatic_mail_setting[enabled]']->tick();
+        $form['automatic_mail_setting[subject]'] = 'Bravo {{ beneficiary.firstname }}';
+        $form['automatic_mail_setting[body]'] = '<p>Bravo {{ beneficiary.firstname }} !</p>';
+
+        $client->submit($form);
+
+        $setting = $this->settingOf('beneficiary-no-longer-new');
+        $this->assertTrue($setting->isEnabled());
+        $this->assertSame('<p>Bravo {{ beneficiary.firstname }} !</p>', $setting->getBody());
+
+        // switched off: the text is kept
+        $client->submit($client->followRedirect()->filterXPath(self::NEW_SWITCH)->form());
+        $setting = $this->settingOf('beneficiary-no-longer-new');
+        $this->assertFalse($setting->isEnabled());
+        $this->assertNotNull($setting->getBody());
+
+        // reset: empty and disabled again
+        $client->submit($client->followRedirect()->filterXPath('//form[contains(@action, "/retablir")]')->form());
+        $this->assertNull($this->settingOf('beneficiary-no-longer-new'));
+        $this->assertStringContainsString('ce mail ne part plus', $client->followRedirect()->text());
+    }
+
+    public function testSavingAMailDisabledByDefaultAsItIsStoresNothing(): void
+    {
+        $client = $this->loginAs('admin');
+        $form = $client->request('GET', self::NEW_EDIT)->selectButton('Enregistrer')->form();
+
+        $client->submit($form);
+
+        $this->assertTrue($client->getResponse()->isRedirect('/admin/mails/automatiques/beneficiary-no-longer-new'));
+        $this->assertNull($this->settingOf('beneficiary-no-longer-new'));
     }
 
     private function settingOf(string $code): ?AutomaticMailSetting

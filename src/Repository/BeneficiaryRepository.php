@@ -2,6 +2,8 @@
 
 namespace App\Repository;
 
+use App\Entity\Beneficiary;
+use App\Entity\Shift;
 use Doctrine\ORM\EntityRepository;
 
 /**
@@ -112,5 +114,45 @@ class BeneficiaryRepository extends EntityRepository
             ->getQuery()
             ->getResult()
         ;
+    }
+
+    /**
+     * The beneficiaries who may have stopped being new since $since (see
+     * Beneficiary::getNoLongerNewAt()) and did not get the mail yet: their
+     * seniority is reached, and it was reached recently or a shift was done
+     * recently. Wide bounds: the caller checks each one.
+     *
+     * @return Beneficiary[]
+     */
+    public function findMaybeNoLongerNewSince(\DateTimeInterface $since, \DateTimeInterface $now, int $minMonths, bool $onlyCarriedOut): array
+    {
+        // A few days of margin around the months: the ends of month are computed in Beneficiary.
+        $seniorityReachedBefore = (new \DateTime($now->format('Y-m-d H:i:s')))->modify('-' . $minMonths . ' months')->modify('+4 days');
+        $seniorityReachedAfter = (new \DateTime($since->format('Y-m-d H:i:s')))->modify('-' . $minMonths . ' months')->modify('-4 days');
+
+        $recentShift = $this->getEntityManager()->createQueryBuilder()
+            ->select('1')
+            ->from(Shift::class, 's')
+            ->where('s.shifter = b')
+            ->andWhere('s.end >= :since')
+            ->andWhere($onlyCarriedOut ? 's.wasCarriedOut = 1' : 's.end < :now')
+        ;
+
+        $qb = $this->createQueryBuilder('b')
+            ->join('b.membership', 'm')
+            ->where('m.withdrawn = 0')
+            ->andWhere('b.noLongerNewMailSentAt IS NULL')
+            ->andWhere('b.createdAt <= :seniorityReachedBefore')
+            ->andWhere('b.createdAt >= :seniorityReachedAfter OR EXISTS(' . $recentShift->getDQL() . ')')
+            ->setParameter('seniorityReachedBefore', $seniorityReachedBefore)
+            ->setParameter('seniorityReachedAfter', $seniorityReachedAfter)
+            ->setParameter('since', $since)
+            ->orderBy('b.id')
+        ;
+        if (!$onlyCarriedOut) {
+            $qb->setParameter('now', $now);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 }

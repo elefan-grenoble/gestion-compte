@@ -28,13 +28,13 @@
                         {% set setting = settings[mail.code] ?? null %}
                         <td>
                             <a href="{{ path('admin_automatic_mail_show', {code: mail.code}) }}">{{ mail.label }}</a>
-                            {% if setting and not setting.enabled and not mail.mandatory %}<br><small class="red-text">désactivé</small>{% endif %}
+                            {% if not enabled[mail.code] %}<br><small class="red-text">désactivé</small>{% endif %}
                             {% if setting and setting.contentChanged %}<br><small class="orange-text text-darken-2">modifié</small>{% endif %}
                         </td>
                         <td>{{ mail.when }}</td>
                         <td>{{ mail.recipient }}</td>
                         {% if is_granted('ROLE_PROCESS_MANAGER') %}
-                            <td class="center-align">{% include 'admin/mail/automatic/_switch.html.twig' with {mail: mail, enabled: not setting or setting.enabled, back: 'index'} only %}</td>
+                            <td class="center-align">{% include 'admin/mail/automatic/_switch.html.twig' with {mail: mail, enabled: enabled[mail.code], back: 'index'} only %}</td>
                         {% endif %}
                     </tr>
                 {% endfor %}

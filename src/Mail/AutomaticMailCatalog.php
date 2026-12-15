@@ -201,6 +201,21 @@ class AutomaticMailCatalog
                 'App\EventListener\HelloassoEventListener::onPaymentAfterSave',
                 true
             ),
+            new AutomaticMail(
+                'beneficiary-no-longer-new',
+                'Fin du statut « nouveau »',
+                self::CATEGORY_MEMBERSHIP,
+                'Quand un membre perd le statut « nouveau » : assez d\'ancienneté et de créneaux faits (commande planifiée app:user:no_longer_new, une seule fois par membre).',
+                'Membre',
+                AutomaticMail::SENDER_MEMBER,
+                '',
+                'emails/beneficiary_no_longer_new.html.twig',
+                ['beneficiary' => 'Le membre', 'home_url' => 'Lien vers l\'espace membre'],
+                null,
+                'App\Command\NoLongerNewCommand::execute',
+                false,
+                false
+            ),
 
             // ---- Créneaux ----------------------------------------------------
             new AutomaticMail(
