@@ -21,6 +21,7 @@ use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
@@ -77,13 +78,31 @@ class MailController extends AbstractController
     }
 
     /**
-     * Edit a message.
+     * Choose the recipients with the filters of the members, then write the
+     * mail to them (see editAction()).
      *
-     * @Route("/", name="mail_edit", methods={"GET","POST"})
+     * @Route("/", name="mail_index", methods={"GET"})
+     */
+    public function indexAction(SearchUserFormHelper $formHelper): Response
+    {
+        $form = $formHelper->createMailRecipientsFilterForm(
+            $this->createFormBuilder(null, ['action' => $this->generateUrl('mail_edit')])
+        );
+
+        return $this->render('admin/mail/recipients.html.twig', [
+            'form' => $form->createView(),
+        ]);
+    }
+
+    /**
+     * Write a message: to the members found by the filters of indexAction(),
+     * or to anyone (the recipients are chosen in the form).
+     *
+     * @Route("/ecrire", name="mail_edit", methods={"GET","POST"})
      */
     public function editAction(Request $request, SearchUserFormHelper $formHelper, MailerService $mailer_service)
     {
-        $form = $formHelper->getSearchForm($this->createFormBuilder());
+        $form = $formHelper->createMailRecipientsFilterForm($this->createFormBuilder());
         $form->handleRequest($request);
         $qb = $formHelper->initSearchQuery($this->getDoctrine()->getManager());
 
@@ -154,7 +173,7 @@ class MailController extends AbstractController
                 // email not listed !
                 $this->addFlash('error', 'cet email n\'est pas autorisé !');
 
-                return $this->redirectToRoute('mail_edit');
+                return $this->redirectToRoute('mail_index');
             }
             $content = $mailform->get('message')->getData();
             $parser = new Markdown();
@@ -221,7 +240,7 @@ class MailController extends AbstractController
             }
         }
 
-        return $this->redirectToRoute('mail_edit');
+        return $this->redirectToRoute('mail_index');
     }
 
     private function getMailForm(MailerService $mailer_service, $to = [])

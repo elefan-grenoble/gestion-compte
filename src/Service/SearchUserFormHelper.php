@@ -17,7 +17,8 @@ use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
-use Symfony\Component\Form\FormBuilder;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\LessThanOrEqual;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -311,32 +312,49 @@ class SearchUserFormHelper
                 ],
             ])
         ;
-        if (!$type) {
-            $formBuilder->add('csv', SubmitType::class, [
-                'label' => 'Export CSV',
-                'attr' => [
-                    'class' => 'btn',
-                    'value' => 'csv',
-                ],
-            ])
-                ->add('mail', SubmitType::class, [
-                    'label' => 'Envoyer un mail',
-                    'attr' => [
-                        'class' => 'btn',
-                        'value' => 'mail',
-                    ]])
-            ;
-        }
 
         return $formBuilder->getForm();
     }
 
+    /**
+     * The filters of the page "Membres": filter the list, or export it.
+     *
+     * @param FormBuilderInterface<mixed> $formBuilder
+     * @param array<string, mixed>        $defaults
+     */
     public function createMemberFilterForm($formBuilder, $defaults)
     {
         $form = $this->getSearchForm($formBuilder);
+        $form->add('csv', SubmitType::class, [
+            'label' => 'Export CSV',
+            'attr' => [
+                'class' => 'btn',
+                'value' => 'csv',
+            ],
+        ]);
         foreach ($defaults as $k => $v) {
             $form->get($k)->setData($v);
         }
+
+        return $form;
+    }
+
+    /**
+     * The filters of the page "Envoyer un mail": the same as the page "Membres",
+     * to choose the recipients; the only button writes the mail to them.
+     *
+     * @param FormBuilderInterface<mixed> $formBuilder
+     *
+     * @return FormInterface<mixed>
+     */
+    public function createMailRecipientsFilterForm(FormBuilderInterface $formBuilder): FormInterface
+    {
+        $form = $this->getSearchForm($formBuilder);
+        $form->remove('submit');
+        $form->add('mail', SubmitType::class, [
+            'label' => 'Envoyer un mail',
+            'attr' => ['class' => 'btn'],
+        ]);
 
         return $form;
     }
@@ -436,8 +454,8 @@ class SearchUserFormHelper
     }
 
     /**
-     * @param FormBuilder  $form
-     * @param QueryBuilder $qb
+     * @param FormInterface<mixed> $form
+     * @param QueryBuilder         $qb
      *
      * @return QueryBuilder
      */
@@ -553,8 +571,8 @@ class SearchUserFormHelper
     }
 
     /**
-     * @param FormBuilder  $form
-     * @param QueryBuilder $qb
+     * @param FormInterface<mixed> $form
+     * @param QueryBuilder         $qb
      *
      * @return QueryBuilder
      */

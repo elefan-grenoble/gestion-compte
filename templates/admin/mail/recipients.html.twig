@@ -1,0 +1,21 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Envoyer un mail - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<i class="material-icons">mail</i>&nbsp;Envoyer un mail
+{% endblock %}
+
+{% block content %}
+    <h4>Envoyer un mail</h4>
+
+    {{ form_start(form) }}
+    {% embed 'admin/user/_partial/filters.html.twig' %}
+        {% block actions %}
+            {{ form_widget(form.mail) }}
+        {% endblock %}
+    {% endembed %}
+    {{ form_end(form) }}
+{% endblock %}
