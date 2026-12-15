@@ -249,7 +249,15 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
      sudo mysql -N -e "SELECT id, user, command, time FROM information_schema.processlist WHERE db = 'gestion_compte' AND id <> CONNECTION_ID()"
      ```
 
-     La première liste les processus nginx qui terminent leurs requêtes, la seconde les connexions encore ouvertes sur la base (requêtes web, `bin/console`, sauvegarde en cours…). Une connexion qui ne se ferme jamais appartient à un autre programme : l'identifier (colonnes `user` et `command`) avant de continuer. De même, si nginx sert d'autres sites, un de ses anciens processus peut rester ouvert pour une connexion longue (websocket, keep-alive) : vérifier avec `ps` qu'il ne sert pas ce site avant de l'ignorer.
+     La première liste les processus nginx qui terminent leurs requêtes, la seconde les connexions encore ouvertes sur la base (requêtes web, `bin/console`, sauvegarde en cours…).
+
+     Une tâche planifiée **déjà lancée** continue malgré sa suspension (déplacer un script ou désactiver une minuterie n'arrête pas son exécution en cours), et elle peut n'ouvrir sa connexion à la base que plus tard : la seconde commande ne la voit pas encore. Attendre aussi que plus aucune tâche de l'inventaire ne tourne. Cette commande ne doit rien afficher (y ajouter le nom des scripts relevés à l'étape 1.1, sur le modèle de `[b]in/console`, les crochets évitant que `grep` se trouve lui-même) ; pour une minuterie, `systemctl is-active <nom>.service` doit répondre `inactive` :
+
+     ```shell
+     ps -eo pid,etime,args | grep -E '[b]in/console|[m]ysqldump'
+     ```
+
+     Une connexion qui ne se ferme jamais appartient à un autre programme : l'identifier (colonnes `user` et `command`) avant de continuer. De même, si nginx sert d'autres sites, un de ses anciens processus peut rester ouvert pour une connexion longue (websocket, keep-alive) : vérifier avec `ps` qu'il ne sert pas ce site avant de l'ignorer.
 2. **Remettre le vrai `MAILER_DSN`** dans `app.env`.
 3. **Copier les données**, avec les commandes de la répétition (étapes 2.1 à 2.3, vérification du `-- Dump completed`, des comptages et de `COPIE IDENTIQUE` comprises), sur une stack vide (`docker compose down --volumes` fait en fin de répétition, ou pour [retenter la bascule](#retenter-la-bascule)).
 4. **Démarrer et migrer** (étape 2.4), toujours sans `cron` et toujours en HTTP local.
