@@ -40,6 +40,7 @@ class MailControllerRecipientsTest extends FunctionalTestCase
         $this->assertCount(1, $crawler->selectButton('Filtrer'));
         $this->assertCount(1, $crawler->selectButton('Export CSV'));
         $this->assertCount(0, $crawler->selectButton('Envoyer un mail'));
+        $this->assertCount(1, $crawler->filterXPath('//h5[normalize-space()="Actions"]'));
     }
 
     public function testTheMailPageHasTheFiltersAndOnlyTheMailButton(): void
@@ -57,6 +58,7 @@ class MailControllerRecipientsTest extends FunctionalTestCase
             $this->assertCount(1, $crawler->filterXPath('//*[@name="form[' . $filter . ']" or @name="form[' . $filter . '][]"]'), $filter);
         }
         $this->assertCount(0, $crawler->filterXPath('//table'), 'no list of members');
+        $this->assertCount(0, $crawler->filterXPath('//h5[normalize-space()="Actions"]'), 'no "Actions" heading above the single button');
     }
 
     public function testTheFiltersOfTheMailPageChooseTheRecipients(): void

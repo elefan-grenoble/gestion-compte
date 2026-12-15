@@ -13,6 +13,7 @@
 
     {{ form_start(form) }}
     {% embed 'admin/user/_partial/filters.html.twig' %}
+        {% block actions_title %}{% endblock %}
         {% block actions %}
             {{ form_widget(form.mail) }}
         {% endblock %}

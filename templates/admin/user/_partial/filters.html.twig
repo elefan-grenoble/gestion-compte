@@ -1,7 +1,7 @@
 {#
  # The filters of the members, shared by the pages "Membres" (admin/user/list.html.twig)
  # and "Envoyer un mail" (admin/mail/recipients.html.twig): each page puts its buttons
- # in the block "actions".
+ # in the block "actions" (the block "actions_title" holds the heading above them).
  #}
 <div class="row">
     <div class="col s12 m4">
@@ -206,7 +206,7 @@
             {{ form_label(form.not_commissions) }}
         </div>
         <br />
-        <h5>Actions</h5>
+        {% block actions_title %}<h5>Actions</h5>{% endblock %}
         {% block actions %}{% endblock %}
     </div>
 </div>
