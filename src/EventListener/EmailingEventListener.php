@@ -18,10 +18,10 @@ use App\Event\ShiftFreedEvent;
 use App\Event\ShiftReminderEvent;
 use App\Event\ShiftDeletedEvent;
 use App\Helper\SwipeCard;
+use App\Mail\AutomaticMailer;
 use Doctrine\ORM\EntityManagerInterface;
 use Monolog\Logger;
 use Symfony\Component\DependencyInjection\Container;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -32,7 +32,6 @@ class EmailingEventListener
     protected $em;
     protected $logger;
     protected $container;
-    protected $mailer;
     protected $due_duration_by_cycle;
     protected $member_email;
     protected $shift_email;
@@ -40,16 +39,19 @@ class EmailingEventListener
     protected $reserve_new_shift_to_prior_shifter_delay;
     private SwipeCard $swipeCardHelper;
 
+    /** @var AutomaticMailer */
+    private $automaticMailer;
+
     /** @var bool */
     protected $sendEmailCopyToAdminForBookedShift;
 
-    public function __construct(EntityManagerInterface $entityManager, Logger $logger, Container $container, MailerInterface $mailer, bool $sendEmailCopyToAdminForBookedShift, SwipeCard $swipeCardHelper)
+    public function __construct(EntityManagerInterface $entityManager, Logger $logger, Container $container, AutomaticMailer $automaticMailer, bool $sendEmailCopyToAdminForBookedShift, SwipeCard $swipeCardHelper)
     {
+        $this->automaticMailer = $automaticMailer;
         $this->swipeCardHelper = $swipeCardHelper;
         $this->em = $entityManager;
         $this->logger = $logger;
         $this->container = $container;
-        $this->mailer = $mailer;
         $this->due_duration_by_cycle = $this->container->getParameter('due_duration_by_cycle');
         $this->member_email = $this->container->getParameter('emails.member');
         $this->shift_email = $this->container->getParameter('emails.shift');
@@ -84,18 +86,12 @@ class EmailingEventListener
             ->subject($emailObject)
             ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/needInfo.html.twig',
-                    [
-                        'register_url' => $url,
-                        'dynamicContent' => $dynamicContent,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('pre-membership-invite', $email, [
+            'register_url' => $url,
+            'dynamicContent' => $dynamicContent,
+        ]);
     }
 
     /**
@@ -122,19 +118,13 @@ class EmailingEventListener
             ->subject($emailObject)
             ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/needInfoRecall.html.twig',
-                    [
-                        'register_url' => $url,
-                        'dynamicContent' => $dynamicContent,
-                        'rdate' => $event->getAnonymousBeneficiary()->getCreatedAt(),
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('pre-membership-recall', $email, [
+            'register_url' => $url,
+            'dynamicContent' => $dynamicContent,
+            'rdate' => $event->getAnonymousBeneficiary()->getCreatedAt(),
+        ]);
     }
 
     /**
@@ -154,18 +144,12 @@ class EmailingEventListener
             ->subject($emailObject)
             ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/new_beneficiary.html.twig',
-                    [
-                        'owner' => $owner,
-                        'beneficiary' => $beneficiary,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('beneficiary-added', $email, [
+            'owner' => $owner,
+            'beneficiary' => $beneficiary,
+        ]);
     }
 
     /**
@@ -189,38 +173,25 @@ class EmailingEventListener
         $emailTo = $user->getEmail();
 
         if ($user->getBeneficiary()->getMembership()->getRegistrations()->count() > 1) {
-            $emailObject = '[ESPACE MEMBRES] Re-adhésion helloasso bien reçue !';
+            $code = 'reregistration-helloasso';
             $email = (new Email())
-                ->subject($emailObject)
+                ->subject('[ESPACE MEMBRES] Re-adhésion helloasso bien reçue !')
                 ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
                 ->to($emailTo)
-                ->html(
-                    $this->renderView(
-                        'emails/reregistration.html.twig',
-                        [
-                            'beneficiary' => $user->getBeneficiary(),
-                            'payment' => $payment]
-                    )
-                )
             ;
         } else {
-            $emailObject = '[ESPACE MEMBRES] Adhésion helloasso bien reçue !';
+            $code = 'registration-helloasso';
             $email = (new Email())
-                ->subject($emailObject)
+                ->subject('[ESPACE MEMBRES] Adhésion helloasso bien reçue !')
                 ->from(new Address($this->container->getParameter('transactional_mailer_user')))
                 ->to($emailTo)
-                ->html(
-                    $this->renderView(
-                        'emails/registration.html.twig',
-                        [
-                            'beneficiary' => $user->getBeneficiary(),
-                            'payment' => $payment]
-                    )
-                )
             ;
         }
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send($code, $email, [
+            'beneficiary' => $user->getBeneficiary(),
+            'payment' => $payment,
+        ]);
     }
 
     /**
@@ -238,27 +209,17 @@ class EmailingEventListener
         $emailObject = '[ESPACE MEMBRES] Oups ! il et trop tôt pour ré-adhérer !';
         $emailTo = $user->getEmail();
 
-        try {
-            $email = (new Email())
-                ->subject($emailObject)
-                ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
-                ->to($emailTo)
-                ->html(
-                    $this->renderView(
-                        'emails/too_early_registration.html.twig',
-                        [
-                            'beneficiary' => $user->getBeneficiary(),
-                            'payment' => $payment,
-                            'membershipExpiration' => $membershipExpiration,
-                        ]
-                    )
-                )
-            ;
-        } catch (\Exception $e) {
-            throw $e;
-        }
+        $email = (new Email())
+            ->subject($emailObject)
+            ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
+            ->to($emailTo)
+        ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('reregistration-too-early', $email, [
+            'beneficiary' => $user->getBeneficiary(),
+            'payment' => $payment,
+            'membershipExpiration' => $membershipExpiration,
+        ]);
     }
 
     /**
@@ -285,22 +246,16 @@ class EmailingEventListener
             ->subject($emailObject)
             ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/shift_reserved.html.twig',
-                    [
-                        'shift' => $shift,
-                        'oldshift' => $formerShift,
-                        'days' => $d,
-                        'reserve_new_shift_to_prior_shifter_delay' => $this->reserve_new_shift_to_prior_shifter_delay,
-                        'accept_url' => $accept_url,
-                        'reject_url' => $reject_url,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('shift-reserved-back', $email, [
+            'shift' => $shift,
+            'oldshift' => $formerShift,
+            'days' => $d,
+            'reserve_new_shift_to_prior_shifter_delay' => $this->reserve_new_shift_to_prior_shifter_delay,
+            'accept_url' => $accept_url,
+            'reject_url' => $reject_url,
+        ]);
     }
 
     /**
@@ -324,18 +279,12 @@ class EmailingEventListener
             ->subject($emailObject)
             ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/shift_booked_confirmation.html.twig',
-                    [
-                        'shift' => $shift,
-                        'home_url' => $home_url,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('shift-booked', $email, [
+            'shift' => $shift,
+            'home_url' => $home_url,
+        ]);
 
         // send an "archive" e-mail to the admin
         if (!$this->sendEmailCopyToAdminForBookedShift) {
@@ -347,17 +296,11 @@ class EmailingEventListener
             ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
             ->to($this->shift_email['address'])
             ->replyTo($beneficiary->getEmail())
-            ->html(
-                $this->renderView(
-                    'emails/shift_booked_archive.html.twig',
-                    [
-                        'shift' => $shift,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('shift-booked-copy', $email, [
+            'shift' => $shift,
+        ]);
     }
 
     /**
@@ -379,18 +322,12 @@ class EmailingEventListener
                 ->subject($emailObject)
                 ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                 ->to($emailTo)
-                ->html(
-                    $this->renderView(
-                        'emails/shift_freed.html.twig',
-                        [
-                            'shift' => $shift,
-                            'beneficiary' => $beneficiary,
-                        ]
-                    )
-                )
             ;
 
-            $this->mailer->send($email);
+            $this->automaticMailer->send('shift-freed', $email, [
+                'shift' => $shift,
+                'beneficiary' => $beneficiary,
+            ]);
         }
     }
 
@@ -421,19 +358,13 @@ class EmailingEventListener
                 ->subject($emailObject)
                 ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                 ->to($emailTo)
-                ->html(
-                    $this->renderView(
-                        'emails/shift_reminder.html.twig',
-                        [
-                            'shift' => $shift,
-                            'dynamicContent' => $dynamicContent,
-                            'home_url' => $home_url,
-                        ]
-                    )
-                )
             ;
 
-            $this->mailer->send($email);
+            $this->automaticMailer->send('shift-reminder', $email, [
+                'shift' => $shift,
+                'dynamicContent' => $dynamicContent,
+                'home_url' => $home_url,
+            ]);
         }
     }
 
@@ -456,18 +387,12 @@ class EmailingEventListener
                 ->subject($emailObject)
                 ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                 ->to($emailTo)
-                ->html(
-                    $this->renderView(
-                        'emails/shift_deleted.html.twig',
-                        [
-                            'shift' => $shift,
-                            'beneficiary' => $beneficiary,
-                        ]
-                    )
-                )
             ;
 
-            $this->mailer->send($email);
+            $this->automaticMailer->send('shift-deleted', $email, [
+                'shift' => $shift,
+                'beneficiary' => $beneficiary,
+            ]);
         }
     }
 
@@ -486,27 +411,17 @@ class EmailingEventListener
             $emailObject = '[ALERTE CRENEAUX] ' . strftime('%A %e %B', $date->getTimestamp());
             $emailTo = $recipients;
 
+            // the editable text (Contenus) of the alert, if the coop wrote one
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($event->getTemplate());
-            $template = null;
-            if ($dynamicContent) {
-                $template = $this->container->get('twig')->createTemplate($dynamicContent->getContent());
-            } else {
-                $template = 'emails/shift_alerts_default.html.twig';
-            }
+            $template = $dynamicContent ? $this->container->get('twig')->createTemplate($dynamicContent->getContent()) : null;
 
             $email = (new Email())
                 ->subject($emailObject)
                 ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                 ->to(...$emailTo)
-                ->html(
-                    $this->container->get('twig')->render(
-                        $template,
-                        ['alerts' => $alerts, 'date' => $date]
-                    )
-                )
             ;
 
-            $this->mailer->send($email);
+            $this->automaticMailer->send('shift-alerts', $email, ['alerts' => $alerts, 'date' => $date], $template);
         }
     }
 
@@ -539,18 +454,12 @@ class EmailingEventListener
                     ->subject($emailObject)
                     ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                     ->to($beneficiary->getEmail())
-                    ->html(
-                        $this->container->get('twig')->render(
-                            'emails/cycle_start.html.twig',
-                            [
-                                'beneficiary' => $beneficiary,
-                                'home_url' => $home_url,
-                            ]
-                        )
-                    )
                 ;
 
-                $this->mailer->send($email);
+                $this->automaticMailer->send('cycle-start', $email, [
+                    'beneficiary' => $beneficiary,
+                    'home_url' => $home_url,
+                ]);
             }
         }
     }
@@ -582,18 +491,12 @@ class EmailingEventListener
                 ->subject($emailObject)
                 ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                 ->to($membership->getMainBeneficiary()->getEmail())
-                ->html(
-                    $this->renderView(
-                        'emails/cycle_half.html.twig',
-                        [
-                            'membership' => $membership,
-                            'home_url' => $home_url,
-                        ]
-                    )
-                )
             ;
 
-            $this->mailer->send($email);
+            $this->automaticMailer->send('cycle-half', $email, [
+                'membership' => $membership,
+                'home_url' => $home_url,
+            ]);
         }
     }
 
@@ -619,19 +522,13 @@ class EmailingEventListener
             ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
             ->to($emailTo)
             ->replyTo($emailReplyTo)
-            ->html(
-                $this->renderView(
-                    'emails/proxy_owner.html.twig',
-                    [
-                        'proxy' => $proxy,
-                        'ownerBeneficiary' => $ownerBeneficiary,
-                        'giverMainBeneficiary' => $giverMainBeneficiary,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('proxy-owner', $email, [
+            'proxy' => $proxy,
+            'ownerBeneficiary' => $ownerBeneficiary,
+            'giverMainBeneficiary' => $giverMainBeneficiary,
+        ]);
 
         // send mail to giver (the one who cannot come to the event)
         $emailObject = '[' . $proxy->getEvent()->getTitle() . '] ta procuration';
@@ -643,19 +540,13 @@ class EmailingEventListener
             ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
             ->to($emailTo)
             ->replyTo($emailReplyTo)
-            ->html(
-                $this->renderView(
-                    'emails/proxy_giver.html.twig',
-                    [
-                        'proxy' => $proxy,
-                        'ownerBeneficiary' => $ownerBeneficiary,
-                        'giverMainBeneficiary' => $giverMainBeneficiary,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
+        $this->automaticMailer->send('proxy-giver', $email, [
+            'proxy' => $proxy,
+            'ownerBeneficiary' => $ownerBeneficiary,
+            'giverMainBeneficiary' => $giverMainBeneficiary,
+        ]);
     }
 
     /**
@@ -678,42 +569,13 @@ class EmailingEventListener
             ->subject($emailObject)
             ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/code_new.html.twig',
-                    [
-                        'code' => $code,
-                        'codes' => $old_codes,
-                        'changeCodeUrl' => $code_change_done_url,
-                        'wiki_keys_url' => $this->wiki_keys_url,
-                    ]
-                )
-            )
         ;
 
-        $this->mailer->send($email);
-    }
-
-    /**
-     * Returns a rendered view.
-     *
-     * @param string $view       The view name
-     * @param array  $parameters An array of parameters to pass to the view
-     *
-     * @return string The rendered view
-     *
-     * @throws \Exception
-     */
-    protected function renderView($view, array $parameters = [])
-    {
-        if ($this->container->has('templating')) {
-            return $this->container->get('templating')->render($view, $parameters);
-        }
-
-        if (!$this->container->has('twig')) {
-            throw new \LogicException('You can not use the "renderView" method if the Templating Component or the Twig Bundle are not available.');
-        }
-
-        return $this->container->get('twig')->render($view, $parameters);
+        $this->automaticMailer->send('code-new', $email, [
+            'code' => $code,
+            'codes' => $old_codes,
+            'changeCodeUrl' => $code_change_done_url,
+            'wiki_keys_url' => $this->wiki_keys_url,
+        ]);
     }
 }

@@ -180,6 +180,15 @@ class Beneficiary
     private $createdAt;
 
     /**
+     * When the mail "no longer new" was sent (see NoLongerNewCommand): never twice.
+     *
+     * @var null|\DateTime
+     *
+     * @ORM\Column(name="no_longer_new_mail_sent_at", type="datetime", nullable=true)
+     */
+    private $noLongerNewMailSentAt;
+
+    /**
      * Constructor.
      */
     public function __construct()
@@ -767,6 +776,48 @@ class Beneficiary
         }
 
         return $this->shifts->matching($criteria)->count() < $minShifts;
+    }
+
+    /**
+     * When the beneficiary stopped being new (see isNew()): the later of the date
+     * the seniority is reached and the end of the $minShifts-th done shift.
+     * Null while the beneficiary is still new.
+     *
+     * @param bool $onlyCarriedOut count only validated shifts (otherwise: shifts already over)
+     */
+    public function getNoLongerNewAt(int $minMonths, int $minShifts, bool $onlyCarriedOut = true, ?\DateTimeInterface $now = null): ?\DateTimeInterface
+    {
+        $now ??= new \DateTime();
+        if ($this->isNew($minMonths, $minShifts, $onlyCarriedOut, $now)) {
+            return null;
+        }
+
+        $at = $this->getSeniorityReachedAt($minMonths);
+        if ($minShifts <= 0) {
+            return $at;
+        }
+
+        $done = $this->shifts->filter(function (Shift $shift) use ($onlyCarriedOut, $now): bool {
+            return $onlyCarriedOut ? $shift->getWasCarriedOut() : $shift->getEnd() < $now;
+        })->toArray();
+        usort($done, function (Shift $a, Shift $b): int {
+            return $a->getEnd() <=> $b->getEnd();
+        });
+        $nth = $done[$minShifts - 1]->getEnd();
+
+        return $nth > $at ? $nth : $at;
+    }
+
+    public function getNoLongerNewMailSentAt(): ?\DateTime
+    {
+        return $this->noLongerNewMailSentAt;
+    }
+
+    public function setNoLongerNewMailSentAt(?\DateTime $sentAt): self
+    {
+        $this->noLongerNewMailSentAt = $sentAt;
+
+        return $this;
     }
 
     /**

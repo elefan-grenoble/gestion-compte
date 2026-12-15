@@ -279,6 +279,50 @@ class BeneficiaryTest extends TestCase
         $this->assertFalse($b->isNew(3, 3));
     }
 
+    // ── getNoLongerNewAt ─────────────────────────────────────────────
+
+    public function testNoLongerNewAtIsNullWhileNew(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('-6 months'));
+        $this->addShifts($b, 2, true);
+
+        $this->assertNull($b->getNoLongerNewAt(3, 3));
+    }
+
+    public function testNoLongerNewAtIsTheEndOfTheShiftThatReachesTheThreshold(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('2026-01-05 10:00'));
+        $this->addShifts($b, 1, true, '2026-06-20 12:00');
+        $this->addShifts($b, 1, true, '2026-05-10 12:00');
+        $this->addShifts($b, 1, true, '2026-06-01 12:00');
+        $this->addShifts($b, 1, true, '2026-07-01 12:00'); // the 4th: changes nothing
+        $this->addShifts($b, 3, false, '2026-04-01 12:00'); // not validated: not counted
+
+        $this->assertEquals(new \DateTime('2026-06-20 12:00'), $b->getNoLongerNewAt(3, 3, true, new \DateTime('2026-08-01')));
+    }
+
+    public function testNoLongerNewAtIsTheDateOfTheSeniorityWhenTheShiftsWereDoneBefore(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('2026-03-02 10:00'));
+        $this->addShifts($b, 3, true, '2026-04-01 12:00');
+
+        $this->assertEquals(new \DateTime('2026-06-02 10:00'), $b->getNoLongerNewAt(3, 3, true, new \DateTime('2026-06-10')));
+    }
+
+    public function testNoLongerNewAtWithoutCardReaderCountsTheShiftsOver(): void
+    {
+        $b = $this->createBeneficiary();
+        $this->backdate($b, new \DateTime('2026-01-05 10:00'));
+        $this->addShifts($b, 2, false, '2026-05-01 12:00');
+        $this->addShifts($b, 1, false, '2026-06-15 12:00');
+
+        $this->assertNull($b->getNoLongerNewAt(3, 3, false, new \DateTime('2026-06-15 11:00')));
+        $this->assertEquals(new \DateTime('2026-06-15 12:00'), $b->getNoLongerNewAt(3, 3, false, new \DateTime('2026-06-16')));
+    }
+
     // ── Commissions ──────────────────────────────────────────────────
 
     public function testAddAndRemoveCommission(): void

@@ -1,0 +1,59 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Modifier {{ mail.label }} - Mails automatiques - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin_automatic_mail_index') }}"><i class="material-icons">markunread_mailbox</i>&nbsp;Mails automatiques</a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin_automatic_mail_show', {code: mail.code}) }}">{{ mail.label }}</a><i class="material-icons">chevron_right</i>
+Modifier
+{% endblock %}
+
+{% block content %}
+    <h4>{{ mail.label }}</h4>
+    <p class="grey-text text-darken-1">{{ mail.when }}</p>
+
+    {{ form_start(form) }}
+        {{ form_errors(form) }}
+
+        <p>
+            <label>
+                {{ form_widget(form.enabled) }}
+                <span>{{ form.enabled.vars.label }}</span>
+            </label>
+            {% if mail.mandatory %}
+                <br><small class="grey-text text-darken-1"><i class="material-icons tiny">lock</i> Toujours envoyé : sans lui, un membre resterait bloqué.</small>
+            {% endif %}
+        </p>
+
+        {{ form_row(form.subject) }}
+        {% if mail.subject is not empty %}
+            <p class="grey-text text-darken-1" style="margin-top: -10px;">
+                <small>Vide : le sujet du code, « {{ mail.subject }} ».</small>
+            </p>
+        {% endif %}
+
+        {{ form_row(form.body) }}
+
+        <div class="card-panel grey lighten-4">
+            <p style="margin-top: 0;"><strong>Variables</strong> à écrire entre <code>{{ '{{' }}</code> et <code>{{ '}}' }}</code>, dans le sujet comme dans le contenu :</p>
+            {% for name, meaning in mail.variables %}
+                <code>{{ name }}</code> : {{ meaning }}<br>
+            {% endfor %}
+            <code>project_name</code> : nom du projet
+        </div>
+
+        <p>
+            {{ form_widget(form.preview) }}
+            {{ form_widget(form.save) }}
+            <a href="{{ path('admin_automatic_mail_show', {code: mail.code}) }}" class="btn-flat">Annuler</a>
+        </p>
+    {{ form_end(form) }}
+
+    {% if preview_body is not null %}
+        <h5 id="apercu">Aperçu</h5>
+        <p><strong>Sujet :</strong> {{ preview_subject }}</p>
+        <iframe title="Aperçu du mail" sandbox srcdoc="{{ preview_body }}" style="width: 100%; height: 450px; border: 1px solid #ddd; background: #fff;"></iframe>
+    {% endif %}
+{% endblock %}

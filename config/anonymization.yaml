@@ -131,6 +131,7 @@ tables:
       openid: 'null'
       openid_member_number: 'null'
       created_at: keep
+      no_longer_new_mail_sent_at: keep
 
   address:
     strategy: anonymize
@@ -340,6 +341,17 @@ tables:
   # ---- Organisational content --------------------------------------
   # Catalogs and public-facing copy. No personal data, and developers
   # need the real values for the app to look and behave normally.
+
+  automatic_mail_setting:
+    strategy: anonymize
+    columns:
+      id: keep
+      code: keep                   # functional key: the mail in AutomaticMailCatalog
+      enabled: keep
+      subject: keep                # texts written by the coop for every member, like dynamic_content
+      body: keep
+      updated_at: keep
+      updated_by_id: keep
 
   dynamic_content:
     strategy: anonymize

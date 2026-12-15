@@ -1,0 +1,44 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Mails automatiques - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<i class="material-icons">markunread_mailbox</i>&nbsp;Mails automatiques
+{% endblock %}
+
+{% block content %}
+    <h4>Mails automatiques</h4>
+
+    {% for category, mails in mails_by_category %}
+        <h5>{{ category }}</h5>
+        <table class="striped">
+            <thead>
+                <tr>
+                    <th style="width: 30%;">Mail</th>
+                    <th>Quand il part</th>
+                    <th style="width: 20%;">Destinataire</th>
+                    {% if is_granted('ROLE_PROCESS_MANAGER') %}<th class="center-align" style="width: 1%; white-space: nowrap;">Envoi</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for mail in mails %}
+                    <tr>
+                        {% set setting = settings[mail.code] ?? null %}
+                        <td>
+                            <a href="{{ path('admin_automatic_mail_show', {code: mail.code}) }}">{{ mail.label }}</a>
+                            {% if not enabled[mail.code] %}<br><small class="red-text">désactivé</small>{% endif %}
+                            {% if setting and setting.contentChanged %}<br><small class="orange-text text-darken-2">modifié</small>{% endif %}
+                        </td>
+                        <td>{{ mail.when }}</td>
+                        <td>{{ mail.recipient }}</td>
+                        {% if is_granted('ROLE_PROCESS_MANAGER') %}
+                            <td class="center-align">{% include 'admin/mail/automatic/_switch.html.twig' with {mail: mail, enabled: enabled[mail.code], back: 'index'} only %}</td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% endblock %}

@@ -355,7 +355,6 @@ services:
     arguments:
       $entityManager: "@doctrine.orm.entity_manager"
       $container: "@service_container"
-      $mailer: "@mailer"
       $swipeCardHelper: '@App\Helper\SwipeCard'
     tags:
       - { name: kernel.event_listener, event: helloasso.payment_after_save, method: onPaymentAfterSave }
@@ -404,7 +403,6 @@ services:
       $entityManager: "@doctrine.orm.entity_manager"
       $logger: "@logger"
       $container: "@service_container"
-      $mailer: "@mailer"
       $swipeCardHelper: '@App\Helper\SwipeCard'
     tags:
       - { name: kernel.event_listener, event: shift.reserved, method: onShiftReserved }
@@ -535,18 +533,27 @@ services:
     arguments:
       $connection: '@doctrine.dbal.default_connection'
       $enabled: '%mail_queue_enabled%'
+  # Admin page "Mails automatiques": preview of each mail with made-up data
+  App\Mail\AutomaticMailPreview:
+    arguments:
+      $projectName: '%project_name%'
+      $wikiKeysUrl: '%wiki_keys_url%'
+      $reserveDelay: '%reserve_new_shift_to_prior_shifter_delay%'
+      $locale: '%locale%'
+  # The automatic mails go through it: settings of the admin (disabled, subject, body)
+  App\Mail\AutomaticMailer:
+    arguments:
+      $mailer: '@mailer'
   mailer_service:
     class: App\Service\MailerService
     public: true
     arguments:
-      $mailer: "@mailer"
       $baseDomain: '%emails.base_domain%'
       $memberEmail: "%emails.member%"
       $project_name: "%project_name%"
       $sendableEmails: '%emails.sendable%'
       $entity_manager: "@doctrine.orm.entity_manager"
       $router: "@router"
-      $templating: "@templating"
   membership_service:
     class: App\Service\MembershipService
     public: true

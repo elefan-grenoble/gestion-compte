@@ -14,6 +14,9 @@
 # execute routine for cycle_end/cycle_start, everyday
 5 6 * * * php bin/console app:user:cycle_start
 
+# mail to the members who are no longer new (disabled until written in Administration > Mails automatiques)
+0 9 * * * php bin/console app:user:no_longer_new
+
 # send alert on shifts booking (low)
 0 10 * * * php bin/console app:shift:send_alerts "$(date -d '+2 days' +%Y-%m-%d)" 1
 
