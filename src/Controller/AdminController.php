@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Entity\Formation;
 use App\Entity\User;
 use App\Service\SearchUserFormHelper;
 use Doctrine\ORM\Tools\Pagination\Paginator;
@@ -75,9 +76,19 @@ class AdminController extends AbstractController
             $sort = $defaults['sort'];
             $order = $defaults['dir'];
             $currentPage = 1;
-            $qb = $qb->andWhere('m.withdrawn = :withdrawn')
-                ->setParameter('withdrawn', $defaults['withdrawn'] - 1)
-            ;
+            $formation = $request->query->getInt('formation')
+                ? $this->getDoctrine()->getManager()->getRepository(Formation::class)->find($request->query->getInt('formation'))
+                : null;
+            if ($formation) {
+                // link from the list of formations: every member with this formation, open or closed,
+                // set as if the filters were submitted (the field "withdrawn" has a locked default)
+                $form->submit(['withdrawn' => '', 'formations' => [(string) $formation->getId()]], false);
+                $formHelper->processSearchFormData($form, $qb);
+            } else {
+                $qb = $qb->andWhere('m.withdrawn = :withdrawn')
+                    ->setParameter('withdrawn', $defaults['withdrawn'] - 1)
+                ;
+            }
         }
         $qb = $qb->orderBy($sort, $order);
 
