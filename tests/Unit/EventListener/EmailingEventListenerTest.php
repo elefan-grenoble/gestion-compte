@@ -9,12 +9,16 @@ use App\Event\CodeNewEvent;
 use App\Event\HelloassoEvent;
 use App\EventListener\EmailingEventListener;
 use App\Helper\SwipeCard;
+use App\Mail\AutomaticMailCatalog;
+use App\Mail\AutomaticMailer;
 use App\Service\MembershipService;
 use App\Tests\Support\Builder\BeneficiaryBuilder;
 use App\Tests\Support\Builder\MembershipBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ObjectRepository;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Mailer\MailerInterface;
@@ -101,10 +105,13 @@ class EmailingEventListenerTest extends TestCase
         $mailer = $this->createMock(MailerInterface::class);
         $mailer->expects($this->once())->method('send');
 
+        $twig = $this->createMock(Environment::class);
+        $twig->method('render')->willReturn('<p>body</p>');
+
         $listener = $this->listener([
             'router' => $router,
             'App\Helper\SwipeCard' => $swipeCard,
-            'twig' => $this->createMock(Environment::class),
+            'twig' => $twig,
         ], $mailer);
 
         $registrar = self::mainUserOf(MembershipBuilder::aMembership()->build());
@@ -143,10 +150,21 @@ class EmailingEventListenerTest extends TestCase
             $this->createMock(EntityManagerInterface::class),
             $this->createMock(Logger::class),
             $container,
-            $mailer,
+            new AutomaticMailer($mailer, $services['twig'] ?? $this->createMock(Environment::class), new AutomaticMailCatalog(), $this->noMailSettings(), new NullLogger()),
             false,
             new SwipeCard('secret')
         );
+    }
+
+    /**
+     * No automatic mail is disabled or rewritten in the admin.
+     */
+    private function noMailSettings(): EntityManagerInterface
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('getRepository')->willReturn($this->createMock(ObjectRepository::class));
+
+        return $em;
     }
 
     private static function mainUserOf(Membership $member): User

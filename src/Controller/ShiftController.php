@@ -12,6 +12,7 @@ use App\Event\ShiftFreedEvent;
 use App\Event\ShiftValidatedEvent;
 use App\Event\ShiftInvalidatedEvent;
 use App\Event\ShiftDeletedEvent;
+use App\Mail\AutomaticMailer;
 use App\Form\AutocompleteBeneficiaryType;
 use App\Form\AutocompleteBeneficiaryCollectionType;
 use App\Form\RadioChoiceType;
@@ -28,7 +29,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Routing\Annotation\Route;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
@@ -646,7 +646,7 @@ class ShiftController extends AbstractController
     /**
      * @Route("/{id}/contact_form", name="shift_contact_form", methods={"GET","POST"})
      */
-    public function contactFormAction(Request $request, Shift $shift, MailerInterface $mailer)
+    public function contactFormAction(Request $request, Shift $shift, AutomaticMailer $automaticMailer)
     {
         if (!$shift->getShifter()) {
             throw $this->createNotFoundException("Ce créneau n'est pas réservé : il n'y a personne à contacter.");
@@ -676,19 +676,19 @@ class ShiftController extends AbstractController
                 ->from($this->getParameter('transactional_mailer_user'))
                 ->replyTo($from->getEmail())
                 ->bcc(...$emails)
-                ->html(
-                    $this->renderView(
-                        'emails/coshifter_message.html.twig',
-                        [
-                            'message' => trim($form->get('message')->getData()),
-                            'from' => $from,
-                            'firstnames' => $firstnames,
-                            'shift' => $shift,
-                        ]
-                    )
-                )
             ;
-            $mailer->send($message);
+
+            $sent = $automaticMailer->send('coshifter-message', $message, [
+                'message' => trim($form->get('message')->getData()),
+                'from' => $from,
+                'firstnames' => $firstnames,
+                'shift' => $shift,
+            ]);
+            if (!$sent) {
+                $this->addFlash('error', 'L\'envoi de messages aux co-équipiers est désactivé : ton message n\'est pas parti.');
+
+                return $this->redirectToRoute('homepage');
+            }
 
             if (count($firstnames) > 1) {
                 $last_firstname = array_pop($firstnames);
