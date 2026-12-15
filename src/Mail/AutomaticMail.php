@@ -6,7 +6,9 @@ namespace App\Mail;
  * Description of a mail the application sends by itself (see AutomaticMailCatalog),
  * shown in the admin: what it is for, when it leaves, to whom, and its content.
  *
- * It only describes the mail: the code that sends it is elsewhere (see getSentBy()).
+ * The code that sends it is elsewhere (see getSentBy()); it goes through
+ * AutomaticMailer, which applies the settings of the admin (disabled, other
+ * subject or body).
  */
 final class AutomaticMail
 {
@@ -47,6 +49,9 @@ final class AutomaticMail
     /** @var string */
     private $sentBy;
 
+    /** @var bool */
+    private $mandatory;
+
     /**
      * @param string                $code           stable identifier, used in the URL of the admin
      * @param string                $when           when the mail leaves, in a sentence
@@ -56,6 +61,7 @@ final class AutomaticMail
      * @param array<string, string> $variables      variables given to the template: name => meaning
      * @param null|string           $dynamicContent code of the editable text (Contenus) shown in the mail, if any
      * @param string                $sentBy         class and method that send it
+     * @param bool                  $mandatory      the admin cannot disable it (a member would be stuck without it)
      */
     public function __construct(
         string $code,
@@ -68,7 +74,8 @@ final class AutomaticMail
         string $template,
         array $variables,
         ?string $dynamicContent,
-        string $sentBy
+        string $sentBy,
+        bool $mandatory = false
     ) {
         $this->code = $code;
         $this->label = $label;
@@ -81,6 +88,7 @@ final class AutomaticMail
         $this->variables = $variables;
         $this->dynamicContent = $dynamicContent;
         $this->sentBy = $sentBy;
+        $this->mandatory = $mandatory;
     }
 
     public function getCode(): string
@@ -139,5 +147,10 @@ final class AutomaticMail
     public function getSentBy(): string
     {
         return $this->sentBy;
+    }
+
+    public function isMandatory(): bool
+    {
+        return $this->mandatory;
     }
 }

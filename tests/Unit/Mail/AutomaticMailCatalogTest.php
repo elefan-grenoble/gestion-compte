@@ -56,4 +56,27 @@ class AutomaticMailCatalogTest extends TestCase
         $this->assertSame(count($catalog->all()), array_sum(array_map('count', $catalog->byCategory())));
         $this->assertNull($catalog->find('nope'));
     }
+
+    /**
+     * The code that sends a mail goes through AutomaticMailer with the code
+     * of the catalog: otherwise the settings of the admin would not apply.
+     */
+    public function testEachMailIsSentUnderItsCode(): void
+    {
+        foreach ((new AutomaticMailCatalog())->all() as $code => $mail) {
+            $class = explode('::', $mail->getSentBy())[0];
+            $source = (string) file_get_contents((string) (new \ReflectionClass($class))->getFileName());
+            $this->assertStringContainsString("'" . $code . "'", $source, sprintf('%s must send the mail with AutomaticMailer under the code "%s".', $class, $code));
+            $this->assertStringContainsString('automaticMailer->send(', $source, $class);
+        }
+    }
+
+    public function testTheMandatoryMailsAreTheOnesAMemberCannotDoWithout(): void
+    {
+        $mandatory = array_keys(array_filter((new AutomaticMailCatalog())->all(), static function ($mail): bool {
+            return $mail->isMandatory();
+        }));
+
+        $this->assertEqualsCanonicalizing(['welcome', 'password-reset', 'helloasso-unknown-payer', 'code-new'], $mandatory);
+    }
 }

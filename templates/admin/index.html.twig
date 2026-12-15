@@ -137,6 +137,12 @@
                 <a href="{{ path("email_template_list") }}" class="waves-effect waves-light btn teal">
                     <i class="material-icons left">mail</i>Modèles d'emails
                 </a>
+                {% if not is_granted("ROLE_USER_MANAGER") %}
+                    {# the user managers find it under Mails #}
+                    <a href="{{ path("admin_automatic_mail_index") }}" class="waves-effect waves-light btn teal">
+                        <i class="material-icons left">markunread_mailbox</i>Mails automatiques
+                    </a>
+                {% endif %}
             {% endif %}
 
             {% if is_granted("ROLE_FINANCE_MANAGER") %}

@@ -13,6 +13,32 @@
     <h4>{{ mail.label }}</h4>
     <p class="grey-text text-darken-1">{{ mail.category }}</p>
 
+    {% if not enabled %}
+        <p class="red-text"><i class="material-icons tiny">block</i> <strong>Désactivé</strong> : ce mail ne part plus.</p>
+    {% elseif mail.mandatory %}
+        <p class="grey-text text-darken-1"><i class="material-icons tiny">lock</i> Toujours envoyé : sans lui, un membre resterait bloqué. Son sujet et son contenu restent modifiables.</p>
+    {% endif %}
+    {% if setting and setting.contentChanged %}
+        <p class="orange-text text-darken-2">
+            <i class="material-icons tiny">edit</i>
+            {% if setting.subject is not null and setting.body is not null %}Sujet et contenu modifiés{% elseif setting.subject is not null %}Sujet modifié{% else %}Contenu modifié{% endif %}
+            dans l'administration{% if setting.updatedAt %} le {{ setting.updatedAt | date('d/m/Y') }}{% endif %}{% if setting.updatedBy %} par {{ setting.updatedBy.username }}{% endif %}.
+        </p>
+    {% endif %}
+    {% if is_granted('ROLE_PROCESS_MANAGER') %}
+        <div style="margin-bottom: 20px;">
+            {% if not mail.mandatory %}
+                <div style="margin-bottom: 10px;">{% include 'admin/mail/automatic/_switch.html.twig' with {mail: mail, enabled: enabled, back: 'show'} only %}</div>
+            {% endif %}
+            <a href="{{ path('admin_automatic_mail_edit', {code: mail.code}) }}" class="btn"><i class="material-icons left">edit</i>Modifier</a>
+            {% if reset_form %}
+                {{ form_start(reset_form, {attr: {style: 'display: inline-block;', onsubmit: "return confirm('Revenir au mail d\\'origine (activé, avec le sujet et le contenu du code) ?');"}}) }}
+                    <button type="submit" class="btn white red-text"><i class="material-icons left">restore</i>Rétablir l'original</button>
+                {{ form_end(reset_form) }}
+            {% endif %}
+        </div>
+    {% endif %}
+
     <table>
         <tbody>
             <tr>
@@ -29,11 +55,11 @@
             </tr>
             <tr>
                 <td>Sujet</td>
-                <td>{{ mail.subject }}</td>
+                <td>{{ subject }}</td>
             </tr>
             {% if mail.dynamicContent %}
                 <tr>
-                    <td>Texte modifiable</td>
+                    <td>Texte de Contenus</td>
                     <td>
                         Une partie du mail est le contenu <code>{{ mail.dynamicContent }}</code>{% if is_granted('ROLE_PROCESS_MANAGER') %}, modifiable dans <a href="{{ path('dynamic_content_list') }}">Contenus</a>{% endif %}.
                     </td>
@@ -50,7 +76,7 @@
             <tr>
                 <td>Pour les développeurs</td>
                 <td>
-                    Gabarit <code>templates/{{ mail.template }}</code>, envoyé par <code>{{ mail.sentBy }}</code>
+                    Gabarit <code>templates/{{ mail.template }}</code>{% if setting and setting.body is not null %} (remplacé par le contenu modifié){% endif %}, envoyé par <code>{{ mail.sentBy }}</code>
                 </td>
             </tr>
         </tbody>
@@ -58,7 +84,6 @@
 
     <h5>Aperçu</h5>
     {% if body is not null %}
-        <p class="grey-text text-darken-1">Avec des données d'exemple (Camille Dupont, un créneau mardi prochain…). Les liens ne mènent nulle part.</p>
         <iframe title="Aperçu du mail" sandbox srcdoc="{{ body }}" style="width: 100%; height: 450px; border: 1px solid #ddd; background: #fff;"></iframe>
     {% else %}
         <p class="red-text">

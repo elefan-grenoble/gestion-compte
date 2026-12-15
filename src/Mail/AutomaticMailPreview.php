@@ -16,10 +16,12 @@ use App\Entity\ShiftBucket;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Twig\Environment;
+use Twig\TemplateWrapper;
 
 /**
  * Renders an automatic mail with made-up data (Camille Dupont, a shift next
- * week...) for the admin page "Mails automatiques". The editable texts
+ * week...) for the admin page "Mails automatiques": as written in the code,
+ * or with a subject and a body written in the admin. The editable texts
  * (Contenus) are the real ones of the installation.
  *
  * Nothing is written: the sample entities are never persisted.
@@ -28,6 +30,9 @@ class AutomaticMailPreview
 {
     /** @var Environment */
     private $twig;
+
+    /** @var AutomaticMailer */
+    private $mailer;
 
     /** @var EntityManagerInterface */
     private $em;
@@ -48,10 +53,11 @@ class AutomaticMailPreview
      * @param mixed  $reserveDelay RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER_DELAY
      * @param string $locale       the locale of the dates in the mails (as EmailingEventListener)
      */
-    public function __construct(Environment $twig, EntityManagerInterface $em, string $projectName, ?string $wikiKeysUrl, $reserveDelay, string $locale)
+    public function __construct(Environment $twig, AutomaticMailer $mailer, EntityManagerInterface $em, string $projectName, ?string $wikiKeysUrl, $reserveDelay, string $locale)
     {
         $this->locale = $locale;
         $this->twig = $twig;
+        $this->mailer = $mailer;
         $this->em = $em;
         $this->projectName = $projectName;
         $this->wikiKeysUrl = $wikiKeysUrl;
@@ -60,25 +66,88 @@ class AutomaticMailPreview
 
     /**
      * The body of the mail, as HTML.
+     *
+     * @param null|string $body a body written in the admin (Twig), instead of the default one;
+     *                          throws if it does not render
      */
-    public function render(AutomaticMail $mail): string
+    public function render(AutomaticMail $mail, ?string $body = null): string
+    {
+        $context = $this->context($mail);
+
+        if (null !== $body) {
+            return $this->mailer->renderString($body, $context);
+        }
+
+        return $this->twig->render($this->defaultBody($mail), $context);
+    }
+
+    /**
+     * The subject: the one written in the admin, rendered with the sample
+     * data (throws if it does not render), or the description of the
+     * subject of the code, with its variable parts between « ».
+     */
+    public function subject(AutomaticMail $mail, ?string $subject): string
+    {
+        if (null === $subject) {
+            return $mail->getSubject();
+        }
+
+        return $this->mailer->renderSubjectTemplate($subject, $this->context($mail));
+    }
+
+    /**
+     * The body sent when the admin did not rewrite it: the template of the
+     * catalog, or for the team alerts their editable text, when it exists
+     * (as the sending code does).
+     *
+     * @return string|TemplateWrapper
+     */
+    public function defaultBody(AutomaticMail $mail)
+    {
+        if (null !== $source = $this->alertDynamicContent($mail)) {
+            return $this->twig->createTemplate($source);
+        }
+
+        return $mail->getTemplate();
+    }
+
+    /**
+     * The Twig code of the default body, to start from in the admin.
+     */
+    public function defaultBodySource(AutomaticMail $mail): string
+    {
+        return $this->alertDynamicContent($mail) ?? $this->twig->getLoader()->getSourceContext($mail->getTemplate())->getCode();
+    }
+
+    /**
+     * The sample variables of the mail (Camille Dupont, a shift next tuesday...).
+     *
+     * @return array<string, mixed>
+     */
+    public function context(AutomaticMail $mail): array
     {
         // The dates of the mails are written with strftime(), in the language of the sending code.
         setlocale(LC_TIME, $this->locale);
-        $context = $this->context($mail);
 
-        // The team alerts use their editable text when it exists, as the sending code does.
-        if (in_array($mail->getCode(), ['shift-alerts', 'shift-late-alerts'], true) && $this->dynamicContentExists($mail->getDynamicContent())) {
-            return $this->twig->render($this->twig->createTemplate($this->dynamicContent($mail->getDynamicContent())), $context);
+        return $this->sampleContext($mail);
+    }
+
+    /**
+     * The editable text (Contenus) of a team alert, when the coop wrote one.
+     */
+    private function alertDynamicContent(AutomaticMail $mail): ?string
+    {
+        if (!in_array($mail->getCode(), ['shift-alerts', 'shift-late-alerts'], true) || !$this->dynamicContentExists($mail->getDynamicContent())) {
+            return null;
         }
 
-        return $this->twig->render($mail->getTemplate(), $context);
+        return $this->dynamicContent($mail->getDynamicContent());
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function context(AutomaticMail $mail): array
+    private function sampleContext(AutomaticMail $mail): array
     {
         $member = $this->beneficiary('Camille', 'Dupont', 'camille.dupont@example.org', 1234);
         $other = $this->beneficiary('Dominique', 'Martin', 'dominique.martin@example.org', 1235);
