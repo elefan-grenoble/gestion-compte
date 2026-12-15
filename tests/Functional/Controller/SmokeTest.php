@@ -209,6 +209,8 @@ class SmokeTest extends FunctionalTestCase
         return [
             'admin dashboard' => ['/admin/'],
             'admin users' => ['/admin/users'],
+            'admin mail recipients' => ['/admin/mail/'],
+            'admin mail compose' => ['/admin/mail/ecrire'],
             'admin non-member users' => ['/admin/non_member_users'],
             'admin admin users' => ['/admin/admin_users'],
             'admin roles' => ['/admin/roles'],
