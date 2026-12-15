@@ -178,18 +178,20 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    sudo docker compose exec -T database bash -o pipefail -c 'gzip -t /backups/retour-arriere.sql.gz && gunzip -c /backups/retour-arriere.sql.gz | tail -n 1 | grep "Dump completed" || { rm -f /backups/retour-arriere.sql.gz; exit 1; }'
    ```
 
-   **Nouveau serveur** : copier le fichier sur l'ancien serveur, depuis le nouveau. Comme à l'étape 2.1, `scp` ne convient pas : le fichier n'est lisible que par root, et il doit le rester de l'autre côté :
+   **Nouveau serveur** : copier le fichier sur l'ancien serveur, depuis le nouveau. Comme à l'étape 2.1, `scp` ne convient pas : le fichier n'est lisible que par root, et il doit le rester de l'autre côté. Le tube est lancé par `bash -o pipefail`, comme la copie des fichiers envoyés : une lecture qui échoue d'un côté fait échouer la commande. Ne continuer que si `COPIE TERMINÉE` s'affiche :
 
    ```shell
    cd /opt/gestion-compte
-   sudo cat backups/retour-arriere.sql.gz \
-       | ssh ancien 'sudo sh -c "umask 077; mkdir -p /opt/gestion-compte/backups && cat > /opt/gestion-compte/backups/retour-arriere.sql.gz"'
+   bash -o pipefail -c "sudo cat backups/retour-arriere.sql.gz \
+       | ssh ancien 'sudo sh -c \"umask 077; mkdir -p /opt/gestion-compte/backups && cat > /opt/gestion-compte/backups/retour-arriere.sql.gz\"'" \
+       && echo "COPIE TERMINÉE"
    ```
 
-   Si `sudo` demande un mot de passe sur l'ancien serveur, cette commande échoue (pas de terminal pour le saisir) : passer par le dossier personnel, le fichier restant lisible par ce compte seulement, puis l'y déplacer en root :
+   Si `sudo` demande un mot de passe sur l'ancien serveur, cette commande échoue (pas de terminal pour le saisir) : passer par le dossier personnel, le fichier restant lisible par ce compte seulement, puis l'y déplacer en root, en ne lançant la seconde commande qu'après `COPIE TERMINÉE` :
 
    ```shell
-   sudo cat backups/retour-arriere.sql.gz | ssh ancien 'umask 077; cat > ~/retour-arriere.sql.gz'
+   bash -o pipefail -c "sudo cat backups/retour-arriere.sql.gz | ssh ancien 'umask 077; cat > ~/retour-arriere.sql.gz'" \
+       && echo "COPIE TERMINÉE"
    ssh -t ancien 'sudo mkdir -p -m 700 /opt/gestion-compte/backups && sudo mv ~/retour-arriere.sql.gz /opt/gestion-compte/backups/'
    ```
 
