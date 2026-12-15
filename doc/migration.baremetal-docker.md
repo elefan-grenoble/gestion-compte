@@ -355,20 +355,22 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
    ```shell
    sudo systemctl enable --now mysql   # ou mariadb, si la base avait été arrêtée
    f=/opt/gestion-compte/backups/retour-arriere.sql.gz
-   sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte"
+   sudo gzip -t "$f" && sudo bash -o pipefail -c "gunzip -c '$f' | mysql gestion_compte" && echo "IMPORT OK"
    ```
 
    Si la répétition (étape 2.6) a demandé de retirer la première ligne de l'export, faire de même ici (`| sed '1{/sandbox mode/d}' |` entre `gunzip` et `mysql`).
 
-4. Remettre l'ancienne installation en service : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), les tâches planifiées réactivées et, sur un nouveau serveur, les anciens enregistrements DNS (`A` et `AAAA`). Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
-5. **Supprimer `retour-arriere.sql.gz`** sur chaque serveur où il se trouve, une fois l'ancienne installation de nouveau en service : il contient les données personnelles des membres. Seule exception : pour [retenter la bascule](#retenter-la-bascule), le garder jusqu'à la fin de la nouvelle bascule.
+   **Ne passer à l'étape 4 que si `IMPORT OK` s'affiche.** Sinon, l'ancienne base est peut-être partiellement importée : ne rien remettre en service, ne supprimer aucun fichier (ni `retour-arriere.sql.gz`, ni les volumes de la stack, qui gardent les données), corriger la cause (le message de `mysql`, l'espace disque) et relancer l'import : l'export commence chaque table par `DROP TABLE IF EXISTS` (réglage par défaut de `mariadb-dump`, que la commande de l'étape 5.1 ne change pas), qui remplace donc ce que l'import raté a laissé.
+
+4. Remettre l'ancienne installation en service, une fois l'import réussi : ce qui avait été arrêté à l'étape 3.6 (`sudo systemctl enable --now php7.4-fpm nginx`), le `server` de nginx qui sert de nouveau l'ancienne application (plus de maintenance, plus de `proxy_pass`), les tâches planifiées réactivées et, sur un nouveau serveur, les anciens enregistrements DNS (`A` et `AAAA`). Fixer à l'avance un **point de non-retour** (par exemple une semaine sans incident), après lequel l'ancienne installation est désinstallée.
+5. **Supprimer `retour-arriere.sql.gz`** sur chaque serveur où il se trouve, une fois l'import réussi (`IMPORT OK`) et l'ancienne installation de nouveau en service : il contient les données personnelles des membres. Seule exception : pour [retenter la bascule](#retenter-la-bascule), le garder jusqu'à la fin de la nouvelle bascule.
 
 ### Retenter la bascule
 
 Après l'un ou l'autre retour arrière, une nouvelle bascule repart des réglages de la répétition et d'une stack vide, comme l'exige l'étape 3.3 :
 
 1. **Remettre les trois réglages provisoires** de l'étape 1.4 dans `.env` (`SITE_ADDRESS=:80` à la place du domaine, `HTTP_PUBLISH`, `HTTPS_PUBLISH`), s'ils ont été retirés à l'étape 3.6. Sans eux, la stack reprendrait les ports 80 et 443 : sur le même serveur, nginx les tient de nouveau et elle ne démarre pas (`address already in use`) ; sur un nouveau serveur, elle serait ouverte au public avant la recette.
-2. **Après un retour arrière après l'ouverture** : vérifier que l'import de l'étape 5.3 a réussi, l'ancienne installation servant de nouveau les données écrites dans la stack. L'étape suivante détruit la base de la stack : garder `retour-arriere.sql.gz` jusqu'à la fin de la nouvelle bascule, c'est alors la seule autre copie de ces données.
+2. **Après un retour arrière après l'ouverture** : vérifier que l'import de l'étape 5.3 a réussi (`IMPORT OK`), l'ancienne installation servant de nouveau les données écrites dans la stack. L'étape suivante détruit la base de la stack : garder `retour-arriere.sql.gz` jusqu'à la fin de la nouvelle bascule, c'est alors la seule autre copie de ces données.
 3. **Vider la stack** : `cd /opt/gestion-compte && sudo docker compose down --volumes`. Sans cela, la copie des fichiers ne serait plus identique (fichiers supprimés entre-temps dans l'ancienne installation) et l'import partirait d'une base déjà remplie.
 4. Reprendre la [bascule](#3-bascule-fenêtre-de-maintenance) à l'étape 3.1.
 
