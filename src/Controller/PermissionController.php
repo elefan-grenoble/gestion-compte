@@ -58,9 +58,29 @@ class PermissionController extends AbstractController
             $sourcesByFormation[$formation->getId()] = $resolver->sources($formation->getRoles());
         }
 
+        // the pseudo-formation "Tous les membres": the members listed by default, those with an open membership
+        $allMembers = $resolver->allMembers();
+        // the pseudo-formation "En créneau": who has it changes with the time, not counted
+        $onShift = $resolver->onShift();
+        $openMembersCount = (int) $em->createQuery('SELECT COUNT(b.id) FROM ' . Beneficiary::class . ' b JOIN b.membership m WHERE m.withdrawn = false')
+            ->getSingleScalarResult()
+        ;
+
         $categories = [];
         foreach (PermissionCatalog::byCategory() as $category => $permissions) {
             foreach ($permissions as $code => $permission) {
+                if (in_array($code, $allMembers, true)) {
+                    $categories[$category][] = [
+                        'permission' => $permission,
+                        'allMembers' => true,
+                        'onShift' => false,
+                        'formations' => [],
+                        'count' => $openMembersCount,
+                        'direct' => [],
+                    ];
+
+                    continue;
+                }
                 $givenBy = [];
                 $beneficiaries = [];
                 foreach ($formations as $formation) {
@@ -77,6 +97,8 @@ class PermissionController extends AbstractController
                 }
                 $categories[$category][] = [
                     'permission' => $permission,
+                    'allMembers' => false,
+                    'onShift' => in_array($code, $onShift, true),
                     'formations' => $givenBy,
                     'count' => count($beneficiaries),
                     'direct' => $direct,

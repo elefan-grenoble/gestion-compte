@@ -12,6 +12,9 @@ class PermissionResolver
 {
     public const SUPER_ADMIN = 'ROLE_SUPER_ADMIN';
 
+    /** Every member has it, so every member has the permissions of PermissionCatalog::ALL_MEMBERS. */
+    public const MEMBER = 'ROLE_USER';
+
     private RoleHierarchyInterface $roleHierarchy;
 
     public function __construct(RoleHierarchyInterface $roleHierarchy)
@@ -31,7 +34,7 @@ class PermissionResolver
             return array_keys(PermissionCatalog::all());
         }
 
-        $codes = [];
+        $codes = in_array(self::MEMBER, $reachable, true) ? PermissionCatalog::ALL_MEMBERS : [];
         foreach ($reachable as $role) {
             if (isset(PermissionCatalog::LEGACY_ROLES[$role])) {
                 $codes = array_merge($codes, PermissionCatalog::LEGACY_ROLES[$role]);
@@ -52,7 +55,28 @@ class PermissionResolver
     }
 
     /**
-     * Where each permission comes from, for the roles of a formation.
+     * The permissions of the pseudo-formation "Tous les membres".
+     *
+     * @return string[]
+     */
+    public function allMembers(): array
+    {
+        return $this->withViews(PermissionCatalog::ALL_MEMBERS);
+    }
+
+    /**
+     * The permissions of the pseudo-formation "En créneau", given only during the shift (by PermissionVoter).
+     *
+     * @return string[]
+     */
+    public function onShift(): array
+    {
+        return $this->withViews(PermissionCatalog::ON_SHIFT);
+    }
+
+    /**
+     * Where each permission comes from, for the roles of a formation. The permissions
+     * every member has are left out: a formation does not give them.
      *
      * @param string[] $roles
      *
@@ -73,7 +97,7 @@ class PermissionResolver
             }
         }
 
-        return $sources;
+        return array_diff_key($sources, array_flip($this->allMembers()));
     }
 
     /**

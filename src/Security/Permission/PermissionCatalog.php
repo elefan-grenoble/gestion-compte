@@ -27,6 +27,20 @@ final class PermissionCatalog
     ];
 
     /**
+     * The pseudo-formation "Tous les membres": what every member can do, without any formation.
+     */
+    public const ALL_MEMBERS = [
+        'period.view',
+    ];
+
+    /**
+     * The pseudo-formation "En créneau": what a member can do during their shift (see OnShift).
+     */
+    public const ON_SHIFT = [
+        'code.view',
+    ];
+
+    /**
      * Former role => the permissions it gives, besides those of the roles it contains
      * (role_hierarchy in config/packages/security.yaml). ROLE_SUPER_ADMIN gives all.
      */
@@ -151,7 +165,7 @@ final class PermissionCatalog
             new Permission('member.impersonate', 'admin', 'Se connecter en tant qu\'un membre', 'Naviguer avec le compte d\'un membre, pour voir ce qu\'il voit.'),
 
             // Code du boîtier
-            new Permission('code.view', 'code', 'Voir le code à tout moment', 'Voir le code du boîtier même sans créneau en cours (pendant son créneau, chacun le voit).'),
+            new Permission('code.view', 'code', 'Voir le code', 'Voir le code actuel du boîtier et les anciens codes.'),
             new Permission('code.edit', 'code', 'Changer le code', 'Enregistrer un nouveau code, fermer ou rouvrir un code.', null, 'code.view'),
 
             // Membres

@@ -23,10 +23,19 @@ class PermissionResolverTest extends TestCase
         }, $hierarchy)));
     }
 
-    public function testAMemberWithoutRoleHasNoPermission(): void
+    public function testEveryMemberHasThePermissionsOfAllMembers(): void
     {
-        $this->assertSame([], $this->resolver->resolve(['ROLE_USER']));
+        $this->assertSame(['period.view'], $this->resolver->resolve(['ROLE_USER']));
+        $this->assertSame(['period.view'], $this->resolver->allMembers());
+        $this->assertContains('period.view', $this->resolver->resolve(['ROLE_USER_VIEWER']), 'every role contains ROLE_USER');
         $this->assertSame([], $this->resolver->resolve([]));
+    }
+
+    public function testThePermissionsDuringTheShiftAreNotGivenByTheRoles(): void
+    {
+        $this->assertSame(['code.view'], $this->resolver->onShift());
+        $this->assertNotContains('code.view', $this->resolver->resolve(['ROLE_USER_MANAGER']));
+        $this->assertContains('code.view', $this->resolver->resolve(['ROLE_ADMIN']), 'at any time');
     }
 
     public function testAFormerRoleGivesItsPermissionsAndThoseOfTheRolesItContains(): void
@@ -65,7 +74,7 @@ class PermissionResolverTest extends TestCase
     {
         $codes = $this->resolver->resolve(['ROLE_FINANCE_MANAGER', 'mail.send', 'unknown', 'ROLE_UNKNOWN']);
 
-        $this->assertSame(['admin.access', 'mail.send', 'helloasso.view', 'helloasso.edit', 'registration.view', 'registration.edit'], $codes);
+        $this->assertSame(['admin.access', 'mail.send', 'period.view', 'helloasso.view', 'helloasso.edit', 'registration.view', 'registration.edit'], $codes);
         $this->assertTrue($this->resolver->grants(['ROLE_FINANCE_MANAGER'], 'registration.view'));
         $this->assertFalse($this->resolver->grants(['ROLE_FINANCE_MANAGER'], 'mail.send'));
     }
@@ -79,5 +88,6 @@ class PermissionResolverTest extends TestCase
         $this->assertSame(['ROLE_FINANCE_MANAGER'], $sources['registration.edit']);
         $this->assertSame(['ROLE_FINANCE_MANAGER'], $sources['admin.access']);
         $this->assertArrayNotHasKey('mail.send', $sources);
+        $this->assertArrayNotHasKey('period.view', $sources, 'every member has it, not given by the formation');
     }
 }

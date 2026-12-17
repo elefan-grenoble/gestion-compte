@@ -59,6 +59,13 @@ class PermissionCatalogTest extends TestCase
         }
     }
 
+    public function testThePseudoFormationsGivePermissionsOfTheCatalog(): void
+    {
+        foreach (array_merge(PermissionCatalog::ALL_MEMBERS, PermissionCatalog::ON_SHIFT) as $code) {
+            $this->assertTrue(PermissionCatalog::has($code), $code);
+        }
+    }
+
     public function testByCategoryKeepsEveryPermissionOnce(): void
     {
         $codes = [];
