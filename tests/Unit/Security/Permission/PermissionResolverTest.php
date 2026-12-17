@@ -32,7 +32,7 @@ class PermissionResolverTest extends TestCase
     public function testThePseudoFormationsGiveTheirPermissions(): void
     {
         $this->assertSame(['widget.view'], $this->resolver->pseudoFormation(PermissionCatalog::PUBLIC));
-        $this->assertSame(['period.view'], $this->resolver->pseudoFormation(PermissionCatalog::MEMBER));
+        $this->assertSame(['shift.own.free', 'period.view'], $this->resolver->pseudoFormation(PermissionCatalog::MEMBER));
         $this->assertSame([], $this->resolver->pseudoFormation(PermissionCatalog::NOT_NEW));
         $this->assertSame(['code.view'], $this->resolver->pseudoFormation(PermissionCatalog::ON_SHIFT));
         $this->assertNotContains('code.view', $this->resolver->resolve(['ROLE_USER_MANAGER']));
@@ -69,6 +69,8 @@ class PermissionResolverTest extends TestCase
 
         $this->assertSame(['member.timelog.view', 'member.timelog.edit'], $codes, 'in the order of the catalog');
         $this->assertNotContains('member.view', $codes);
+
+        $this->assertSame(['shift.own.free', 'shift.own.free_anytime'], $this->resolver->resolve(['shift.own.free_anytime']), 'cancelling without delay is cancelling');
     }
 
     public function testCodesAndFormerRolesAddUp(): void

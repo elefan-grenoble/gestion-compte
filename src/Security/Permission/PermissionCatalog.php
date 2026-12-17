@@ -39,7 +39,7 @@ final class PermissionCatalog
         // anyone, even not logged in
         self::PUBLIC => ['label' => 'Public', 'permissions' => ['widget.view']],
         // every member, by default
-        self::MEMBER => ['label' => 'Membre', 'permissions' => ['period.view']],
+        self::MEMBER => ['label' => 'Membre', 'permissions' => ['shift.own.free', 'period.view']],
         // a member without the status "nouveau" (Beneficiary::isNew())
         self::NOT_NEW => ['label' => 'Membre non nouveau', 'permissions' => []],
         // a member from 1 h before the start of their shift to 2 h after its end
@@ -204,6 +204,8 @@ final class PermissionCatalog
             new Permission('shift.delete', 'shift', 'Supprimer des créneaux', 'Supprimer un créneau.', 'shift.edit'),
             new Permission('shift.book.edit', 'shift', 'Inscrire des membres', 'Inscrire ou désinscrire un membre, valider un créneau effectué.', null, 'shift.admin.view'),
             new Permission('shift.freelog.view', 'shift', 'Voir les désinscriptions', 'Historique des désinscriptions des créneaux et des postes fixes.'),
+            new Permission('shift.own.free', 'shift', 'Annuler son créneau', 'Se désinscrire d\'un créneau qu\'on a réservé, avant son début, en respectant le délai minimum.'),
+            new Permission('shift.own.free_anytime', 'shift', 'Annuler son créneau sans délai', 'Se désinscrire de son créneau même sous le délai minimum.', 'shift.own.free', 'shift.own.free'),
             new Permission('period.view', 'shift', 'Voir la semaine type', 'Voir la semaine type et ses postes fixes.'),
             new Permission('period.edit', 'shift', 'Modifier la semaine type', 'Modifier la semaine type, réserver ou libérer des postes fixes.', null, 'period.view'),
             new Permission('period.generate', 'shift', 'Générer les créneaux', 'Générer les créneaux à partir de la semaine type, copier une semaine type.', 'period.edit'),
