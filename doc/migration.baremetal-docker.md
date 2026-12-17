@@ -13,20 +13,20 @@ Dans les commandes, on suppose :
 
 Deux cas, signalés au fil du texte :
 
-* **même serveur** : la stack remplace nginx, php-fpm et MySQL sur la machine actuelle ;
+* **même serveur** : la stack remplace nginx, php-fpm et MySQL sur la machine actuelle. Si ce serveur héberge **aussi d'autres sites** (« serveur partagé »), rien de cela ne peut être remplacé : la stack reste derrière le nginx existant, en [proxy](install.serveur.docker.md#derrière-un-proxy-existant). Ce cas change les étapes 1.3 (`TRUSTED_PROXIES`, `TRUSTED_HOSTS`), 3.6, 5.1 et la section 6, signalées au fil du texte ;
 * **nouveau serveur** : la stack tourne sur une autre machine, et le DNS bascule vers elle.
 
 ## 1. Préparation (sans interruption)
 
 1. **Inventaire** de l'ancienne installation, à garder sous la main :
    * le fichier `.env` (`/var/www/gestion-compte/.env`) ;
-   * les tâches planifiées : la crontab de root (`sudo crontab -l`), celle de `www-data` (`sudo crontab -l -u www-data`), `/etc/crontab`, `/etc/cron.d/`, `/etc/cron.{hourly,daily,weekly,monthly}/` et les minuteries systemd (`systemctl list-timers`). Noter où se trouve chacune, y compris celles qui passent par un script plutôt que d'appeler `bin/console` directement ; les comparer avec [`.docker/prod/crontab`](../.docker/prod/crontab), qui reprend les tâches du [guide d'installation](install.serveur.md#crontab). Une tâche locale en plus est à signaler, elle n'existera plus après la bascule. Ne retenir que les tâches qui appellent `bin/console`, touchent le dossier de l'installation ou la base (sauvegardes comprises) : les autres (`e2scrub_all`, `phpsessionclean`, mises à jour `apt`, `exim`…) appartiennent au système et ne sont pas concernées ;
+   * les tâches planifiées : la crontab de root (`sudo crontab -l`), celle de `www-data` (`sudo crontab -l -u www-data`), `/etc/crontab`, `/etc/cron.d/`, `/etc/cron.{hourly,daily,weekly,monthly}/` et les minuteries systemd (`systemctl list-timers`). Noter où se trouve chacune, y compris celles qui passent par un script plutôt que d'appeler `bin/console` directement ; les comparer avec [`.docker/prod/crontab`](../.docker/prod/crontab), qui reprend les tâches du [guide d'installation](install.serveur.md#crontab). Pour une tâche qui passe par un script ou une minuterie, voir ce qu'elle lance : `cat <script>`, ou `systemctl cat <nom>.timer <nom>.service`. Une tâche locale en plus est à signaler, elle n'existera plus après la bascule. À l'inverse, une tâche de la crontab de référence **absente** de l'ancien serveur (`app:shift:reminder`, par exemple) sera lancée par la nouvelle stack : des e-mails ou des rappels partiraient alors pour la première fois après la bascule. Décider avant la bascule si c'est voulu (une tâche oubliée sur l'ancien serveur, ou une tâche que la coopérative avait délibérément retirée) ; sinon, ne pas démarrer `cron` à l'étape 3.7 avant d'avoir tranché : la crontab de la stack fait partie de l'image, elle ne se modifie pas sur le serveur. Ne retenir que les tâches qui appellent `bin/console`, touchent le dossier de l'installation ou la base (sauvegardes comprises) : les autres (`e2scrub_all`, `phpsessionclean`, mises à jour `apt`, `exim`…) appartiennent au système et ne sont pas concernées ;
    * la configuration nginx du site, en particulier toute règle ajoutée localement ;
    * la version de la base : `mysql --version` ;
    * le fuseau horaire de PHP et celui de la base. Pour PHP, côté web et côté tâches planifiées (adapter la version ; `no value` : aucun fuseau défini, PHP était alors en UTC), plus un éventuel réglage propre au pool PHP-FPM, que `-i` ne montre pas :
 
      ```shell
-     php-fpm7.4 -i | grep date.timezone
+     sudo php-fpm7.4 -i | grep date.timezone
      php7.4 -i | grep date.timezone
      grep -r date.timezone /etc/php/7.4/fpm/pool.d/
      sudo mysql -N -e "SELECT @@system_time_zone, @@global.time_zone"
@@ -64,7 +64,7 @@ Deux cas, signalés au fil du texte :
    |---|---|
    | `DATABASE_URL` | `mysql://gestion_compte:<MARIADB_PASSWORD>@database:3306/gestion_compte?serverVersion=mariadb-10.11.19&charset=utf8mb4` |
    | `MAILER_DSN` | un `smtp://…` (ni `sendmail://`, ni `localhost`, qui désigne désormais le conteneur) |
-   | `TRUSTED_PROXIES` | vide (ligne vide, commentée ou absente : c'est équivalent), sauf [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) |
+   | `TRUSTED_PROXIES` | vide (ligne vide, commentée ou absente : c'est équivalent), sauf [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant), donc sur un serveur partagé |
    | `TRUSTED_HOSTS` | le domaine du site (`'^membres\.macoop\.fr$'`) : **obligatoire** [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant), sans inconvénient dans les autres cas |
 
    Garder `APP_SECRET` à l'identique : il sert notamment à chiffrer certains liens envoyés par e-mail. `APP_ENV` peut rester tel quel : l'image impose `prod`.
