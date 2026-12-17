@@ -7,6 +7,8 @@
     <style>
         /* a pseudo-formation: nobody gives it, one is in it or not */
         .chip.pseudo-formation { background: transparent; border: 1px dashed #bdbdbd; color: #757575; font-style: italic; }
+        /* the permission a link points to (from a formation) */
+        tr:target { background-color: #fff8e1; }
     </style>
 {% endblock %}
 
@@ -58,7 +60,12 @@
                                 <div class="chip pseudo-formation">{{ label }}</div>
                             {% endfor %}
                             {% for given in row.formations %}
-                                <div class="chip{% if given.legacy is not empty %} grey-text{% endif %}"{% if given.legacy is not empty %} title="{{ given.legacy | join(', ') }}"{% endif %}>{{ given.formation.name }}</div>
+                                {% set attributes %}class="chip{% if given.legacy is not empty %} grey-text{% endif %}"{% if given.legacy is not empty %} title="{{ given.legacy | join(', ') }}"{% endif %}{% endset %}
+                                {% if is_granted('formation.view') %}
+                                    <a href="{{ path('formation_list') }}#formation_{{ given.formation.id }}" {{ attributes }}>{{ given.formation.name }}</a>
+                                {% else %}
+                                    <div {{ attributes }}>{{ given.formation.name }}</div>
+                                {% endif %}
                             {% endfor %}
                         </td>
                     </tr>

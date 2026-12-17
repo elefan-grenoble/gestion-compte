@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Formation;
 use App\Form\FormationType;
+use App\Security\Permission\PermissionCatalog;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\HttpFoundation\Request;
@@ -14,8 +15,6 @@ use Symfony\Component\Form\FormInterface;
  * Formation controller.
  *
  * @Route("admin/formations")
- *
- * @Security("is_granted('ROLE_ADMIN')")
  */
 class FormationController extends AbstractController
 {
@@ -24,7 +23,7 @@ class FormationController extends AbstractController
      *
      * @Route("/", name="formation_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('formation.view')")
      */
     public function indexAction(Request $request)
     {
@@ -32,7 +31,10 @@ class FormationController extends AbstractController
 
         $formations = $em->getRepository(Formation::class)->findAll();
 
-        return $this->render('admin/formation/list.html.twig', ['formations' => $formations]);
+        return $this->render('admin/formation/list.html.twig', [
+            'formations' => $formations,
+            'permissions' => PermissionCatalog::all(),
+        ]);
     }
 
     /**

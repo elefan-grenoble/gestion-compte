@@ -41,10 +41,10 @@ class PermissionControllerTest extends FunctionalTestCase
         $row = $crawler->filterXPath('//tr[@id="permission_mail_send"]');
         $this->assertStringContainsString('Envoyer un mail', $row->text());
         // the formation giving the code, and the one giving it by a former role, told apart
-        $this->assertCount(1, $row->filterXPath('.//div[contains(@class, "chip") and not(@title) and normalize-space()="' . $byCode->getName() . '"]'));
-        $this->assertCount(1, $row->filterXPath('.//div[contains(@class, "chip") and @title="ROLE_USER_MANAGER" and normalize-space()="' . $byRole->getName() . '"]'));
+        $this->assertCount(1, $row->filterXPath('.//*[contains(@class, "chip") and not(@title) and normalize-space()="' . $byCode->getName() . '"]'));
+        $this->assertCount(1, $row->filterXPath('.//*[contains(@class, "chip") and @title="ROLE_USER_MANAGER" and normalize-space()="' . $byRole->getName() . '"]'));
         // a permission given by none of the two formations
-        $this->assertCount(0, $crawler->filterXPath('//tr[@id="permission_code_edit"]//div[normalize-space()="' . $byCode->getName() . '"]'));
+        $this->assertCount(0, $crawler->filterXPath('//tr[@id="permission_code_edit"]//*[normalize-space()="' . $byCode->getName() . '"]'));
 
         // the pseudo-formations: "Membre" counts every member, linked to the whole list
         $this->assertCount(1, $crawler->filterXPath('//tr[@id="permission_widget_view"]//div[contains(@class, "pseudo-formation") and normalize-space()="Public"]'));

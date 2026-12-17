@@ -74,7 +74,11 @@
         <div class="col s12">
             <i class="material-icons tiny">assignment_ind</i>
             {% for formation in beneficiary.formations %}
-                <div class="chip red-text">{{ formation.name }}</div>
+                {% if is_granted('formation.view') %}
+                    <a href="{{ path('formation_list') }}#formation_{{ formation.id }}" class="chip red-text">{{ formation.name }}</a>
+                {% else %}
+                    <div class="chip red-text">{{ formation.name }}</div>
+                {% endif %}
             {% endfor %}
         </div>
     {% endif %}
