@@ -44,18 +44,14 @@ class PermissionExtension extends AbstractExtension
     }
 
     /**
-     * Where to see a formation and its permissions: its page if one can edit it,
-     * else its line in the list of the formations, null if one cannot see them.
+     * The page of a formation, null if one cannot see the formations.
      */
     public function formationPath(Formation $formation): ?string
     {
-        if ($this->authorizationChecker->isGranted('ROLE_ADMIN')) {
-            return $this->urlGenerator->generate('formation_edit', ['id' => $formation->getId()]);
-        }
-        if ($this->authorizationChecker->isGranted('formation.view')) {
-            return $this->urlGenerator->generate('formation_list') . '#formation_' . $formation->getId();
+        if (!$this->authorizationChecker->isGranted('formation.view')) {
+            return null;
         }
 
-        return null;
+        return $this->urlGenerator->generate('formation_show', ['id' => $formation->getId()]);
     }
 }

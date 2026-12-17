@@ -13,17 +13,7 @@
     <div class="row">
         <label>Permissions</label>
         <div>
-            {% for role in form.vars.value.roles %}
-                {% set permission = permission(role) %}
-                {% if permission is null %}
-                    {# a former role (ROLE_…) #}
-                    <div class="chip purple-text">{{ role }}</div>
-                {% elseif is_granted('permission.view') %}
-                    <a href="{{ path('permission_list') }}#permission_{{ role | replace({'.': '_'}) }}" class="chip" title="{{ permission.description }}">{{ permission.label }}</a>
-                {% else %}
-                    <div class="chip" title="{{ permission.description }}">{{ permission.label }}</div>
-                {% endif %}
-            {% endfor %}
+            {% include "admin/formation/_permissions.html.twig" with { roles: form.vars.value.roles } %}
         </div>
     </div>
 {% endif %}

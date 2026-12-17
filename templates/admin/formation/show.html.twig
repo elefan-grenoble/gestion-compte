@@ -1,0 +1,47 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}{{ formation.name }} - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<a href="{{ path('formation_list') }}"><i class="material-icons">list</i>&nbsp;Liste des formations</a><i class="material-icons">chevron_right</i>
+{{ formation.name }}
+{% endblock %}
+
+{% block content %}
+    <h4>{{ formation.name }}</h4>
+
+    {% if is_granted('formation.edit') %}
+        <div class="row">
+            <a href="{{ path('formation_edit', { 'id': formation.id }) }}" class="btn">
+                <i class="material-icons left">edit</i>Modifier
+            </a>
+        </div>
+    {% endif %}
+
+    {% if formation.description is not empty %}
+        <div class="row">
+            <label>Description</label>
+            <div>{{ formation.description | markdown | raw }}</div>
+        </div>
+    {% endif %}
+    {% if formation.url is not empty %}
+        <div class="row">
+            <label>Lien vers une documentation</label>
+            <div><a href="{{ formation.url }}" target="_blank">{{ formation.url }}</a></div>
+        </div>
+    {% endif %}
+    <div class="row">
+        <label>Nombre de membres</label>
+        <div><a href="{{ path('user_index', { 'formation': formation.id }) }}">{{ formation.beneficiaries | length }}</a></div>
+    </div>
+    {% if formation.roles is not empty %}
+        <div class="row">
+            <label>Permissions</label>
+            <div>
+                {% include "admin/formation/_permissions.html.twig" with { roles: formation.roles } %}
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

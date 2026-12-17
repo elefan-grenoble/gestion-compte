@@ -7,6 +7,7 @@ use App\Form\FormationType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\Form\FormInterface;
 
@@ -40,7 +41,7 @@ class FormationController extends AbstractController
      *
      * @Route("/new", name="formation_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('formation.edit')")
      */
     public function newAction(Request $request)
     {
@@ -60,7 +61,7 @@ class FormationController extends AbstractController
 
             $this->addFlash('success', 'La nouvelle formation a bien été créée !');
 
-            return $this->redirectToRoute('formation_list');
+            return $this->redirectToRoute('formation_show', ['id' => $formation->getId()]);
         }
 
         return $this->render('admin/formation/new.html.twig', [
@@ -70,11 +71,25 @@ class FormationController extends AbstractController
     }
 
     /**
+     * Formation show: what the edit page shows, without changing it.
+     *
+     * @Route("/{id}", name="formation_show", methods={"GET"}, requirements={"id"="\d+"})
+     *
+     * @Security("is_granted('formation.view')")
+     */
+    public function showAction(Formation $formation): Response
+    {
+        return $this->render('admin/formation/show.html.twig', [
+            'formation' => $formation,
+        ]);
+    }
+
+    /**
      * Formation edit.
      *
      * @Route("/{id}/edit", name="formation_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('formation.edit')")
      */
     public function editAction(Request $request, Formation $formation)
     {
@@ -89,7 +104,7 @@ class FormationController extends AbstractController
 
             $this->addFlash('success', 'La formation a bien été éditée !');
 
-            return $this->redirectToRoute('formation_list');
+            return $this->redirectToRoute('formation_show', ['id' => $formation->getId()]);
         }
 
         return $this->render('admin/formation/edit.html.twig', [

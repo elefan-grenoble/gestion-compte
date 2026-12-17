@@ -56,6 +56,7 @@ class RoleMatrixTest extends FunctionalTestCase
         'client_list' => 'ROLE_SUPER_ADMIN',
         'client_new' => 'ROLE_ADMIN',
         'formation_list' => 'ROLE_ADMIN',
+        'formation_new' => 'ROLE_ADMIN',
         'permission_list' => 'ROLE_ADMIN',
         'job_list' => 'ROLE_ADMIN',
         'job_widget_generator' => 'ROLE_PROCESS_MANAGER',
