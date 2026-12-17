@@ -2,6 +2,14 @@
 
 {% block title %}Permissions - {{ site_name }}{% endblock %}
 
+{% block stylesheets %}
+    {{ parent() }}
+    <style>
+        /* a pseudo-formation: nobody gives it, one is in it or not */
+        .chip.pseudo-formation { background: transparent; border: 1px dashed #bdbdbd; color: #757575; font-style: italic; }
+    </style>
+{% endblock %}
+
 {% block breadcrumbs %}
 <a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
 <a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
@@ -47,7 +55,7 @@
                         </td>
                         <td>
                             {% for label in row.pseudoFormations %}
-                                <div class="chip">{{ label }}</div>
+                                <div class="chip pseudo-formation">{{ label }}</div>
                             {% endfor %}
                             {% for given in row.formations %}
                                 <div class="chip{% if given.legacy is not empty %} grey-text{% endif %}"{% if given.legacy is not empty %} title="{{ given.legacy | join(', ') }}"{% endif %}>{{ given.formation.name }}</div>
