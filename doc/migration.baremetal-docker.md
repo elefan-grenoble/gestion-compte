@@ -249,10 +249,10 @@ La nouvelle stack ne reçoit **aucun trafic public avant la recette** : elle res
    * suspendre les tâches planifiées, **chacune de celles relevées à l'étape 1.1, là où elle se trouve** : commenter leurs lignes (`sudo crontab -e`, `sudo crontab -e -u www-data`, `/etc/crontab`, fichiers de `/etc/cron.d/`), déplacer les scripts des dossiers `/etc/cron.*/` hors de ces dossiers (en notant où, pour le retour arrière), désactiver les minuteries systemd (`sudo systemctl disable --now <nom>.timer`, qui tient aussi après un redémarrage). Une tâche oubliée continuerait d'écrire dans l'ancienne base et d'envoyer des e-mails, en double avec la nouvelle installation. Les crontabs, elles, se vérifient d'une commande, qui ne doit rien afficher sur sa sortie standard (adapter le chemin à l'installation ; un message `no crontab for …` sur la sortie d'erreur est normal) :
 
      ```shell
-     { sudo crontab -l; sudo crontab -l -u www-data; sudo cat /etc/crontab /etc/cron.d/*; } | grep -v '^[[:space:]]*#' | grep -E 'bin/console|/var/www/gestion-compte'
+     { sudo crontab -l; sudo crontab -l -u www-data; sudo cat /etc/crontab /etc/cron.d/*; } | grep -v '^[[:space:]]*#' | grep -E 'bin/console|/var/www/gestion-compte|mysqldump'
      ```
 
-     Elle ne trouve que ces motifs : une tâche relevée à l'étape 1.1 sous une autre forme (script, minuterie) se vérifie à la main, d'après l'inventaire.
+     Elle ne trouve que ces motifs (dont une sauvegarde `mysqldump` placée dans une crontab) : une tâche relevée à l'étape 1.1 sous une autre forme (script, minuterie) se vérifie à la main, d'après l'inventaire.
 
    * **attendre que plus rien n'écrive**. Au rechargement, nginx laisse ses anciens processus terminer les requêtes déjà engagées ; une tâche `bin/console` peut aussi être en cours. PHP-FPM reste **en service** : il peut servir d'autres sites. Répéter ces deux commandes jusqu'à ce qu'elles n'affichent plus rien :
 
