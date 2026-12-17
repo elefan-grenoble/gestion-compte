@@ -1,0 +1,59 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Permissions - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<i class="material-icons">verified_user</i>&nbsp;Permissions
+{% endblock %}
+
+{% block content %}
+    <h4>Permissions</h4>
+
+    {% for category, rows in categories %}
+        <h5>{{ category }}</h5>
+        <table class="responsive-table" style="table-layout: fixed">
+            <colgroup>
+                <col style="width: 24%">
+                <col style="width: 38%">
+                <col style="width: 13%">
+                <col style="width: 25%">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Permission</th>
+                    <th>Description</th>
+                    <th>Nombre de membres</th>
+                    <th>Formations</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    {% set permission = row.permission %}
+                    <tr id="permission_{{ permission.code | replace({'.': '_'}) }}">
+                        <td>
+                            {% if permission.parent %}<span class="grey-text">↳</span>&nbsp;{% endif %}{{ permission.label }}
+                        </td>
+                        <td>{{ permission.description }}</td>
+                        <td>
+                            {% if row.count %}
+                                <a href="{{ path('user_index', { 'formation': row.formations | map(f => f.formation.id) }) }}">{{ row.count }}</a>
+                            {% else %}
+                                0
+                            {% endif %}
+                            {% if row.direct is not empty %}
+                                <span class="grey-text" title="{{ row.direct | join(', ') }}">+&nbsp;{{ row.direct | length }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% for given in row.formations %}
+                                <div class="chip{% if given.legacy is not empty %} grey-text{% endif %}"{% if given.legacy is not empty %} title="{{ given.legacy | join(', ') }}"{% endif %}>{{ given.formation.name }}</div>
+                            {% endfor %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% endblock %}
