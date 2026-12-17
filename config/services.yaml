@@ -490,9 +490,10 @@ services:
       - "%use_time_log_saving%"
       - "%time_log_saving_shift_free_min_time_in_advance_days%"
       - "%time_log_saving_shift_free_allow_only_if_enough_saving%"
-  App\Security\Permission\OnShift:
+  App\Security\Permission\PseudoFormations:
     arguments:
       - '@shift_service'
+      - '@beneficiary_service'
   shift_free_log_service:
     class: App\Service\ShiftFreeLogService
     public: true

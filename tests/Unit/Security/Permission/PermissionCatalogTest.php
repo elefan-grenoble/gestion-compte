@@ -61,8 +61,11 @@ class PermissionCatalogTest extends TestCase
 
     public function testThePseudoFormationsGivePermissionsOfTheCatalog(): void
     {
-        foreach (array_merge(PermissionCatalog::ALL_MEMBERS, PermissionCatalog::ON_SHIFT) as $code) {
-            $this->assertTrue(PermissionCatalog::has($code), $code);
+        foreach (PermissionCatalog::PSEUDO_FORMATIONS as $pseudoFormation => $definition) {
+            $this->assertNotEmpty($definition['label'], $pseudoFormation);
+            foreach ($definition['permissions'] as $code) {
+                $this->assertTrue(PermissionCatalog::has($code), $pseudoFormation . ' gives ' . $code);
+            }
         }
     }
 

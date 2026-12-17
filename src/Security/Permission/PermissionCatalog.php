@@ -26,18 +26,24 @@ final class PermissionCatalog
         'finance' => 'Finances',
     ];
 
-    /**
-     * The pseudo-formation "Tous les membres": what every member can do, without any formation.
-     */
-    public const ALL_MEMBERS = [
-        'period.view',
-    ];
+    public const PUBLIC = 'public';
+    public const MEMBER = 'member';
+    public const NOT_NEW = 'not_new';
+    public const ON_SHIFT = 'on_shift';
 
     /**
-     * The pseudo-formation "En créneau": what a member can do during their shift (see OnShift).
+     * The pseudo-formations: nobody gives them, an account is in one or not
+     * (see PseudoFormations), and gets its permissions.
      */
-    public const ON_SHIFT = [
-        'code.view',
+    public const PSEUDO_FORMATIONS = [
+        // anyone, even not logged in
+        self::PUBLIC => ['label' => 'Public', 'permissions' => ['widget.view']],
+        // every member, by default
+        self::MEMBER => ['label' => 'Membre', 'permissions' => ['period.view']],
+        // a member without the status "nouveau" (Beneficiary::isNew())
+        self::NOT_NEW => ['label' => 'Membre non nouveau', 'permissions' => []],
+        // a member from 1 h before the start of their shift to 2 h after its end
+        self::ON_SHIFT => ['label' => 'En créneau', 'permissions' => ['code.view']],
     ];
 
     /**
@@ -219,6 +225,7 @@ final class PermissionCatalog
             new Permission('process_update.edit', 'content', 'Publier des annonces', 'Publier et modifier les annonces de procédures.'),
             new Permission('opening_hours.edit', 'content', 'Gérer les horaires', 'Modifier les horaires d\'ouverture et les fermetures exceptionnelles.'),
             new Permission('social_network.edit', 'content', 'Gérer les réseaux sociaux', 'Modifier les liens vers les réseaux sociaux.'),
+            new Permission('widget.view', 'content', 'Voir les widgets', 'Horaires, événements, créneaux et fermetures, à intégrer sur un autre site.'),
 
             // Finances
             new Permission('helloasso.view', 'finance', 'Voir les paiements HelloAsso', 'Voir les paiements reçus par HelloAsso.'),

@@ -37,7 +37,7 @@
                         </td>
                         <td>{{ permission.description }}</td>
                         <td>
-                            {% if row.allMembers %}
+                            {% if row.everyMember %}
                                 <a href="{{ path('user_index') }}">{{ row.count }}</a>
                             {% elseif row.count %}
                                 <a href="{{ path('user_index', { 'formation': row.formations | map(f => f.formation.id) }) }}">{{ row.count }}</a>
@@ -49,12 +49,9 @@
                             {% endif %}
                         </td>
                         <td>
-                            {% if row.allMembers %}
-                                <div class="chip">Tous les membres</div>
-                            {% endif %}
-                            {% if row.onShift %}
-                                <div class="chip" title="De 1 h avant le début à 2 h après la fin de son créneau, sauf en statut « nouveau »">En créneau</div>
-                            {% endif %}
+                            {% for label in row.pseudoFormations %}
+                                <div class="chip">{{ label }}</div>
+                            {% endfor %}
                             {% for given in row.formations %}
                                 <div class="chip{% if given.legacy is not empty %} grey-text{% endif %}"{% if given.legacy is not empty %} title="{{ given.legacy | join(', ') }}"{% endif %}>{{ given.formation.name }}</div>
                             {% endfor %}

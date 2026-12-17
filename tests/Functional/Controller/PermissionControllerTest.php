@@ -46,9 +46,10 @@ class PermissionControllerTest extends FunctionalTestCase
         // a permission given by none of the two formations
         $this->assertCount(0, $crawler->filterXPath('//tr[@id="permission_code_edit"]//div[normalize-space()="' . $byCode->getName() . '"]'));
 
-        // what every member has: the pseudo-formation "Tous les membres" only, linked to the whole list
+        // the pseudo-formations: "Membre" counts every member, linked to the whole list
+        $this->assertCount(1, $crawler->filterXPath('//tr[@id="permission_widget_view"]//div[contains(@class, "chip") and normalize-space()="Public"]'));
         $everyone = $crawler->filterXPath('//tr[@id="permission_period_view"]');
-        $this->assertSame(['Tous les membres'], $everyone->filterXPath('.//div[contains(@class, "chip")]')->each(static function ($chip): string {
+        $this->assertSame(['Membre'], $everyone->filterXPath('.//div[contains(@class, "chip")]')->each(static function ($chip): string {
             return trim($chip->text());
         }));
         $this->assertCount(1, $everyone->filterXPath('.//a[@href="/admin/users"]'));

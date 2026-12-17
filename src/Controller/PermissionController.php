@@ -58,10 +58,13 @@ class PermissionController extends AbstractController
             $sourcesByFormation[$formation->getId()] = $resolver->sources($formation->getRoles());
         }
 
-        // the pseudo-formation "Tous les membres": the members listed by default, those with an open membership
-        $allMembers = $resolver->allMembers();
-        // the pseudo-formation "En créneau": who has it changes with the time, not counted
-        $onShift = $resolver->onShift();
+        // pseudo-formation => its permissions
+        $pseudoFormations = [];
+        foreach (PermissionCatalog::PSEUDO_FORMATIONS as $pseudoFormation => $definition) {
+            $pseudoFormations[$pseudoFormation] = $resolver->pseudoFormation($pseudoFormation);
+        }
+        // "Public" and "Membre": every member, counted as the members listed by default (open membership);
+        // the other pseudo-formations change with the time, not counted
         $openMembersCount = (int) $em->createQuery('SELECT COUNT(b.id) FROM ' . Beneficiary::class . ' b JOIN b.membership m WHERE m.withdrawn = false')
             ->getSingleScalarResult()
         ;
@@ -69,18 +72,11 @@ class PermissionController extends AbstractController
         $categories = [];
         foreach (PermissionCatalog::byCategory() as $category => $permissions) {
             foreach ($permissions as $code => $permission) {
-                if (in_array($code, $allMembers, true)) {
-                    $categories[$category][] = [
-                        'permission' => $permission,
-                        'allMembers' => true,
-                        'onShift' => false,
-                        'formations' => [],
-                        'count' => $openMembersCount,
-                        'direct' => [],
-                    ];
+                $pseudo = array_keys(array_filter($pseudoFormations, static function (array $codes) use ($code): bool {
+                    return in_array($code, $codes, true);
+                }));
+                $everyMember = (bool) array_intersect($pseudo, [PermissionCatalog::PUBLIC, PermissionCatalog::MEMBER]);
 
-                    continue;
-                }
                 $givenBy = [];
                 $beneficiaries = [];
                 foreach ($formations as $formation) {
@@ -90,17 +86,19 @@ class PermissionController extends AbstractController
                     }
                 }
                 $direct = [];
-                foreach ($directAccounts as $id => $account) {
+                foreach ($everyMember ? [] : $directAccounts as $id => $account) {
                     if (in_array($code, $account['permissions'], true) && !isset($beneficiaries[$account['beneficiary']])) {
                         $direct[] = $accountNames[$id] ?? '#' . $id;
                     }
                 }
                 $categories[$category][] = [
                     'permission' => $permission,
-                    'allMembers' => false,
-                    'onShift' => in_array($code, $onShift, true),
+                    'pseudoFormations' => array_map(static function (string $pseudoFormation): string {
+                        return PermissionCatalog::PSEUDO_FORMATIONS[$pseudoFormation]['label'];
+                    }, $pseudo),
+                    'everyMember' => $everyMember,
                     'formations' => $givenBy,
-                    'count' => count($beneficiaries),
+                    'count' => $everyMember ? $openMembersCount : count($beneficiaries),
                     'direct' => $direct,
                 ];
             }
