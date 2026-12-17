@@ -56,7 +56,7 @@ Deux cas, signalés au fil du texte :
 
    Sur un nouveau serveur, ne continuer que si `COPIE OK` s'affiche : sinon, `app.env` est vide ou incomplet.
 
-   Si `sudo` demande un mot de passe sur l'ancien serveur, la commande `ssh` échoue : elle n'a pas de terminal pour le saisir. Copier alors d'abord le fichier dans le dossier personnel, lisible par ce compte seulement (`ssh -t ancien 'sudo install -m 600 -o "$USER" /var/www/gestion-compte/.env ~/app.env'`), remplacer `sudo cat /var/www/gestion-compte/.env` par `cat ~/app.env` dans la commande ci-dessus, puis supprimer `~/app.env` sur l'ancien serveur.
+   Si `sudo` demande un mot de passe sur l'ancien serveur, la commande `ssh` échoue : elle n'a pas de terminal pour le saisir. Copier alors d'abord le fichier dans le dossier personnel, lisible par ce compte seulement (`ssh -t ancien 'sudo install -m 600 -o "$USER" /var/www/gestion-compte/.env ~/app.env'`), remplacer `sudo cat /var/www/gestion-compte/.env` par `cat ~/app.env` dans la commande ci-dessus, puis supprimer `~/app.env` sur l'ancien serveur, une fois `COPIE OK` affiché : `ssh ancien 'rm ~/app.env'`.
 
    Dans `app.env`, changer seulement :
 
@@ -100,11 +100,20 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
 
    ```shell
    cd /opt/gestion-compte
-   ssh ancien 'sudo cat /opt/gestion-compte/backups/migration.sql' | sudo sh -c 'umask 077; cat > backups/migration.sql'
-   sudo tail -n 1 backups/migration.sql   # doit afficher "-- Dump completed on …"
+   bash -o pipefail -c "ssh ancien 'sudo cat /opt/gestion-compte/backups/migration.sql' | sudo sh -c 'umask 077; cat > backups/migration.sql'" \
+       && sudo tail -n 1 backups/migration.sql   # doit afficher "-- Dump completed on …"
    ```
 
-   Si `sudo` demande un mot de passe sur l'ancien serveur, procéder comme pour `app.env` à l'étape 1.3 (copie préalable dans le dossier personnel, à supprimer ensuite).
+   Le tube est lancé par `bash -o pipefail`, comme pour `app.env` : sans cela, si `sudo` échoue sur l'ancien serveur, la commande se termine quand même avec le code 0, et laisse un fichier vide. Ne continuer que si la ligne `-- Dump completed` s'affiche.
+
+   Si `sudo` demande un mot de passe sur l'ancien serveur, procéder comme pour `app.env` à l'étape 1.3 : copie préalable dans le dossier personnel, lisible par ce compte seulement, puis suppression.
+
+   ```shell
+   ssh -t ancien 'sudo install -m 600 -o "$USER" /opt/gestion-compte/backups/migration.sql ~/migration.sql'
+   bash -o pipefail -c "ssh ancien 'cat ~/migration.sql' | sudo sh -c 'umask 077; cat > backups/migration.sql'" \
+       && sudo tail -n 1 backups/migration.sql   # doit afficher "-- Dump completed on …"
+   ssh ancien 'rm ~/migration.sql'
+   ```
 2. **Importer** dans la nouvelle base, depuis le conteneur (le dossier `backups/` y est monté) :
 
    ```shell
@@ -192,8 +201,10 @@ Le but est de valider l'import, les migrations et la configuration sur une copie
    ```shell
    bash -o pipefail -c "sudo cat backups/retour-arriere.sql.gz | ssh ancien 'umask 077; cat > ~/retour-arriere.sql.gz'" \
        && echo "COPIE TERMINÉE"
-   ssh -t ancien 'sudo mkdir -p -m 700 /opt/gestion-compte/backups && sudo mv ~/retour-arriere.sql.gz /opt/gestion-compte/backups/'
+   ssh -t ancien 'sudo mkdir -p -m 700 /opt/gestion-compte/backups && sudo mv ~/retour-arriere.sql.gz /opt/gestion-compte/backups/ && sudo chown root:root /opt/gestion-compte/backups/retour-arriere.sql.gz'
    ```
+
+   Le `chown` est nécessaire : après `mv`, le fichier appartient encore au compte de connexion, alors qu'il doit être lisible par root seulement, comme dans la commande sans mot de passe.
 
    Puis, sur l'ancien serveur, lancer les commandes **une par une** :
 
