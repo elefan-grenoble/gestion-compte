@@ -62,8 +62,9 @@
                             {% endfor %}
                             {% for given in row.formations %}
                                 {% set attributes %}class="chip{% if given.legacy is not empty %} grey-text{% endif %}"{% if given.legacy is not empty %} title="{{ given.legacy | join(', ') }}"{% endif %}{% endset %}
-                                {% if is_granted('formation.view') %}
-                                    <a href="{{ path('formation_list') }}#formation_{{ given.formation.id }}" {{ attributes }}>{{ given.formation.name }}</a>
+                                {% set href = formation_path(given.formation) %}
+                                {% if href %}
+                                    <a href="{{ href }}" {{ attributes }}>{{ given.formation.name }}</a>
                                 {% else %}
                                     <div {{ attributes }}>{{ given.formation.name }}</div>
                                 {% endif %}

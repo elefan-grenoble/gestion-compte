@@ -4,7 +4,6 @@ namespace App\Controller;
 
 use App\Entity\Formation;
 use App\Form\FormationType;
-use App\Security\Permission\PermissionCatalog;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\HttpFoundation\Request;
@@ -33,7 +32,6 @@ class FormationController extends AbstractController
 
         return $this->render('admin/formation/list.html.twig', [
             'formations' => $formations,
-            'permissions' => PermissionCatalog::all(),
         ]);
     }
 

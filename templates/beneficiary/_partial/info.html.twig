@@ -74,8 +74,9 @@
         <div class="col s12">
             <i class="material-icons tiny">assignment_ind</i>
             {% for formation in beneficiary.formations %}
-                {% if is_granted('formation.view') %}
-                    <a href="{{ path('formation_list') }}#formation_{{ formation.id }}" class="chip red-text">{{ formation.name }}</a>
+                {% set href = formation_path(formation) %}
+                {% if href %}
+                    <a href="{{ href }}" class="chip red-text">{{ formation.name }}</a>
                 {% else %}
                     <div class="chip red-text">{{ formation.name }}</div>
                 {% endif %}
@@ -90,18 +91,11 @@
             {% endfor %}
         </div>
     {% endif %}
-    {% if beneficiary.user and beneficiary.user.roles | length %}
+    {% if beneficiary.user and beneficiary.user.accountRoles | length %}
         <div class="col s12" data-cy="user_roles_container">
             <i class="material-icons tiny">settings</i>
-            {% for role in beneficiary.user.roles %}
-                {% set permission = permission(role) %}
-                {% if permission is null %}
-                    <div class="chip purple-text">{{ role }}</div>
-                {% elseif is_granted('permission.view') %}
-                    <a href="{{ path('permission_list') }}#permission_{{ role|replace({'.': '_'}) }}" class="chip" title="{{ permission.description }}">{{ permission.label }}</a>
-                {% else %}
-                    <div class="chip" title="{{ permission.description }}">{{ permission.label }}</div>
-                {% endif %}
+            {% for role in beneficiary.user.accountRoles %}
+                <div class="chip purple-text">{{ role }}</div>
             {% endfor %}
         </div>
     {% endif %}

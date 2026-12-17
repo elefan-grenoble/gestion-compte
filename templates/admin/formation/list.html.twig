@@ -7,7 +7,6 @@
     <style>
         /* the formation a link points to (from a member, from the permissions) */
         tr:target { background-color: #fff8e1; }
-        a.chip:hover { filter: brightness(0.9); }
     </style>
 {% endblock %}
 
@@ -27,7 +26,6 @@
                 <th>Description</th>
                 <th>Lien<br />(vers une doc)</th>
                 <th>Nombre de membres</th>
-                <th>Permissions</th>
                 {% if is_granted('ROLE_ADMIN') %}
                     <th>Actions</th>
                 {% endif %}
@@ -48,20 +46,6 @@
                         {% endif %}
                     </td>
                     <td><a href="{{ path('user_index', { 'formation': formation.id }) }}">{{ formation.beneficiaries | length }}</a></td>
-                    <td>
-                        {% for role in formation.roles %}
-                            {% if permissions[role] is defined %}
-                                {% if is_granted('permission.view') %}
-                                    <a href="{{ path('permission_list') }}#permission_{{ role | replace({'.': '_'}) }}" class="chip">{{ permissions[role].label }}</a>
-                                {% else %}
-                                    <div class="chip">{{ permissions[role].label }}</div>
-                                {% endif %}
-                            {% else %}
-                                {# a former role (ROLE_…) #}
-                                <div class="chip purple-text">{{ role }}</div>
-                            {% endif %}
-                        {% endfor %}
-                    </td>
                     {% if is_granted('ROLE_ADMIN') %}
                         <td>
                             <a href="{{ path("formation_edit", { 'id': formation.id }) }}">

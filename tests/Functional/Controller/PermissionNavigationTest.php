@@ -27,30 +27,35 @@ class PermissionNavigationTest extends FunctionalTestCase
     {
         $formation = $this->formation(['mail.send', 'ROLE_USER_VIEWER']);
         $client = $this->loginAs('admin');
+        $edit = '/admin/formations/' . $formation->getId() . '/edit';
 
         $crawler = $client->request('GET', '/admin/formations/');
+        $this->assertCount(0, $crawler->filterXPath('//a[contains(@href, "/admin/permissions/")]'), 'the list leaves the permissions out');
 
-        $row = $crawler->filterXPath('//tr[@id="formation_' . $formation->getId() . '"]');
-        $link = $row->filterXPath('.//a[@href="/admin/permissions/#permission_mail_send"]');
+        $crawler = $client->request('GET', $edit);
+        $link = $crawler->filterXPath('//a[@href="/admin/permissions/#permission_mail_send"]');
         $this->assertSame('Envoyer un mail', trim($link->text()), 'the permission by its name');
-        $this->assertCount(1, $row->filterXPath('.//div[contains(@class, "chip") and normalize-space()="ROLE_USER_VIEWER"]'), 'a former role as it is');
+        $this->assertCount(1, $crawler->filterXPath('//div[contains(@class, "chip") and normalize-space()="ROLE_USER_VIEWER"]'), 'a former role as it is');
 
         $crawler = $client->click($link->link());
 
-        $this->assertCount(1, $crawler->filterXPath('//tr[@id="permission_mail_send"]//a[@href="/admin/formations/#formation_' . $formation->getId() . '" and normalize-space()="' . $formation->getName() . '"]'));
+        $this->assertCount(1, $crawler->filterXPath('//tr[@id="permission_mail_send"]//a[@href="' . $edit . '" and normalize-space()="' . $formation->getName() . '"]'));
     }
 
-    public function testAMemberLinksToTheirFormations(): void
+    public function testAMemberLinksToTheirFormationsAndShowsTheRolesOfTheirAccountOnly(): void
     {
         $formation = $this->formation(['mail.send']);
-        $beneficiary = $this->member('Gilles', 'Navformation', $formation, UserBuilder::aUser()->build());
+        $beneficiary = $this->member('Gilles', 'Navformation', $formation, UserBuilder::aUser()->withRoles('ROLE_FINANCE_MANAGER')->build());
         $client = $this->loginAs('admin');
-        $link = '//a[@href="/admin/formations/#formation_' . $formation->getId() . '" and normalize-space()="' . $formation->getName() . '"]';
+        $link = '//a[@href="/admin/formations/' . $formation->getId() . '/edit" and normalize-space()="' . $formation->getName() . '"]';
 
         $crawler = $client->request('GET', '/member/' . $beneficiary->getMembership()->getMemberNumber() . '/show');
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         $this->assertCount(1, $crawler->filterXPath($link), 'on the card of the member');
-        $this->assertCount(1, $crawler->filterXPath('//*[@data-cy="user_roles_container"]//a[@href="/admin/permissions/#permission_mail_send" and normalize-space()="Envoyer un mail"]'), 'and their permissions');
+        $roles = $crawler->filterXPath('//*[@data-cy="user_roles_container"]//*[contains(@class, "chip")]');
+        $this->assertSame(['ROLE_FINANCE_MANAGER'], $roles->each(function ($chip) {
+            return trim($chip->text());
+        }), 'not ROLE_USER nor what the formations give');
 
         $crawler = $client->request('GET', '/admin/users?formation=' . $formation->getId());
         $this->assertCount(1, $crawler->filterXPath($link), 'in the list of members');
@@ -58,7 +63,7 @@ class PermissionNavigationTest extends FunctionalTestCase
 
     public function testThePermissionToSeeTheFormationsOpensTheirListOnly(): void
     {
-        $formation = $this->formation(['ROLE_ADMIN_PANEL', 'formation.view']);
+        $formation = $this->formation(['ROLE_ADMIN_PANEL', 'formation.view', 'permission.view']);
         $user = UserBuilder::aUser()->build();
         $this->member('Hélène', 'Lectrice', $formation, $user);
         $client = static::createAuthenticatedClient($user);
@@ -69,6 +74,9 @@ class PermissionNavigationTest extends FunctionalTestCase
         $this->assertCount(0, $crawler->filterXPath('//a[contains(@href, "/edit") or contains(@href, "/new")]'), 'no button to change them');
         $client->request('GET', '/admin/formations/new');
         $this->assertSame(403, $client->getResponse()->getStatusCode());
+
+        $crawler = $client->request('GET', '/admin/permissions/');
+        $this->assertCount(1, $crawler->filterXPath('//tr[@id="permission_formation_view"]//a[@href="/admin/formations/#formation_' . $formation->getId() . '"]'), 'a formation links to its line in the list');
     }
 
     /**

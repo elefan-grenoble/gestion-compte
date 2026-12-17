@@ -295,8 +295,9 @@
                     <td class="hide-on-med-and-down">
                         {% for beneficiary in member.beneficiaries %}
                             {% for formation in beneficiary.formations %}
-                                {% if is_granted('formation.view') %}
-                                    <a href="{{ path('formation_list') }}#formation_{{ formation.id }}" class="chip">{{ formation.name }}</a>
+                                {% set href = formation_path(formation) %}
+                                {% if href %}
+                                    <a href="{{ href }}" class="chip">{{ formation.name }}</a>
                                 {% else %}
                                     <div class="chip">{{ formation.name }}</div>
                                 {% endif %}

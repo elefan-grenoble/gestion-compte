@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use FOS\OAuthServerBundle\Model\ClientInterface;
 use FOS\UserBundle\Model\User as BaseUser;
+use App\EventListener\SetFirstPasswordListener;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -92,6 +93,17 @@ class User extends BaseUser
 
         return new ArrayCollection();
 
+    }
+
+    /**
+     * The roles given to the account itself, not through a formation:
+     * without ROLE_USER, that every account has, nor the marker of the first password.
+     *
+     * @return string[]
+     */
+    public function getAccountRoles(): array
+    {
+        return array_values(array_diff($this->roles, [static::ROLE_DEFAULT, SetFirstPasswordListener::ROLE_PASSWORD_TO_SET]));
     }
 
     public function __get($property)

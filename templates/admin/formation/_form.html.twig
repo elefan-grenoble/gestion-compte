@@ -9,6 +9,24 @@
 <div class="row">
     {{ form_row(form.url) }}
 </div>
+{% if form.vars.value.roles is not empty %}
+    <div class="row">
+        <label>Permissions</label>
+        <div>
+            {% for role in form.vars.value.roles %}
+                {% set permission = permission(role) %}
+                {% if permission is null %}
+                    {# a former role (ROLE_…) #}
+                    <div class="chip purple-text">{{ role }}</div>
+                {% elseif is_granted('permission.view') %}
+                    <a href="{{ path('permission_list') }}#permission_{{ role | replace({'.': '_'}) }}" class="chip" title="{{ permission.description }}">{{ permission.label }}</a>
+                {% else %}
+                    <div class="chip" title="{{ permission.description }}">{{ permission.label }}</div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
 
 <div>
     <button type="submit" class="btn waves-effect waves-light"><i class="material-icons left">save</i>Enregistrer</button>
