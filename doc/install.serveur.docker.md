@@ -96,7 +96,7 @@ sudo docker compose exec php php bin/console app:user:install_super_admin
 
 Puis suivre le [guide de mise en route](start.md).
 
-Si `pull` ne trouve pas une image (`manifest unknown`, `not found`), vérifier `APP_VERSION` dans `.env` : le numéro d'une [release](https://github.com/elefan-grenoble/gestion-compte/releases) existante, sans le `v`. **Ne pas lancer `docker compose build`**, même si `docker compose` le propose : il construirait sur le serveur, pendant de longues minutes, une image qui n'est pas celle publiée par le projet (voir [Construire les images soi-même](#construire-les-images-soi-même) pour les seuls cas où c'est voulu).
+Si `pull` ne trouve pas une image (`manifest unknown`, `not found`), vérifier `APP_VERSION` dans `.env` : le numéro d'une [release](https://github.com/elefan-grenoble/gestion-compte/releases) existante, sans le `v`. **Ne pas lancer `docker compose build`**, même si `docker compose` le propose : il construirait sur le serveur, pendant de longues minutes, une image qui n'est pas celle publiée par le projet (voir [Construire les images soi-même](#construire-les-images-soi-même) pour les seuls cas où c'est voulu, et pour la mise à jour avec des images construites sur place, où `pull` ne trouve rien par construction).
 
 En cas de problème : `sudo docker compose ps` et `sudo docker compose logs <service>`. Le premier démarrage de `web` peut prendre quelques dizaines de secondes, le temps d'obtenir le certificat.
 
@@ -119,6 +119,8 @@ Avant chaque mise à jour, lire les notes de version, puis procéder **par étap
        && sudo docker compose pull \
        && sudo docker compose stop web php cron
    ```
+
+   Avec des [images construites soi-même](#construire-les-images-soi-même), `pull` échoue : suivre le paragraphe « Mises à jour avec ces images » de cette section (reconstruire au nouveau tag, `compose.yaml` pris dans la copie du dépôt, chaîne sans `pull`).
 
 3. **Sauvegarder la base**, avec la commande de [Sauvegardes](#sauvegardes). L'application est arrêtée : la sauvegarde contient toutes les données, rien ne peut plus être écrit après elle. Ne continuer que si elle affiche `SAUVEGARDE OK`.
 4. **Migrer et redémarrer**, chaîné de la même façon :
@@ -281,14 +283,16 @@ Pour un fork ou sans accès à `ghcr.io`, les images se construisent depuis une 
 ```shell
 git clone -b v<VERSION> https://github.com/elefan-grenoble/gestion-compte.git /opt/gestion-compte-src
 cd /opt/gestion-compte-src
-for target in prod web; do
-    name=gestion-compte; [ "$target" = web ] && name=gestion-compte-web
-    sudo docker build -f .docker/Dockerfile --target "$target" \
-        --build-arg PHP_BASE_IMAGE=php:7.4-fpm -t "$name:<VERSION>" . || break
-done
+# Image de base de PHP : celle, épinglée par digest, que le projet publie (même version que celle construite)
+base=$(sed -n 's/^ *PHP_BASE_IMAGE: *//p' .docker/prod/compose.yaml | head -n 1)
+sudo docker build -f .docker/Dockerfile --target prod --build-arg PHP_BASE_IMAGE="$base" -t gestion-compte:<VERSION> . \
+    && sudo docker build -f .docker/Dockerfile --target web --build-arg PHP_BASE_IMAGE="$base" -t gestion-compte-web:<VERSION> . \
+    && echo "CONSTRUCTION OK" || echo "CONSTRUCTION ÉCHOUÉE"
 ```
 
-Mettre alors `APP_IMAGE=gestion-compte` et `WEB_IMAGE=gestion-compte-web` dans `.env`. Garder `.env` et `app.env` **hors** de la copie du dépôt (ici dans `/opt/gestion-compte`) : tout ce qui est dans la copie est envoyé au build (`.dockerignore` écarte les fichiers `.env` connus, mais pas un nom inattendu).
+Ne continuer que si `CONSTRUCTION OK` s'affiche. Les deux commandes sont chaînées : si la première échoue, la seconde n'est pas lancée. Mettre alors `APP_IMAGE=gestion-compte` et `WEB_IMAGE=gestion-compte-web` dans `.env`. Garder `.env` et `app.env` **hors** de la copie du dépôt (ici dans `/opt/gestion-compte`) : tout ce qui est dans la copie est envoyé au build (`.dockerignore` écarte les fichiers `.env` connus, mais pas un nom inattendu).
+
+**Mises à jour avec ces images** : `docker compose pull` ne trouve rien (les images n'existent que sur ce serveur) et Compose propose `docker compose build` : ne pas le lancer, il construirait avec un contexte qui n'est pas la copie du dépôt. À la place, avant l'étape 2 de [Mettre à jour](#mettre-à-jour), mettre à jour la copie (`git fetch --tags && git checkout v<VERSION>` dans `/opt/gestion-compte-src`), reconstruire les deux images au nouveau tag avec les commandes ci-dessus, puis, dans la chaîne de l'étape 2 : prendre `compose.yaml` dans cette copie (`sudo cp /opt/gestion-compte-src/.docker/prod/compose.yaml compose.yaml`, à la place du `curl`) et **retirer `docker compose pull`**.
 
 ## Sécurité
 
