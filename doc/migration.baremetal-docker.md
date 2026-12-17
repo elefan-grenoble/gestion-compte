@@ -64,13 +64,13 @@ Deux cas, signalés au fil du texte :
    |---|---|
    | `DATABASE_URL` | `mysql://gestion_compte:<MARIADB_PASSWORD>@database:3306/gestion_compte?serverVersion=mariadb-10.11.19&charset=utf8mb4` |
    | `MAILER_DSN` | un `smtp://…` (ni `sendmail://`, ni `localhost`, qui désigne désormais le conteneur) |
-   | `TRUSTED_PROXIES` | vide, sauf [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) |
+   | `TRUSTED_PROXIES` | vide (ligne vide, commentée ou absente : c'est équivalent), sauf [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) |
    | `TRUSTED_HOSTS` | le domaine du site (`'^membres\.macoop\.fr$'`) : **obligatoire** [derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant), sans inconvénient dans les autres cas |
 
    Garder `APP_SECRET` à l'identique : il sert notamment à chiffrer certains liens envoyés par e-mail. `APP_ENV` peut rester tel quel : l'image impose `prod`.
 
    **Pour la répétition**, mettre provisoirement `MAILER_DSN=null://null` : la nouvelle stack travaille sur une copie des vraies données, elle ne doit envoyer aucun e-mail aux membres. Remettre le vrai `MAILER_DSN` juste avant la bascule.
-4. **Pour la répétition** : sur le même serveur, les ports 80 et 443 sont occupés par nginx jusqu'à la bascule ; sur un nouveau serveur, le DNS ne pointe pas encore vers lui, Caddy ne peut donc pas obtenir de certificat. Dans les deux cas, démarrer la stack en HTTP local avec ces trois réglages provisoires dans `.env` : **remplacer** la valeur de `SITE_ADDRESS` (le domaine) par `:80`, et ajouter les deux autres lignes (ou les décommenter). Une seconde ligne `SITE_ADDRESS` ne remplacerait pas la première : il n'en faut qu'une.
+4. **Pour la répétition** : sur le même serveur, les ports 80 et 443 sont occupés par nginx jusqu'à la bascule ; sur un nouveau serveur, le DNS ne pointe pas encore vers lui, Caddy ne peut donc pas obtenir de certificat. Dans les deux cas, démarrer la stack en HTTP local avec ces trois réglages provisoires dans `.env` : **remplacer** la valeur de `SITE_ADDRESS` (le domaine) par `:80`, et ajouter les deux autres lignes. Si ces lignes existent déjà en commentaire dans `.env` (copie de `.env.dist`), elles valent `80` et `443` : les décommenter sans changer leur valeur ne suffit pas, il faut mettre celles ci-dessous. Une seconde ligne `SITE_ADDRESS` ne remplacerait pas la première : il n'en faut qu'une.
 
    ```ini
    SITE_ADDRESS=:80
