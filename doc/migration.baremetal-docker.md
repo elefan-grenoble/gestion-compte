@@ -399,4 +399,6 @@ Après l'un ou l'autre retour arrière, une nouvelle bascule repart des réglage
 * Supprimer `backups/migration.sql` **sur chaque serveur** où il a été créé (l'ancien serveur, pour une migration vers un nouveau serveur, n'est pas nettoyé par l'étape 2.7) : il contient les données personnelles des membres et les empreintes de mots de passe, et le retour arrière repart d'un export frais, jamais de celui-ci. Même chose pour `retour-arriere.sql.gz` après un retour arrière.
 * Mettre en place les [sauvegardes](install.serveur.docker.md#sauvegardes) : celles de l'ancien serveur (souvent un `mysqldump` dans la crontab) ne couvrent plus la nouvelle base.
 * `dploy.sh` ne sert plus : les mises à jour suivent la [procédure Docker](install.serveur.docker.md#mettre-à-jour).
-* Une fois le point de non-retour passé : désinstaller PHP, MySQL et, si le serveur ne sert plus qu'à cela, nginx ; supprimer `/var/www/gestion-compte` après en avoir gardé une archive.
+* Une fois le point de non-retour passé, supprimer `/var/www/gestion-compte` après en avoir gardé une archive, puis :
+  * **serveur qui ne sert plus que cette application** : désinstaller PHP, MySQL et nginx ;
+  * **serveur partagé** : ne rien désinstaller, nginx, PHP-FPM et la base servent les autres sites. Supprimer seulement la base `gestion_compte` et son compte MySQL (`DROP DATABASE`, `DROP USER`), le pool PHP-FPM dédié s'il y en a un, et les règles nginx propres au site qui ne servent plus.
