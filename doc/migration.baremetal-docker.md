@@ -356,6 +356,14 @@ Les membres écrivent dans la nouvelle base, dès l'étape 3.6 et avant même la
          | ssh ancien 'sudo tar -C /var/www/gestion-compte/public/uploads -x'" && echo "COPIE TERMINÉE"
      ```
 
+     Si `sudo` demande un mot de passe sur l'ancien serveur, cette commande échoue (`sudo: a password is required`) : passer par une archive dans le dossier personnel de l'ancien serveur, puis l'extraire en root. Ne lancer la seconde commande qu'après `COPIE TERMINÉE` ; elle supprime l'archive quand l'extraction a réussi :
+
+     ```shell
+     bash -o pipefail -c "sudo docker compose run --rm --no-deps -T php tar -C public/uploads -c . \
+         | ssh ancien 'umask 077; cat > ~/uploads.tar'" && echo "COPIE TERMINÉE"
+     ssh -t ancien 'sudo tar -C /var/www/gestion-compte/public/uploads -x -f ~/uploads.tar && rm ~/uploads.tar'
+     ```
+
    Les fichiers ramenés appartiennent à `www-data` (uid 33 dans les conteneurs). Si PHP-FPM de l'ancienne installation tourne sous un autre compte, lui rendre le dossier : `sudo chown -R <compte>: /var/www/gestion-compte/public/uploads`.
 
    Comparer ensuite les listes de fichiers, avec les commandes de l'étape 2.3. Le résultat attendu n'est pas le même : `tar -x` ajoute sans rien supprimer, l'ancienne installation garde donc les fichiers supprimés dans la stack depuis l'ouverture. Des lignes `<` (fichiers en trop côté ancienne installation) sont normales et `COPIE IDENTIQUE` peut ne pas s'afficher ; en revanche, il ne doit y avoir **aucune ligne `>`** : ce serait un fichier de la stack qui manque, ou qui diffère, dans l'ancienne installation. Pour ne voir que celles-ci, remplacer la fin de la commande, `&& echo "COPIE IDENTIQUE"`, par `| grep '^>'` : elle ne doit alors rien afficher.
