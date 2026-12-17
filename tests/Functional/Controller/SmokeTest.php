@@ -224,6 +224,7 @@ class SmokeTest extends FunctionalTestCase
             'admin shift free logs' => ['/admin/shifts/freelogs/'],
             'admin clients' => ['/admin/clients/'],
             'admin formations' => ['/admin/formations/'],
+            'admin permissions' => ['/admin/permissions/'],
             'admin jobs' => ['/admin/job/'],
             'admin social networks' => ['/admin/socialnetworks/'],
         ];
