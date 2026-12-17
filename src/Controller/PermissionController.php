@@ -4,7 +4,6 @@ namespace App\Controller;
 
 use App\Entity\Beneficiary;
 use App\Entity\Formation;
-use App\Entity\User;
 use App\Security\Permission\PermissionCatalog;
 use App\Security\Permission\PermissionResolver;
 use Doctrine\ORM\EntityManagerInterface;
@@ -35,22 +34,6 @@ class PermissionController extends AbstractController
         $rows = $em->createQuery('SELECT f.id AS formation, b.id AS beneficiary FROM ' . Beneficiary::class . ' b JOIN b.formations f')->getArrayResult();
         foreach ($rows as $row) {
             $beneficiariesByFormation[$row['formation']][] = $row['beneficiary'];
-        }
-
-        // the accounts with roles of their own (not by a formation): former roles, super admin
-        $directAccounts = [];
-        $rows = $em->createQuery('SELECT u.id, u.roles, b.id AS beneficiary FROM ' . User::class . ' u LEFT JOIN u.beneficiary b WHERE u.roles <> :none')
-            ->setParameter('none', serialize([]))
-            ->getArrayResult()
-        ;
-        foreach ($rows as $row) {
-            if ($row['roles']) {
-                $directAccounts[$row['id']] = ['permissions' => $resolver->resolve($row['roles']), 'beneficiary' => $row['beneficiary']];
-            }
-        }
-        $accountNames = [];
-        foreach ($directAccounts ? $em->getRepository(User::class)->findBy(['id' => array_keys($directAccounts)]) : [] as $account) {
-            $accountNames[$account->getId()] = (string) $account;
         }
 
         $sourcesByFormation = [];
@@ -85,12 +68,6 @@ class PermissionController extends AbstractController
                         $beneficiaries += array_fill_keys($beneficiariesByFormation[$formation->getId()] ?? [], true);
                     }
                 }
-                $direct = [];
-                foreach ($everyMember ? [] : $directAccounts as $id => $account) {
-                    if (in_array($code, $account['permissions'], true) && !isset($beneficiaries[$account['beneficiary']])) {
-                        $direct[] = $accountNames[$id] ?? '#' . $id;
-                    }
-                }
                 $categories[$category][] = [
                     'permission' => $permission,
                     'pseudoFormations' => array_map(static function (string $pseudoFormation): string {
@@ -99,7 +76,6 @@ class PermissionController extends AbstractController
                     'everyMember' => $everyMember,
                     'formations' => $givenBy,
                     'count' => $everyMember ? $openMembersCount : count($beneficiaries),
-                    'direct' => $direct,
                 ];
             }
         }

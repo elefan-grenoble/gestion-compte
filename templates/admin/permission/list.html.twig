@@ -44,9 +44,6 @@
                             {% else %}
                                 0
                             {% endif %}
-                            {% if row.direct is not empty %}
-                                <span class="grey-text" title="{{ row.direct | join(', ') }}">+&nbsp;{{ row.direct | length }}</span>
-                            {% endif %}
                         </td>
                         <td>
                             {% for label in row.pseudoFormations %}
