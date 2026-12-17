@@ -202,7 +202,7 @@ final class PermissionCatalog
             new Permission('shift.admin.view', 'shift', 'Voir la gestion des créneaux', 'Ouvrir le planning de gestion des créneaux.'),
             new Permission('shift.edit', 'shift', 'Modifier les créneaux', 'Créer, modifier, verrouiller ou déverrouiller des créneaux.', null, 'shift.admin.view'),
             new Permission('shift.delete', 'shift', 'Supprimer des créneaux', 'Supprimer un créneau.', 'shift.edit'),
-            new Permission('shift.book.edit', 'shift', 'Inscrire des membres', 'Inscrire ou désinscrire un membre, valider un créneau effectué.', null, 'shift.admin.view'),
+            new Permission('shift.book.edit', 'shift', 'Inscrire et désinscrire des membres', 'Inscrire ou désinscrire un membre de n\'importe quel créneau, valider un créneau effectué.', null, 'shift.admin.view'),
             new Permission('shift.freelog.view', 'shift', 'Voir les désinscriptions', 'Historique des désinscriptions des créneaux et des postes fixes.'),
             new Permission('shift.own.free', 'shift', 'Annuler son créneau', 'Se désinscrire d\'un créneau qu\'on a réservé, avant son début, en respectant le délai minimum.'),
             new Permission('shift.own.free_anytime', 'shift', 'Annuler son créneau sans délai', 'Se désinscrire de son créneau même sous le délai minimum.', 'shift.own.free', 'shift.own.free'),
