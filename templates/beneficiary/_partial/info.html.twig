@@ -94,7 +94,14 @@
         <div class="col s12" data-cy="user_roles_container">
             <i class="material-icons tiny">settings</i>
             {% for role in beneficiary.user.roles %}
-                <div class="chip purple-text">{{ role }}</div>
+                {% set permission = permission(role) %}
+                {% if permission is null %}
+                    <div class="chip purple-text">{{ role }}</div>
+                {% elseif is_granted('permission.view') %}
+                    <a href="{{ path('permission_list') }}#permission_{{ role|replace({'.': '_'}) }}" class="chip" title="{{ permission.description }}">{{ permission.label }}</a>
+                {% else %}
+                    <div class="chip" title="{{ permission.description }}">{{ permission.label }}</div>
+                {% endif %}
             {% endfor %}
         </div>
     {% endif %}

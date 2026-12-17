@@ -42,14 +42,15 @@ class PermissionNavigationTest extends FunctionalTestCase
 
     public function testAMemberLinksToTheirFormations(): void
     {
-        $formation = $this->formation([]);
-        $beneficiary = $this->member('Gilles', 'Navformation', $formation);
+        $formation = $this->formation(['mail.send']);
+        $beneficiary = $this->member('Gilles', 'Navformation', $formation, UserBuilder::aUser()->build());
         $client = $this->loginAs('admin');
         $link = '//a[@href="/admin/formations/#formation_' . $formation->getId() . '" and normalize-space()="' . $formation->getName() . '"]';
 
         $crawler = $client->request('GET', '/member/' . $beneficiary->getMembership()->getMemberNumber() . '/show');
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         $this->assertCount(1, $crawler->filterXPath($link), 'on the card of the member');
+        $this->assertCount(1, $crawler->filterXPath('//*[@data-cy="user_roles_container"]//a[@href="/admin/permissions/#permission_mail_send" and normalize-space()="Envoyer un mail"]'), 'and their permissions');
 
         $crawler = $client->request('GET', '/admin/users?formation=' . $formation->getId());
         $this->assertCount(1, $crawler->filterXPath($link), 'in the list of members');
