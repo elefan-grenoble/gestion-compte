@@ -26,7 +26,7 @@ use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
  *
  * @Route("admin")
  *
- * @Security("is_granted('ROLE_ADMIN_PANEL')")
+ * @Security("is_granted('admin.access')")
  */
 class AdminController extends AbstractController
 {
@@ -35,7 +35,7 @@ class AdminController extends AbstractController
      *
      * @Route("/", name="admin", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN_PANEL')")
+     * @Security("is_granted('admin.access')")
      */
     public function indexAction(Request $request)
     {
@@ -51,7 +51,7 @@ class AdminController extends AbstractController
      *
      * @Route("/users", name="user_index", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.list')")
      */
     public function usersAction(Request $request, SearchUserFormHelper $formHelper)
     {

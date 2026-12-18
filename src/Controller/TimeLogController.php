@@ -31,7 +31,7 @@ class TimeLogController extends AbstractController
      *
      * @Route("/{id}/new", name="timelog_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('member.timelog.edit')")
      */
     public function newAction(Request $request, Membership $member, TimeLogService $time_log_service)
     {
@@ -99,7 +99,7 @@ class TimeLogController extends AbstractController
         if (!$securityContext->isGranted('IS_AUTHENTICATED_REMEMBERED')) {
             return $this->redirectToRoute('homepage');
         }
-        if ($this->get('security.authorization_checker')->isGranted('ROLE_USER_MANAGER')) {
+        if ($this->get('security.authorization_checker')->isGranted('member.edit')) {
             return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber()]);
         }
 

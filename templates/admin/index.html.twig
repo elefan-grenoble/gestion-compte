@@ -14,7 +14,7 @@
                 <i class="material-icons">build</i>&nbsp;Administration
             </h4>
 
-            {% if is_granted("ROLE_USER_VIEWER") %}
+            {% if is_granted("member.create") %}
                 {% if not oidc_enable %}
                     <h6><i class="material-icons">person_add</i>&nbsp;Adhésions</h6>
                     <a href="{{ path("user_office_tools") }}" class="waves-effect waves-light btn teal">
@@ -23,11 +23,15 @@
                 {% endif %}
             {% endif %}
 
-            {% if is_granted("ROLE_USER_MANAGER") %}
+            {% if is_granted("member.list") or is_granted("member.exemption.edit") %}
                 <h6><i class="material-icons">people</i>&nbsp;Membres</h6>
+            {% endif %}
+            {% if is_granted("member.list") %}
                 <a id="users_link" href="{{ path("user_index") }}" class="waves-effect waves-light btn white black-text" data-cy="users_link">
                     <i class="material-icons left main-color-text">people</i>Gérer les membres
                 </a>
+            {% endif %}
+            {% if is_granted("member.exemption.edit") %}
                 <a href="{{ path("admin_membershipshiftexemption_index") }}" class="waves-effect waves-light btn">
                     <i class="material-icons left">{{ member_exempted_material_icon }}</i>Gérer les exemptions de bénévolat
                 </a>
@@ -45,7 +49,7 @@
                     <i class="material-icons left">tune</i>Gérer les formations
                 </a>
             {% endif %}
-            {% if is_granted("ROLE_USER_MANAGER") %}
+            {% if is_granted("member.followup.view") %}
                 <br />
                 <a href="{{ path('ambassador_shifttimelog_list') }}" class="waves-effect waves-light btn">
                     <i class="material-icons left">phone</i>Relances créneaux
