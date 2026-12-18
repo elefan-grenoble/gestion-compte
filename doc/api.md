@@ -6,15 +6,20 @@ Elle est préfixée par `/api/v1`.
 ## Authentification
 
 L'API n'accepte qu'un jeton OAuth2 (`Authorization: Bearer <jeton>`), jamais le cookie de session. Sans jeton valide,
-la réponse est `401`.
+la réponse est `401`, au format du serveur OAuth2 (`{"error": "<code>", "error_description": "<texte>"}`) et non à celui
+des autres erreurs.
 
 Les droits sont ceux de l'utilisateur auquel le jeton est lié : un jeton d'un compte sans le rôle demandé par la route
-obtient `403`.
+obtient `403`, avec le code `forbidden`.
 
 ## Format
 
 * Les dates sont au format ISO 8601, avec le fuseau horaire (`2031-03-10T09:00:00+01:00`).
-* Les erreurs ont la forme `{"error": {"code": "<code>", "message": "<texte>"}}`.
+* Les erreurs ont la forme `{"error": {"code": "<code>", "message": "<texte>"}}`. Le code est stable, le message est
+  destiné au développeur. Les erreurs communes à toutes les routes : `403` `forbidden` (rôle manquant), `404` `not_found`
+  (aucune route ne correspond au chemin, par exemple un identifiant mal formé), `405` `method_not_allowed` (méthode HTTP
+  non acceptée par la route). Deux exceptions : le `401` (voir ci-dessus) et une erreur inattendue (`500`), dont le corps
+  n'est pas garanti.
 * Les listes sont paginées : `page` (1 par défaut) et `limit` (100 par défaut, 500 au maximum). La réponse contient
   `items`, `page`, `limit` et `total` (le nombre d'éléments de toute la sélection, pas seulement de la page).
 
@@ -71,4 +76,7 @@ Erreurs `400` : `invalid_period` (dates absentes, invalides ou `from` ≥ `to`),
 
 ### `GET /api/v1/shifts/{id}`
 
-Un créneau, au même format que ci-dessus. `404` avec le code `shift_not_found` s'il n'existe pas.
+Un créneau, au même format que ci-dessus. `{id}` est un entier positif de dix chiffres au plus.
+
+`404` avec le code `shift_not_found` si aucun créneau ne porte cet identifiant. Un identifiant qui n'a pas ce format ne
+correspond à aucune route : la réponse est le `404` `not_found` commun.

@@ -201,16 +201,52 @@ class ApiShiftControllerTest extends FunctionalTestCase
     }
 
     /**
-     * An id too big for an integer is no route (not a TypeError, hence a 500).
+     * What matches no route never reaches the controller: the answer is the
+     * JSON error of the API all the same, with the code not_found and not
+     * shift_not_found, kept for a well-formed id that is no shift.
+     *
+     * @dataProvider pathsWithoutRouteProvider
      */
-    public function testAnIdTooBigForAnIntegerIsNotFound(): void
+    public function testWhatMatchesNoRouteIsNotFoundAsJson(string $path): void
     {
         $client = static::createClient();
         $token = $this->aTokenFor($this->aUser('ROLE_SHIFT_MANAGER'));
 
-        $this->get($client, $token, '/api/v1/shifts/99999999999999999999999');
+        $body = $this->get($client, $token, $path);
 
         $this->assertSame(404, $client->getResponse()->getStatusCode());
+        $this->assertSame('application/json', $client->getResponse()->headers->get('Content-Type'));
+        $this->assertSame('not_found', $body['error']['code']);
+        $this->assertIsString($body['error']['message']);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public function pathsWithoutRouteProvider(): array
+    {
+        return [
+            // not a TypeError, hence a 500
+            'an id too big for an integer' => ['/api/v1/shifts/99999999999999999999999'],
+            'an id of eleven digits' => ['/api/v1/shifts/12345678901'],
+            'an id that is not a number' => ['/api/v1/shifts/abc'],
+            'a negative id' => ['/api/v1/shifts/-1'],
+            'an unknown resource' => ['/api/v1/nothing-here'],
+        ];
+    }
+
+    public function testAMethodTheRouteDoesNotAcceptIsRefusedAsJson(): void
+    {
+        $client = static::createClient();
+        $shift = $this->aShift('09:00');
+        $token = $this->aTokenFor($this->aUser('ROLE_SHIFT_MANAGER'));
+
+        $client->request('DELETE', '/api/v1/shifts/' . $shift->getId(), [], [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
+
+        $this->assertSame(405, $client->getResponse()->getStatusCode());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame('method_not_allowed', $body['error']['code']);
+        $this->assertStringContainsString('GET', (string) $client->getResponse()->headers->get('Allow'));
     }
 
     /**
@@ -224,9 +260,10 @@ class ApiShiftControllerTest extends FunctionalTestCase
         $shift = $this->aShift('09:00');
         $token = $this->aTokenFor($this->aUser('ROLE_USER'));
 
-        $this->get($client, $token, str_replace('{id}', (string) $shift->getId(), $path), $query);
+        $body = $this->get($client, $token, str_replace('{id}', (string) $shift->getId(), $path), $query);
 
         $this->assertSame(403, $client->getResponse()->getStatusCode());
+        $this->assertSame('forbidden', $body['error']['code']);
     }
 
     /**
@@ -242,6 +279,10 @@ class ApiShiftControllerTest extends FunctionalTestCase
         $client->request('GET', str_replace('{id}', (string) $shift->getId(), $path), $query);
 
         $this->assertSame(401, $client->getResponse()->getStatusCode());
+        // answered by the OAuth firewall, in the format of OAuth2 and not in the one of the API
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertIsString($body['error']);
+        $this->assertArrayHasKey('error_description', $body);
     }
 
     /**
