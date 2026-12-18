@@ -14,7 +14,8 @@ use Symfony\Component\Routing\Annotation\Route;
  * (attendance sheets, follow-up of the participation, shifts to fill...).
  *
  * Called with an OAuth bearer token (api firewall) of a user allowed to
- * manage the shifts. Dates are ISO 8601; errors are
+ * manage the shifts, asked for with the scope api_shifts_read: the token a
+ * tool gets to log a member in (scope oauth_login) is refused. Dates are ISO 8601; errors are
  * {"error": {"code": "...", "message": "..."}}.
  *
  * @Route("api/v1")
@@ -32,7 +33,7 @@ class ApiShiftController extends AbstractApiController
      *
      * @Route("/shifts", name="api_v1_shifts", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('ROLE_SHIFT_MANAGER') and is_granted('ROLE_API_SHIFTS_READ')")
      */
     public function listAction(Request $request): JsonResponse
     {
@@ -86,7 +87,7 @@ class ApiShiftController extends AbstractApiController
      *
      * @Route("/shifts/{id}", name="api_v1_shift", methods={"GET"}, requirements={"id"="\d{1,10}"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('ROLE_SHIFT_MANAGER') and is_granted('ROLE_API_SHIFTS_READ')")
      */
     public function showAction(int $id): JsonResponse
     {

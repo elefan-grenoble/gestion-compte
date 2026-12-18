@@ -36,7 +36,7 @@ class ApiShiftOauthFlowTest extends FunctionalTestCase
             'client_secret' => $oauthClient->getSecret(),
             'username' => $manager->getUsername(),
             'password' => 'password',
-            'scope' => 'oauth_login',
+            'scope' => 'api_shifts_read',
         ]);
         $client->request('GET', '/api/v1/shifts', ['from' => self::DAY, 'to' => self::DAY], [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
 
@@ -60,11 +60,53 @@ class ApiShiftOauthFlowTest extends FunctionalTestCase
             'client_secret' => $oauthClient->getSecret(),
             'username' => $member->getUsername(),
             'password' => 'password',
+            'scope' => 'api_shifts_read',
+        ]);
+        $client->request('GET', '/api/v1/shifts', ['from' => self::DAY, 'to' => self::DAY], [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
+
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * The scope a tool asks for a login (oauth_login) does not open the API,
+     * even for a shift manager: the tool must ask for the scope of the shifts.
+     */
+    public function testATokenAskedForALoginOnlyCannotReadTheShifts(): void
+    {
+        $client = static::createClient();
+        $oauthClient = $this->anOauthClient('password');
+        $manager = $this->aUser('ROLE_SHIFT_MANAGER');
+
+        $token = $this->tokenOf($client, [
+            'grant_type' => 'password',
+            'client_id' => $oauthClient->getPublicId(),
+            'client_secret' => $oauthClient->getSecret(),
+            'username' => $manager->getUsername(),
+            'password' => 'password',
             'scope' => 'oauth_login',
         ]);
         $client->request('GET', '/api/v1/shifts', ['from' => self::DAY, 'to' => self::DAY], [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
 
         $this->assertSame(403, $client->getResponse()->getStatusCode());
+    }
+
+    public function testAnUnknownScopeGetsNoToken(): void
+    {
+        $client = static::createClient();
+        $oauthClient = $this->anOauthClient('password');
+        $manager = $this->aUser('ROLE_SHIFT_MANAGER');
+
+        $client->request('POST', '/oauth/v2/token', [
+            'grant_type' => 'password',
+            'client_id' => $oauthClient->getPublicId(),
+            'client_secret' => $oauthClient->getSecret(),
+            'username' => $manager->getUsername(),
+            'password' => 'password',
+            'scope' => 'api_everything',
+        ]);
+
+        $this->assertSame(400, $client->getResponse()->getStatusCode());
+        $this->assertSame('invalid_scope', json_decode($client->getResponse()->getContent(), true)['error']);
     }
 
     public function testAWrongPasswordGetsNoToken(): void

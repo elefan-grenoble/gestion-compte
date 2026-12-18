@@ -367,7 +367,7 @@ class ApiShiftControllerTest extends FunctionalTestCase
         )->getMainBeneficiary()->getUser();
     }
 
-    private function aTokenFor(User $user): string
+    private function aTokenFor(User $user, string $scope = 'api_shifts_read'): string
     {
         $client = new Client();
         $client->setRedirectUris(['https://tool.example.test/callback']);
@@ -379,7 +379,7 @@ class ApiShiftControllerTest extends FunctionalTestCase
         $token->setUser($user);
         $token->setToken(bin2hex(random_bytes(16)));
         $token->setExpiresAt(time() + 3600);
-        $token->setScope('oauth_login');
+        $token->setScope($scope);
         static::persist($token);
 
         return $token->getToken();

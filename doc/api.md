@@ -12,6 +12,18 @@ des autres erreurs.
 Les droits sont ceux de l'utilisateur auquel le jeton est lié : un jeton d'un compte sans le rôle demandé par la route
 obtient `403`, avec le code `forbidden`.
 
+Le rôle ne suffit pas : le jeton doit aussi porter la **portée** de la route, demandée par l'outil quand il obtient le
+jeton (paramètre `scope`, plusieurs portées séparées par des espaces). Chaque section indique la sienne. Sans elle, la
+réponse est `403` `forbidden`.
+
+L'espace membres sert aussi de serveur OAuth2 à d'autres services (wiki, messagerie...), qui reçoivent un jeton de portée
+`oauth_login` à chaque connexion d'un membre : un tel jeton n'ouvre aucune route de cette API, quels que soient les rôles
+du membre. Créez un client OAuth propre à chaque outil qui lit l'API, et ne lui faites demander que les portées dont il a
+besoin.
+
+Précisez toujours `scope` en demandant un jeton : avec les grants `password` et `client_credentials`, une demande sans
+`scope` reçoit toutes les portées que le serveur connaît.
+
 ## Format
 
 * Les dates sont au format ISO 8601, avec le fuseau horaire (`2031-03-10T09:00:00+01:00`).
@@ -25,7 +37,7 @@ obtient `403`, avec le code `forbidden`.
 
 ## Créneaux
 
-Rôle requis : `ROLE_SHIFT_MANAGER`.
+Rôle requis : `ROLE_SHIFT_MANAGER`. Portée du jeton : `api_shifts_read`.
 
 ### `GET /api/v1/shifts`
 
