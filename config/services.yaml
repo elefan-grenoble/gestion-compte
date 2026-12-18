@@ -470,6 +470,8 @@ services:
     class: App\Validator\Constraints\BeneficiaryCanHostValidator
     arguments:
       $container: "@service_container"
+  # src/Validator is not loaded as services: declared to get WeekCycleService
+  App\Validator\Constraints\CycleBoundaryValidator: ~
 
   # services
   shift_service:

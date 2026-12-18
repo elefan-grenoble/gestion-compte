@@ -7,11 +7,12 @@ use App\Form\AutocompleteMembershipType;
 use App\Form\DataTransformer\MembershipToStringTransformer;
 use App\Form\MembershipShiftExemptionType;
 use App\Service\WeekCycleService;
+use App\Validator\Constraints\CycleBoundary;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Forms;
-use Symfony\Component\Form\FormView;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -30,7 +31,7 @@ class MembershipShiftExemptionTypeTest extends TestCase
         $service = new WeekCycleService('2026-12-28');
         $today = new \DateTimeImmutable('today');
 
-        $view = $this->createView($service);
+        $view = $this->createForm($service)->createView();
 
         $this->assertSame('datepicker', $view['start']->vars['attr']['class']);
         // every Monday of a week A, then every Sunday of a week D, over four years
@@ -39,7 +40,34 @@ class MembershipShiftExemptionTypeTest extends TestCase
         $this->assertCount(52, json_decode($view['start']->vars['attr']['data-allowed-days']));
     }
 
-    private function createView(WeekCycleService $service): FormView
+    /**
+     * A form sent without the calendar: the server checks the rule the
+     * calendars show.
+     */
+    public function testTheServerChecksTheDaysTheCalendarsOffer(): void
+    {
+        $form = $this->createForm(new WeekCycleService('2026-12-28'));
+
+        $this->assertSame([CycleBoundary::START], $this->boundaries($form->get('start')));
+        $this->assertSame([CycleBoundary::END], $this->boundaries($form->get('end')));
+    }
+
+    /**
+     * @return string[] the boundary of each CycleBoundary constraint of the field
+     */
+    private function boundaries(FormInterface $field): array
+    {
+        $boundaries = [];
+        foreach ($field->getConfig()->getOption('constraints') as $constraint) {
+            if ($constraint instanceof CycleBoundary) {
+                $boundaries[] = $constraint->boundary;
+            }
+        }
+
+        return $boundaries;
+    }
+
+    private function createForm(WeekCycleService $service): FormInterface
     {
         $transformer = new MembershipToStringTransformer($this->createMock(EntityManagerInterface::class));
 
@@ -49,7 +77,6 @@ class MembershipShiftExemptionTypeTest extends TestCase
             ->addType(new AutocompleteMembershipType($transformer))
             ->getFormFactory()
             ->create(MembershipShiftExemptionType::class, new MembershipShiftExemption())
-            ->createView()
         ;
     }
 }

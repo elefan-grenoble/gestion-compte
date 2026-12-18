@@ -3,6 +3,7 @@
 namespace App\Form;
 
 use App\Service\WeekCycleService;
+use App\Validator\Constraints\CycleBoundary;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -48,7 +49,9 @@ class MembershipShiftExemptionType extends AbstractType
                         'constraints' => [
                             new GreaterThan([
                                 'value' => 'today',
-                            ])]]);
+                            ]),
+                            new CycleBoundary(['boundary' => CycleBoundary::START]),
+                        ]]);
                 } else {
                     $form->add('start', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Début (premier jour du cycle)', 'disabled' => true]);
                 }
@@ -59,7 +62,9 @@ class MembershipShiftExemptionType extends AbstractType
                         'constraints' => [
                             new GreaterThan([
                                 'propertyPath' => 'parent.all[start].data',
-                            ])]]);
+                            ]),
+                            new CycleBoundary(['boundary' => CycleBoundary::END]),
+                        ]]);
                 } else {
                     $form->add('end', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Fin (dernier jour du cycle)', 'disabled' => true]);
                 }
@@ -83,7 +88,9 @@ class MembershipShiftExemptionType extends AbstractType
     /**
      * Attributes of a date field with a calendar. An exemption covers whole
      * cycles: the calendar only offers the days listed in data-allowed-days
-     * (Y-m-d, JSON), computed by WeekCycleService.
+     * (Y-m-d, JSON), computed by WeekCycleService. The server checks the same
+     * rule for a form sent without the calendar: the CycleBoundary constraint
+     * of the two dates.
      *
      * @param int $weekIndex  0 for week A through 3 for week D
      * @param int $isoWeekday 1 for Monday through 7 for Sunday
