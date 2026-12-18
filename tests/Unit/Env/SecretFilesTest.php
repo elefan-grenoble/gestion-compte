@@ -131,6 +131,30 @@ class SecretFilesTest extends TestCase
         SecretFiles::read(['DATABASE_URL_FILE' => $this->dir . '/database_url']);
     }
 
+    /**
+     * @dataProvider emptyContentProvider
+     */
+    public function testRefusesAnEmptyFile(string $content): void
+    {
+        $file = $this->secret('secret', $content);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('APP_SECRET_FILE: "' . $file . '" is empty.');
+
+        SecretFiles::read(['APP_SECRET_FILE' => $file]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public function emptyContentProvider(): array
+    {
+        return [
+            'nothing' => [''],
+            'only a newline' => ["\n"],
+        ];
+    }
+
     public function testRefusesAFileThatCannotBeRead(): void
     {
         $file = $this->secret('secret', 's3cret');

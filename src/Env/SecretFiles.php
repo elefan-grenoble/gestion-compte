@@ -36,7 +36,7 @@ class SecretFiles
      *
      * @return array<string, string> the value of each variable given as a file, by name
      *
-     * @throws \RuntimeException when a file cannot be read, or when a variable is given both ways
+     * @throws \RuntimeException when a file cannot be read or is empty, or when a variable is given both ways
      */
     public static function read(array $environment, array $names = self::NAMES): array
     {
@@ -54,7 +54,12 @@ class SecretFiles
                 throw new \RuntimeException(sprintf('%s_FILE: "%s" is missing, not a file or not readable.', $name, $file));
             }
             // Editors and `echo` end the file with a newline that is not part of the secret
-            $values[$name] = rtrim($content, "\r\n");
+            $value = rtrim($content, "\r\n");
+            // An empty value would also hide the one of the .env, which is not loaded over it
+            if ('' === $value) {
+                throw new \RuntimeException(sprintf('%s_FILE: "%s" is empty.', $name, $file));
+            }
+            $values[$name] = $value;
         }
 
         return $values;
