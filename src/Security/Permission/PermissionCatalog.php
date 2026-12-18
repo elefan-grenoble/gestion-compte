@@ -91,6 +91,7 @@ final class PermissionCatalog
             'content.edit',
             'process_update.edit',
             'mail.template.view',
+            'mail.template.create',
         ],
         'ROLE_ADMIN' => [
             'permission.view',
@@ -197,7 +198,8 @@ final class PermissionCatalog
             new Permission('mail.send', 'mail', 'Envoyer un mail', 'Écrire aux membres choisis avec les filtres, à un membre ou aux inscrits d\'un créneau.'),
             new Permission('mail.history.view', 'mail', 'Voir l\'historique des mails', 'Voir les mails envoyés et à qui.'),
             new Permission('mail.template.view', 'mail', 'Voir les modèles de mails', 'Voir les modèles proposés à l\'écriture d\'un mail.'),
-            new Permission('mail.template.edit', 'mail', 'Modifier les modèles de mails', 'Créer et modifier les modèles de mails.', null, 'mail.template.view'),
+            new Permission('mail.template.create', 'mail', 'Créer des modèles de mails', 'Ajouter un modèle de mail.', null, 'mail.template.view'),
+            new Permission('mail.template.edit', 'mail', 'Modifier les modèles de mails', 'Modifier les modèles de mails existants.', null, 'mail.template.view'),
 
             // Créneaux
             new Permission('shift.admin.view', 'shift', 'Voir la gestion des créneaux', 'Ouvrir le planning de gestion des créneaux.'),

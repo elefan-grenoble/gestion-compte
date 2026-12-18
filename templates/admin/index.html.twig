@@ -63,7 +63,7 @@
                 {% endif %}
             {% endif %}
 
-            {% if is_granted("ROLE_USER_MANAGER") %}
+            {% if is_granted('mail.history.view') %}
                 <h6><i class="material-icons">mail</i>&nbsp;Mails</h6>
                 <a href="{{ path('admin_email_log_index') }}" class="waves-effect waves-light btn">
                     <i class="material-icons left">history</i>Historique
@@ -130,8 +130,10 @@
                 </a>
             {% endif %}
 
-            {% if is_granted("ROLE_PROCESS_MANAGER") %}
+            {% if is_granted("ROLE_PROCESS_MANAGER") or is_granted('mail.template.view') %}
                 <h6><i class="material-icons">content_paste</i>&nbsp;Contenus</h6>
+            {% endif %}
+            {% if is_granted("ROLE_PROCESS_MANAGER") %}
                 <a href="{{ path("admin_event_index") }}" class="waves-effect waves-light btn teal">
                     <i class="material-icons left">event</i>Événements
                 </a>
@@ -145,6 +147,8 @@
                 <a href="{{ path("dynamic_content_list") }}" class="waves-effect waves-light btn teal">
                     <i class="material-icons left">content_paste</i>Contenus dynamiques
                 </a>
+            {% endif %}
+            {% if is_granted('mail.template.view') %}
                 <a href="{{ path("email_template_list") }}" class="waves-effect waves-light btn teal">
                     <i class="material-icons left">mail</i>Modèles d'emails
                 </a>

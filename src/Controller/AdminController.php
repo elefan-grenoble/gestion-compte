@@ -98,6 +98,7 @@ class AdminController extends AbstractController
 
         // Export CSV
         if ($action == 'csv') {
+            $this->denyAccessUnlessGranted('member.export');
             /* NOTE: Ici on devrait utiliser $qb->getQuery()->iterate() pour réellement streamer les résultats de la requête un par un.
              * Appeler ->getResult() agrège tous les résultats dans la variable $members, qui consomme beaucoup de mémoire (~80Mo pour 400 lignes de CSV)
              * Mais Doctrine n'est pas content avec ->iterate() du fait de la requête, qu'il faudrait retravailler.

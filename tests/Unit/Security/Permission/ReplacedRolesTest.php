@@ -50,6 +50,11 @@ class ReplacedRolesTest extends TestCase
         'period.generate' => 'ROLE_ADMIN',
         'job.edit' => 'ROLE_ADMIN',
         'exemption_reason.edit' => 'ROLE_ADMIN',
+        'member.export' => 'ROLE_USER_MANAGER',
+        'mail.history.view' => 'ROLE_USER_MANAGER',
+        'mail.template.view' => 'ROLE_PROCESS_MANAGER',
+        'mail.template.create' => 'ROLE_PROCESS_MANAGER',
+        'mail.template.edit' => 'ROLE_ADMIN',
     ];
 
     /**
