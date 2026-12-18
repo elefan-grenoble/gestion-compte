@@ -113,7 +113,7 @@ class ImportUsersCommand extends CsvCommand
                 if ($limit and $limit <= $row) {
                     break;
                 }
-                $data = array_map('utf8_encode', $data); // utf8
+                $data = self::latin1ToUtf8($data);
                 if ($row > 1) { // skip first line
                     $progress->advance();
 

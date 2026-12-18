@@ -18,6 +18,20 @@ abstract class CsvCommand extends Command
     public const DEFAULT_LABEL = '-- N/A --';
 
     /**
+     * Converts the cells of a CSV line from ISO-8859-1 (Latin-1) to UTF-8, as utf8_encode() did.
+     *
+     * @param array<null|string> $data
+     *
+     * @return string[]
+     */
+    protected static function latin1ToUtf8(array $data): array
+    {
+        return array_map(static function ($value): string {
+            return mb_convert_encoding((string) $value, 'UTF-8', 'ISO-8859-1');
+        }, $data);
+    }
+
+    /**
      * @param string $file
      * @param string $delimiter
      * @param mixed  $nbOfColumn
@@ -75,7 +89,7 @@ abstract class CsvCommand extends Command
                 if (10 <= $row) {
                     break;
                 }
-                $data = array_map('utf8_encode', $data); // utf8
+                $data = self::latin1ToUtf8($data);
                 if ($row == 1) {
                     $head = $data;
                 } else {

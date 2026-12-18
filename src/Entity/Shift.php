@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Helper\FrenchDate;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\Common\Collections\Collection;
 
@@ -161,7 +162,7 @@ class Shift
      */
     public function __toString()
     {
-        return strftime('%A %e %B', $this->getStart()->getTimestamp()) . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi') . ' [' . $this->getShifter() . ']';
+        return FrenchDate::format($this->getStart(), 'l j F') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi') . ' [' . $this->getShifter() . ']';
     }
 
     /**
@@ -684,7 +685,7 @@ class Shift
      */
     public function getDisplayDateLongWithTime()
     {
-        return strftime('%A %e %B', $this->getStart()->getTimestamp()) . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
+        return FrenchDate::format($this->getStart(), 'l j F') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
     }
 
     /**
@@ -692,6 +693,6 @@ class Shift
      */
     public function getDisplayDateFullWithTime()
     {
-        return strftime('%A %e %B %Y', $this->getStart()->getTimestamp()) . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
+        return FrenchDate::format($this->getStart(), 'l j F Y') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
     }
 }
