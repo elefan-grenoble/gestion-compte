@@ -1,0 +1,74 @@
+# API
+
+Une API JSON permet à des outils externes de lire les données de gestion-compte sans passer par la base de données.
+Elle est préfixée par `/api/v1`.
+
+## Authentification
+
+L'API n'accepte qu'un jeton OAuth2 (`Authorization: Bearer <jeton>`), jamais le cookie de session. Sans jeton valide,
+la réponse est `401`.
+
+Les droits sont ceux de l'utilisateur auquel le jeton est lié : un jeton d'un compte sans le rôle demandé par la route
+obtient `403`.
+
+## Format
+
+* Les dates sont au format ISO 8601, avec le fuseau horaire (`2031-03-10T09:00:00+01:00`).
+* Les erreurs ont la forme `{"error": {"code": "<code>", "message": "<texte>"}}`.
+* Les listes sont paginées : `page` (1 par défaut) et `limit` (100 par défaut, 500 au maximum). La réponse contient
+  `items`, `page`, `limit` et `total` (le nombre d'éléments de toute la sélection, pas seulement de la page).
+
+## Créneaux
+
+Rôle requis : `ROLE_SHIFT_MANAGER`.
+
+### `GET /api/v1/shifts`
+
+Les créneaux qui chevauchent une période, triés par date de début.
+
+| Paramètre | Obligatoire | Description |
+|---|---|---|
+| `from`, `to` | oui | Bornes de la période, en date (`2031-03-10`) ou date-heure (`2031-03-10T09:00:00`, avec ou sans fuseau). Une date seule vaut minuit ; pour `to`, elle inclut la journée entière. Un créneau qui se termine exactement à `from`, ou commence exactement à `to`, n'est pas retourné. La période ne peut pas dépasser 31 jours. |
+| `status` | non | `all` (défaut), `free` (créneaux sans bénéficiaire) ou `booked` |
+| `job` | non | Identifiant d'un poste |
+| `beneficiary` | non | Identifiant d'un bénéficiaire |
+| `page`, `limit` | non | Pagination |
+
+Exemple de réponse :
+
+```json
+{
+  "items": [
+    {
+      "id": 8512,
+      "start": "2031-03-10T09:00:00+01:00",
+      "end": "2031-03-10T12:00:00+01:00",
+      "job": {"id": 3, "name": "Caisse"},
+      "formation": null,
+      "shifter": {
+        "id": 16,
+        "memberNumber": 1234,
+        "firstname": "Camille",
+        "lastname": "DURAND"
+      },
+      "bookedAt": "2031-03-01T18:02:11+01:00",
+      "wasCarriedOut": false,
+      "locked": false,
+      "fixed": false
+    }
+  ],
+  "page": 1,
+  "limit": 100,
+  "total": 1
+}
+```
+
+`shifter` et `bookedAt` valent `null` pour un créneau libre. Les coordonnées (email, téléphone, adresse) ne sont pas
+exposées.
+
+Erreurs `400` : `invalid_period` (dates absentes, invalides ou `from` ≥ `to`), `range_too_large` (plus de 31 jours),
+`invalid_parameter` (`status`, `job`, `beneficiary`, `page` ou `limit` incorrect).
+
+### `GET /api/v1/shifts/{id}`
+
+Un créneau, au même format que ci-dessus. `404` avec le code `shift_not_found` s'il n'existe pas.
