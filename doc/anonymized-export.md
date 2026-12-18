@@ -19,6 +19,10 @@ make db-export-anon
 make db-export-anon ANON_INPUT=prod-dump.sql ANON_OUTPUT=partageable.sql
 ```
 
+`DATABASE_URL_FILE`, le chemin d'un fichier qui contient l'URL, peut
+remplacer `DATABASE_URL`, avec les mêmes règles que l'application (voir
+« Mots de passe dans des fichiers » dans `doc/install.serveur.docker.md`).
+
 Vérifier un dump dont vous n'êtes pas sûr, sans rien anonymiser :
 
 ```bash

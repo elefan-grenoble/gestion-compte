@@ -78,6 +78,35 @@ ROUTER_REQUEST_CONTEXT_SCHEME=https
 
 `serverVersion` doit correspondre au serveur réel : l'application ne se connecte pas à la base au démarrage pour la deviner. Le reste du fichier (nom de la coopérative, e-mails, fonctionnalités…) se règle comme pour toute installation : voir les commentaires de `app.env.dist`.
 
+### Mots de passe dans des fichiers (facultatif)
+
+Les mots de passe et les clés peuvent être rangés chacun dans son propre fichier plutôt que dans `app.env`, par exemple pour les gérer en [secrets Docker](https://docs.docker.com/compose/how-tos/use-secrets/). La convention est celle des images officielles de MariaDB ou de PostgreSQL : la variable `<NOM>_FILE` donne le chemin du fichier dans le conteneur, et le contenu du fichier remplace la valeur de `<NOM>` dans `app.env`. Les retours à la ligne en fin de fichier sont ignorés, et un fichier vide est refusé.
+
+Variables concernées : `APP_SECRET`, `DATABASE_URL`, `MAILER_DSN`, `OIDC_CLIENT_SECRET`, `SWIPE_CARD_SECRET`, `HELLOASSO_CLIENT_SECRET`, `IGLOOHOME_CLIENT_SECRET`, `SUPER_ADMIN_INITIAL_PASSWORD` et `LOGGING_MATTERMOST_URL`.
+
+Exemple pour `DATABASE_URL`, dans un fichier `compose.override.yaml` placé à côté de `compose.yaml` (`docker compose` le lit de lui-même) :
+
+```yaml
+services:
+  php: &secrets
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+    secrets: [database_url]
+  cron: *secrets
+
+secrets:
+  database_url:
+    file: ./secrets/database_url
+```
+
+```shell
+sudo mkdir -m 750 secrets
+sudo nano secrets/database_url
+sudo chown root:33 secrets/database_url && sudo chmod 640 secrets/database_url
+```
+
+Le fichier est monté tel quel : comme `app.env`, il doit être lisible par le groupe `33`. La ligne `DATABASE_URL` peut alors être retirée d'`app.env`. Ne pas donner à la fois `<NOM>` et `<NOM>_FILE` dans `environment:` : les conteneurs `php` et `cron` refusent de démarrer, comme pour un fichier absent, illisible ou vide, avec le nom de la variable dans le message (`sudo docker compose logs php`).
+
 ## 4. Démarrer
 
 ```shell
