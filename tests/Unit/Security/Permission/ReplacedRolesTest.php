@@ -55,6 +55,15 @@ class ReplacedRolesTest extends TestCase
         'mail.template.view' => 'ROLE_PROCESS_MANAGER',
         'mail.template.create' => 'ROLE_PROCESS_MANAGER',
         'mail.template.edit' => 'ROLE_ADMIN',
+        'event.view' => 'ROLE_PROCESS_MANAGER',
+        'event.edit' => 'ROLE_PROCESS_MANAGER',
+        'process_update.edit' => 'ROLE_PROCESS_MANAGER',
+        'content.edit' => 'ROLE_PROCESS_MANAGER',
+        'opening_hours.kind.edit' => 'ROLE_PROCESS_MANAGER',
+        'event.delete' => 'ROLE_ADMIN',
+        'opening_hours.edit' => 'ROLE_ADMIN',
+        'social_network.edit' => 'ROLE_ADMIN',
+        'event.proxy.edit' => 'ROLE_SUPER_ADMIN',
     ];
 
     /**

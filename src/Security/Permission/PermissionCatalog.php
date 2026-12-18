@@ -90,6 +90,7 @@ final class PermissionCatalog
             'event.edit',
             'content.edit',
             'process_update.edit',
+            'opening_hours.kind.edit',
             'mail.template.view',
             'mail.template.create',
         ],
@@ -106,6 +107,7 @@ final class PermissionCatalog
             'job.edit',
             'exemption_reason.edit',
             'commission.edit',
+            'event.delete',
             'opening_hours.edit',
             'social_network.edit',
         ],
@@ -224,12 +226,14 @@ final class PermissionCatalog
             // Événements
             new Permission('event.view', 'event', 'Voir la gestion des événements', 'Voir les événements, leurs signatures et procurations.'),
             new Permission('event.edit', 'event', 'Modifier les événements', 'Créer et modifier les événements et leurs types.', null, 'event.view'),
+            new Permission('event.delete', 'event', 'Supprimer des événements', 'Supprimer un événement ou un type d\'événement.', 'event.edit'),
             new Permission('event.proxy.edit', 'event', 'Modifier les procurations', 'Modifier ou supprimer la procuration d\'un membre.', 'event.edit'),
 
             // Contenus
             new Permission('content.edit', 'content', 'Changer les contenus', 'Modifier les textes de l\'application (contenus dynamiques).'),
             new Permission('process_update.edit', 'content', 'Publier des annonces', 'Publier et modifier les annonces de procédures.'),
             new Permission('opening_hours.edit', 'content', 'Gérer les horaires', 'Modifier les horaires d\'ouverture et les fermetures exceptionnelles.'),
+            new Permission('opening_hours.kind.edit', 'content', 'Gérer les types d\'horaires', 'Créer et modifier les types d\'horaires d\'ouverture.'),
             new Permission('social_network.edit', 'content', 'Gérer les réseaux sociaux', 'Modifier les liens vers les réseaux sociaux.'),
             new Permission('widget.view', 'content', 'Voir les widgets', 'Horaires, événements, créneaux et fermetures, à intégrer sur un autre site.'),
 
