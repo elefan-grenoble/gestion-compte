@@ -59,6 +59,8 @@ Requires DATABASE_URL in the environment, pointing at the source database:
 
   export DATABASE_URL='mysql://user:pass@host:3306/dbname'
 
+or DATABASE_URL_FILE, the path of a file holding it (Docker secrets).
+
 The source database is only ever read from. See
 doc/anonymized-export.md for the privileges that account needs.
 USAGE
@@ -102,6 +104,25 @@ done
 [[ -n "${OUTPUT}" ]] || { usage >&2; die "--output is required"; }
 [[ -n "${PASSWORD}" ]] || die "--password cannot be empty"
 [[ -z "${INPUT}" || -r "${INPUT}" ]] || die "cannot read input dump '${INPUT}'"
+
+# DATABASE_URL may come as a file, as config/bootstrap.php allows: same
+# rules, and DATABASE_URL_FILE is then dropped, because bin/console,
+# called below with DATABASE_URL, refuses to start with both.
+if [[ -n "${DATABASE_URL_FILE:-}" ]]; then
+    [[ -z "${DATABASE_URL:-}" ]] \
+        || die "DATABASE_URL and DATABASE_URL_FILE are both set: give only one of them"
+    [[ -f "${DATABASE_URL_FILE}" && -r "${DATABASE_URL_FILE}" ]] \
+        || die "DATABASE_URL_FILE: '${DATABASE_URL_FILE}' is missing, not a file or not readable"
+    DATABASE_URL="$(< "${DATABASE_URL_FILE}")"
+    # $(< ) already drops the trailing newlines, not the carriage returns
+    while [[ "${DATABASE_URL}" == *$'\r' || "${DATABASE_URL}" == *$'\n' ]]; do
+        DATABASE_URL="${DATABASE_URL%?}"
+    done
+    [[ -n "${DATABASE_URL}" ]] || die "DATABASE_URL_FILE: '${DATABASE_URL_FILE}' is empty"
+    export DATABASE_URL
+fi
+unset DATABASE_URL_FILE
+
 [[ -n "${DATABASE_URL:-}" ]] || die "DATABASE_URL is not set (see --help)"
 
 # --- connection details ---------------------------------------------
