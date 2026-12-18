@@ -3,44 +3,39 @@
 namespace App\Helper;
 
 /**
- * French dates without strftime() (deprecated since PHP 8.1), the intl
- * extension or the locales of the system.
+ * French dates with the intl extension (IntlDateFormatter), in place of
+ * strftime() (deprecated since PHP 8.1): they do not depend on the locales
+ * installed on the system nor on setlocale().
  */
 final class FrenchDate
 {
-    /** Indexed like Period::dayOfWeek and OpeningHour::dayOfWeek: 0 = Monday. */
-    private const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-
-    private const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    private const LOCALE = 'fr_FR';
 
     /**
-     * Same as DateTimeInterface::format(), but "l" (day) and "F" (month) are
-     * written in French: format($date, 'l j F Y') gives "mercredi 29 juin 2022".
+     * Writes the date with an ICU pattern, the day and the month in French:
+     * format($date, "EEEE d MMMM y 'à' H'h'mm") gives "mercredi 29 juin 2022 à 9h30".
      *
      * Like strftime() did, the date is written in the default timezone.
+     *
+     * @param string $pattern see https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table
      */
-    public static function format(\DateTimeInterface $date, string $format): string
+    public static function format(\DateTimeInterface $date, string $pattern): string
     {
-        $date = (new \DateTimeImmutable('@' . $date->getTimestamp()))->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+        $formatter = new \IntlDateFormatter(
+            self::LOCALE,
+            \IntlDateFormatter::NONE,
+            \IntlDateFormatter::NONE,
+            date_default_timezone_get(),
+            \IntlDateFormatter::GREGORIAN,
+            $pattern
+        );
 
-        $frenchFormat = '';
-        $length = strlen($format);
-        for ($i = 0; $i < $length; ++$i) {
-            $character = $format[$i];
-            if ($character === '\\') {
-                // an escaped character is kept as it is, with its backslash
-                $frenchFormat .= substr($format, $i, 2);
-                ++$i;
-            } elseif ($character === 'l') {
-                $frenchFormat .= self::escape(self::DAYS[(int) $date->format('N') - 1]);
-            } elseif ($character === 'F') {
-                $frenchFormat .= self::escape(self::MONTHS[(int) $date->format('n') - 1]);
-            } else {
-                $frenchFormat .= $character;
-            }
+        $formatted = $formatter->format($date->getTimestamp());
+        if (false === $formatted) {
+            throw new \RuntimeException(sprintf('The date cannot be written with the pattern "%s": %s', $pattern, $formatter->getErrorMessage()));
         }
 
-        return $date->format($frenchFormat);
+        return $formatted;
     }
 
     /**
@@ -48,14 +43,9 @@ final class FrenchDate
      */
     public static function dayName(int $dayOfWeek): string
     {
-        return self::DAYS[($dayOfWeek % 7 + 7) % 7];
-    }
+        // 2024-01-01 is a Monday; at noon in the default timezone, the one the date is written in.
+        $monday = new \DateTimeImmutable('2024-01-01 12:00', new \DateTimeZone(date_default_timezone_get()));
 
-    /**
-     * Escapes the letters of a text so that DateTimeInterface::format() writes it as it is.
-     */
-    private static function escape(string $text): string
-    {
-        return preg_replace('/[A-Za-z]/', '\\\$0', $text);
+        return self::format($monday->modify(sprintf('%+d days', ($dayOfWeek % 7 + 7) % 7)), 'EEEE');
     }
 }

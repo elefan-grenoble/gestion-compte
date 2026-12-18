@@ -275,7 +275,7 @@ class EmailingEventListener
 
         $d = date_diff(new \DateTime('now'), $shift->getStart())->format('%a');
 
-        $emailObject = '[ESPACE MEMBRES] Reprends ton créneau du ' . FrenchDate::format($formerShift->getStart(), 'j F') . ' dans ' . $d . ' jours';
+        $emailObject = '[ESPACE MEMBRES] Reprends ton créneau du ' . FrenchDate::format($formerShift->getStart(), 'd MMMM') . ' dans ' . $d . ' jours';
         $emailTo = $beneficiary->getEmail();
 
         $router = $this->container->get('router');
@@ -484,7 +484,7 @@ class EmailingEventListener
         $recipients = $event->getRecipients();
 
         if ($alerts && $recipients) {
-            $emailObject = '[ALERTE CRENEAUX] ' . FrenchDate::format($date, 'l j F');
+            $emailObject = '[ALERTE CRENEAUX] ' . FrenchDate::format($date, 'EEEE d MMMM');
             $emailTo = $recipients;
 
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($event->getTemplate());

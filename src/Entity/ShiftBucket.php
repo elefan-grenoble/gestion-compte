@@ -279,6 +279,6 @@ class ShiftBucket
      */
     public function getDisplayDateLongWithTime()
     {
-        return FrenchDate::format($this->getStart(), 'l j F') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
+        return FrenchDate::format($this->getStart(), 'EEEE d MMMM') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
     }
 }

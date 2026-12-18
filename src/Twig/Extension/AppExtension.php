@@ -215,7 +215,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr(\DateTime $date)
     {
-        return FrenchDate::format($date, 'j F Y');
+        return FrenchDate::format($date, 'd MMMM y');
     }
 
     /**
@@ -223,7 +223,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_long(\DateTime $date)
     {
-        return FrenchDate::format($date, 'l j F');
+        return FrenchDate::format($date, 'EEEE d MMMM');
     }
 
     /**
@@ -231,7 +231,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_full(\DateTime $date)
     {
-        return FrenchDate::format($date, 'l j F Y');
+        return FrenchDate::format($date, 'EEEE d MMMM y');
     }
 
     /**
@@ -239,7 +239,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_with_time(\DateTime $date)
     {
-        return FrenchDate::format($date, 'j F Y à G\hi');
+        return FrenchDate::format($date, "d MMMM y 'à' H'h'mm");
     }
 
     /**
@@ -249,7 +249,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_long_with_time(\DateTime $date)
     {
-        return FrenchDate::format($date, 'l j F à G\hi');
+        return FrenchDate::format($date, "EEEE d MMMM 'à' H'h'mm");
     }
 
     /**
@@ -259,7 +259,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_full_with_time($date)
     {
-        return FrenchDate::format($date, 'l j F Y à G\hi');
+        return FrenchDate::format($date, "EEEE d MMMM y 'à' H'h'mm");
     }
 
     /**
@@ -269,7 +269,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_short($date)  // \DateTime or \DateTimeImmutable
     {
-        return FrenchDate::format($date, 'd/m/Y');
+        return FrenchDate::format($date, 'dd/MM/y');
     }
 
     /**
@@ -277,7 +277,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_time(\DateTime $date)
     {
-        return FrenchDate::format($date, 'd/m/Y G\hi');
+        return FrenchDate::format($date, "dd/MM/y H'h'mm");
     }
 
     /**
@@ -295,10 +295,10 @@ class AppExtension extends AbstractExtension
     {
         $time_minutes = $date->format('i');
         if ($time_minutes == '00') {
-            return FrenchDate::format($date, 'G\h');
+            return FrenchDate::format($date, "H'h'");
         }
 
-        return FrenchDate::format($date, 'G\hi');
+        return FrenchDate::format($date, "H'h'mm");
     }
 
     public function payment_mode_devise(int $value)
