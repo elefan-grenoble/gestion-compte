@@ -31,7 +31,7 @@ class MembershipShiftExemptionTypeTest extends TestCase
         $service = new WeekCycleService('2026-12-28');
         $today = new \DateTimeImmutable('today');
 
-        $view = $this->createForm($service)->createView();
+        $view = $this->createForm($service, 'abcd')->createView();
 
         $this->assertSame('datepicker', $view['start']->vars['attr']['class']);
         // every Monday of a week A, then every Sunday of a week D, over four years
@@ -46,10 +46,35 @@ class MembershipShiftExemptionTypeTest extends TestCase
      */
     public function testTheServerChecksTheDaysTheCalendarsOffer(): void
     {
-        $form = $this->createForm(new WeekCycleService('2026-12-28'));
+        $form = $this->createForm(new WeekCycleService('2026-12-28'), 'abcd');
 
         $this->assertSame([CycleBoundary::START], $this->boundaries($form->get('start')));
         $this->assertSame([CycleBoundary::END], $this->boundaries($form->get('end')));
+    }
+
+    /**
+     * Each membership has its own cycle, counted from its first shift: no day
+     * is the first or the last day of a cycle for everyone.
+     *
+     * @dataProvider otherCycleTypesProvider
+     */
+    public function testWithTheCyclesOfEachMembershipEveryDayCanBePicked(string $cycleType): void
+    {
+        $form = $this->createForm(new WeekCycleService('2026-12-28'), $cycleType);
+        $view = $form->createView();
+
+        $this->assertSame(['class' => 'datepicker'], $view['start']->vars['attr']);
+        $this->assertSame(['class' => 'datepicker'], $view['end']->vars['attr']);
+        $this->assertSame([], $this->boundaries($form->get('start')));
+        $this->assertSame([], $this->boundaries($form->get('end')));
+    }
+
+    public function otherCycleTypesProvider(): array
+    {
+        return [
+            'no cycle type' => [''],
+            'anything but abcd' => ['membership'],
+        ];
     }
 
     /**
@@ -67,13 +92,13 @@ class MembershipShiftExemptionTypeTest extends TestCase
         return $boundaries;
     }
 
-    private function createForm(WeekCycleService $service): FormInterface
+    private function createForm(WeekCycleService $service, string $cycleType): FormInterface
     {
         $transformer = new MembershipToStringTransformer($this->createMock(EntityManagerInterface::class));
 
         return Forms::createFormFactoryBuilder()
             ->addExtension(new ValidatorExtension(Validation::createValidator()))
-            ->addType(new MembershipShiftExemptionType($service))
+            ->addType(new MembershipShiftExemptionType($service, $cycleType))
             ->addType(new AutocompleteMembershipType($transformer))
             ->getFormFactory()
             ->create(MembershipShiftExemptionType::class, new MembershipShiftExemption())

@@ -7,7 +7,8 @@
     $(document).ready(function() {
         $('#app_membershipshiftexemption_start, #app_membershipshiftexemption_end').each(function() {
             // The days that can be picked come from the form (MembershipShiftExemptionType):
-            // nothing is computed here. A date that can no longer be changed has no list.
+            // nothing is computed here. Without a list, every day can be picked: the cycles are
+            // not the ABCD ones (CYCLE_TYPE), or the date can no longer be changed.
             var allowedDays = $(this).data('allowed-days');
             $(this).datepicker({
                 disableDayFn: function(date) {

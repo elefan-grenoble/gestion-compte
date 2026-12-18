@@ -21,9 +21,13 @@ class MembershipShiftExemptionType extends AbstractType
     /** @var WeekCycleService */
     private $weekCycleService;
 
-    public function __construct(WeekCycleService $weekCycleService)
+    /** @var string */
+    private $cycleType;
+
+    public function __construct(WeekCycleService $weekCycleService, string $cycle_type)
     {
         $this->weekCycleService = $weekCycleService;
+        $this->cycleType = $cycle_type;
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options)
@@ -50,7 +54,7 @@ class MembershipShiftExemptionType extends AbstractType
                             new GreaterThan([
                                 'value' => 'today',
                             ]),
-                            new CycleBoundary(['boundary' => CycleBoundary::START]),
+                            ...$this->cycleBoundary(CycleBoundary::START),
                         ]]);
                 } else {
                     $form->add('start', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Début (premier jour du cycle)', 'disabled' => true]);
@@ -63,7 +67,7 @@ class MembershipShiftExemptionType extends AbstractType
                             new GreaterThan([
                                 'propertyPath' => 'parent.all[start].data',
                             ]),
-                            new CycleBoundary(['boundary' => CycleBoundary::END]),
+                            ...$this->cycleBoundary(CycleBoundary::END),
                         ]]);
                 } else {
                     $form->add('end', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Fin (dernier jour du cycle)', 'disabled' => true]);
@@ -86,11 +90,13 @@ class MembershipShiftExemptionType extends AbstractType
     }
 
     /**
-     * Attributes of a date field with a calendar. An exemption covers whole
-     * cycles: the calendar only offers the days listed in data-allowed-days
-     * (Y-m-d, JSON), computed by WeekCycleService. The server checks the same
-     * rule for a form sent without the calendar: the CycleBoundary constraint
-     * of the two dates.
+     * Attributes of a date field with a calendar. With the ABCD cycle, an
+     * exemption covers whole cycles: the calendar only offers the days listed
+     * in data-allowed-days (Y-m-d, JSON), computed by WeekCycleService, and
+     * the server checks the same rule (see cycleBoundary()). With the other
+     * cycle types, each membership has its own cycle, counted from its first
+     * shift: no day is the first or the last of a cycle for everyone, and
+     * every day can be picked.
      *
      * @param int $weekIndex  0 for week A through 3 for week D
      * @param int $isoWeekday 1 for Monday through 7 for Sunday
@@ -99,8 +105,25 @@ class MembershipShiftExemptionType extends AbstractType
      */
     private function datepickerAttributes(int $weekIndex, int $isoWeekday): array
     {
-        $days = $this->weekCycleService->getDaysOfCycleWeek($weekIndex, $isoWeekday, new \DateTimeImmutable('today'), self::WEEKS_AHEAD);
+        $attributes = ['class' => 'datepicker'];
+        if ('abcd' === $this->cycleType) {
+            $days = $this->weekCycleService->getDaysOfCycleWeek($weekIndex, $isoWeekday, new \DateTimeImmutable('today'), self::WEEKS_AHEAD);
+            $attributes['data-allowed-days'] = json_encode($days);
+        }
 
-        return ['class' => 'datepicker', 'data-allowed-days' => json_encode($days)];
+        return $attributes;
+    }
+
+    /**
+     * With the ABCD cycle, the constraint that checks on the server the rule
+     * of the calendar, for a form sent without it; no constraint otherwise.
+     *
+     * @param string $boundary CycleBoundary::START or CycleBoundary::END
+     *
+     * @return CycleBoundary[]
+     */
+    private function cycleBoundary(string $boundary): array
+    {
+        return 'abcd' === $this->cycleType ? [new CycleBoundary(['boundary' => $boundary])] : [];
     }
 }
