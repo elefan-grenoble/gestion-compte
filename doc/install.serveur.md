@@ -11,6 +11,7 @@
 * php-mysql (ou php-pdo_mysql)
 * php-xml
 * php-gd
+* php-intl (dates en français)
 
 ## Installation
 

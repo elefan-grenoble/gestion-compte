@@ -566,6 +566,26 @@ class ShiftTest extends TestCase
         $this->assertSame($expected, $shift->getDisplayDateWithTime());
     }
 
+    public function testGetDisplayDateLongWithTime(): void
+    {
+        $shift = $this->createShift(
+            new \DateTime('2022-07-22 09:30'),
+            new \DateTime('2022-07-22 12:30')
+        );
+
+        $this->assertSame('vendredi 22 juillet de 9h30 à 12h30', $shift->getDisplayDateLongWithTime());
+    }
+
+    public function testGetDisplayDateFullWithTime(): void
+    {
+        $shift = $this->createShift(
+            new \DateTime('2022-07-22 09:30'),
+            new \DateTime('2022-07-22 12:30')
+        );
+
+        $this->assertSame('vendredi 22 juillet 2022 de 9h30 à 12h30', $shift->getDisplayDateFullWithTime());
+    }
+
     // ── createdAt lifecycle ──────────────────────────────────────────
 
     public function testSetCreatedAtValueOnlyOnce(): void
