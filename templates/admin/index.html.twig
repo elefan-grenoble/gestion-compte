@@ -171,6 +171,11 @@
 
             {% if is_granted("ROLE_ADMIN") %}
                 <h6><i class="material-icons">verified_user</i>&nbsp;Rôles utilisateurs</h6>
+                {% if is_granted("permission.view") %}
+                    <a href="{{ path("permission_list") }}" class="waves-effect waves-light btn deep-purple">
+                        <i class="material-icons left">verified_user</i>Permissions
+                    </a>
+                {% endif %}
                 <a href="{{ path("roles_list") }}" class="waves-effect waves-light btn deep-purple">
                     <i class="material-icons left">list</i>Liste des roles
                 </a>

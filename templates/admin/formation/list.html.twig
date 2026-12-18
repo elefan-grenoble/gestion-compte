@@ -18,14 +18,12 @@
                 <th>Description</th>
                 <th>Lien<br />(vers une doc)</th>
                 <th>Nombre de membres</th>
-                <th>Rôles associés</th>
-                <th>Actions</th>
             </tr>
         </thead>
         <tbody>
             {% for formation in formations %}
                 <tr id="formation_{{ formation.id }}">
-                    <td>{{ formation.name }}</td>
+                    <td><a href="{{ path('formation_show', { 'id': formation.id }) }}">{{ formation.name }}</a></td>
                     <td class="center-align">
                         {% if formation.description is not empty %}
                             <i class="material-icons" title="{{ formation.description }}">playlist_add_check</i>
@@ -36,24 +34,16 @@
                             <a href="{{ formation.url }}" target="_blank">lien</a>
                         {% endif %}
                     </td>
-                    <td>{{ formation.beneficiaries | length }}</td>
-                    <td>
-                        {% for role in formation.roles %}
-                            <div class="chip purple-text">{{ role }}</div>
-                        {% endfor %}
-                    </td>
-                    <td>
-                        <a href="{{ path("formation_edit", { 'id': formation.id }) }}">
-                            <i class="material-icons">edit</i>Editer
-                        </a>
-                    </td>
+                    <td><a href="{{ path('user_index', { 'formation': formation.id }) }}">{{ formation.beneficiaries | length }}</a></td>
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 
-    <br />
-    <a href="{{ path('formation_new') }}" class="btn">
-        <i class="material-icons left">add</i>Ajouter une formation
-    </a>
+    {% if is_granted('formation.edit') %}
+        <br />
+        <a href="{{ path('formation_new') }}" class="btn">
+            <i class="material-icons left">add</i>Ajouter une formation
+        </a>
+    {% endif %}
 {% endblock %}

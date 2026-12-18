@@ -9,6 +9,14 @@
 <div class="row">
     {{ form_row(form.url) }}
 </div>
+{% if form.vars.value.roles is not empty %}
+    <div class="row">
+        <label>Permissions</label>
+        <div>
+            {% include "admin/formation/_permissions.html.twig" with { roles: form.vars.value.roles } %}
+        </div>
+    </div>
+{% endif %}
 
 <div>
     <button type="submit" class="btn waves-effect waves-light"><i class="material-icons left">save</i>Enregistrer</button>
