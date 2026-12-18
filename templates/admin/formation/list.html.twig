@@ -36,7 +36,7 @@
                             <a href="{{ formation.url }}" target="_blank">lien</a>
                         {% endif %}
                     </td>
-                    <td>{{ formation.beneficiaries | length }}</td>
+                    <td><a href="{{ path('user_index', { 'formation': formation.id }) }}">{{ formation.beneficiaries | length }}</a></td>
                     <td>
                         {% for role in formation.roles %}
                             <div class="chip purple-text">{{ role }}</div>

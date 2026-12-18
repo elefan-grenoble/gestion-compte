@@ -31,7 +31,7 @@
                 {{ project_name }}
             </a>
             <ul id="nav-desktop" class="right hide-on-med-and-down">
-                {% if is_granted("ROLE_ADMIN_PANEL") %}
+                {% if is_granted("admin.access") %}
                     <li class="highlight">
                         <a href="{{ path("admin") }}" title="Administration" data-cy="admin_link">
                             <i class="material-icons left">build</i>
@@ -98,7 +98,7 @@
                             </a>
                         </li>
                     {% endif %}
-                    {% if is_granted("ROLE_ADMIN_PANEL") %}
+                    {% if is_granted("admin.access") %}
                         <li class="indigo lighten-5">
                             <a href="{{ path("admin") }}" class="">
                                 <i class="material-icons left indigo-text darken-4">build</i>Administration

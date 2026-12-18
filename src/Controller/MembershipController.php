@@ -367,14 +367,14 @@ class MembershipController extends AbstractController
      *
      * @Route("/edit", name="member_edit_firewall", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.view')")
      *
      * @return RedirectResponse|Response
      */
     public function editFirewallAction(Request $request)
     {
 
-        if ($this->isGranted('ROLE_USER_VIEWER')) {
+        if ($this->isGranted('member.view')) {
             $form = $this->createFormBuilder()
                 ->add('member_number', IntegerType::class, ['label' => 'Numéro d\'adhérent'])
                 ->add('username', HiddenType::class, ['attr' => ['value' => '']])
@@ -496,7 +496,7 @@ class MembershipController extends AbstractController
      *
      * @Route("/{id}/flying", name="member_flying", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.status.edit')")
      *
      * @return RedirectResponse
      */
@@ -645,7 +645,7 @@ class MembershipController extends AbstractController
      *
      * @Route("/{id}/withdrawn", name="member_withdrawn", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.status.edit')")
      *
      * @return RedirectResponse
      */
@@ -1002,7 +1002,7 @@ class MembershipController extends AbstractController
      *
      * @Route("/office_tools", name="user_office_tools", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.create')")
      */
     public function officeToolsAction(Request $request)
     {
@@ -1231,7 +1231,7 @@ class MembershipController extends AbstractController
         if (!$securityContext->isGranted('IS_AUTHENTICATED_REMEMBERED')) {
             return $this->redirectToRoute('homepage');
         }
-        if ($this->get('security.authorization_checker')->isGranted('ROLE_USER_MANAGER')) {
+        if ($this->get('security.authorization_checker')->isGranted('member.edit')) {
             return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber()]);
         }
 
