@@ -2,8 +2,12 @@
 
 namespace App\Tests\Unit\Security\Permission;
 
+use App\Entity\User;
 use App\Security\Permission\PermissionCatalog;
 use App\Security\Permission\PermissionResolver;
+use App\Security\Permission\PseudoFormations;
+use App\Service\BeneficiaryService;
+use App\Service\ShiftService;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\Core\Role\RoleHierarchy;
 use Symfony\Component\Yaml\Yaml;
@@ -11,7 +15,8 @@ use Symfony\Component\Yaml\Yaml;
 /**
  * A check on a former role, replaced by a check on a permission, keeps the same
  * rights: the permission is given by exactly the former roles that reach the
- * role it replaces, and by no pseudo-formation.
+ * role it replaces, and by no pseudo-formation; or, for ROLE_USER, by the
+ * pseudo-formation that every account is in.
  *
  * @internal
  */
@@ -35,7 +40,23 @@ class ReplacedRolesTest extends TestCase
         'member.followup.view' => 'ROLE_USER_MANAGER',
         'mail.send' => 'ROLE_USER_MANAGER',
         'member.timelog.edit' => 'ROLE_SHIFT_MANAGER',
+        'shift.admin.view' => 'ROLE_SHIFT_MANAGER',
+        'shift.edit' => 'ROLE_SHIFT_MANAGER',
+        'shift.book.edit' => 'ROLE_SHIFT_MANAGER',
+        'shift.freelog.view' => 'ROLE_SHIFT_MANAGER',
+        'period.edit' => 'ROLE_SHIFT_MANAGER',
+        'shift.delete' => 'ROLE_ADMIN',
+        'period.delete' => 'ROLE_ADMIN',
+        'period.generate' => 'ROLE_ADMIN',
+        'job.edit' => 'ROLE_ADMIN',
+        'exemption_reason.edit' => 'ROLE_ADMIN',
     ];
+
+    /**
+     * The permissions that replace ROLE_USER: the pseudo-formation "Membre",
+     * which every account is in, gives them.
+     */
+    private const EVERY_MEMBER = ['period.view', 'shift.own.free'];
 
     private RoleHierarchy $hierarchy;
     private PermissionResolver $resolver;
@@ -74,6 +95,15 @@ class ReplacedRolesTest extends TestCase
         }
 
         return $cases;
+    }
+
+    public function testEveryAccountHasThePermissionsThatReplaceRoleUser(): void
+    {
+        $pseudoFormations = new PseudoFormations($this->createMock(ShiftService::class), $this->createMock(BeneficiaryService::class));
+        $this->assertTrue($pseudoFormations->isIn(PermissionCatalog::MEMBER, new User()));
+        foreach (self::EVERY_MEMBER as $permission) {
+            $this->assertContains($permission, $this->resolver->pseudoFormation(PermissionCatalog::MEMBER), $permission);
+        }
     }
 
     /**
