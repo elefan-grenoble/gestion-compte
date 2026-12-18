@@ -2,6 +2,7 @@
 
 namespace App\Form;
 
+use App\Service\WeekCycleService;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -13,6 +14,17 @@ use Symfony\Component\Validator\Constraints\GreaterThan;
 
 class MembershipShiftExemptionType extends AbstractType
 {
+    /** How far ahead the calendars offer days: four years. */
+    private const WEEKS_AHEAD = 208;
+
+    /** @var WeekCycleService */
+    private $weekCycleService;
+
+    public function __construct(WeekCycleService $weekCycleService)
+    {
+        $this->weekCycleService = $weekCycleService;
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options)
     {
         $builder->add('shiftExemption', null, ['label' => 'Nature de l\'exemption'])
@@ -31,7 +43,8 @@ class MembershipShiftExemptionType extends AbstractType
                 $now = new \DateTime();
                 // checks if the MembershipShiftExamption object is "new" or start date in future
                 if (!$membershipShiftExemption || null === $membershipShiftExemption->getId() || ($membershipShiftExemption && $membershipShiftExemption->getStart() > $now)) {
-                    $form->add('start', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Début (premier jour du cycle)', 'attr' => ['class' => 'datepicker'],
+                    // the first day of a cycle: the Monday of a week A
+                    $form->add('start', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Début (premier jour du cycle)', 'attr' => $this->datepickerAttributes(0, 1),
                         'constraints' => [
                             new GreaterThan([
                                 'value' => 'today',
@@ -41,7 +54,8 @@ class MembershipShiftExemptionType extends AbstractType
                 }
                 // checks if the MembershipShiftExamption object is "new" or end date in future
                 if (!$membershipShiftExemption || null === $membershipShiftExemption->getId() || $membershipShiftExemption->getEnd() > $now) {
-                    $form->add('end', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Fin (dernier jour du cycle)', 'attr' => ['class' => 'datepicker'],
+                    // the last day of a cycle: the Sunday of a week D
+                    $form->add('end', DateType::class, ['html5' => false, 'widget' => 'single_text', 'label' => 'Fin (dernier jour du cycle)', 'attr' => $this->datepickerAttributes(3, 7),
                         'constraints' => [
                             new GreaterThan([
                                 'propertyPath' => 'parent.all[start].data',
@@ -64,5 +78,22 @@ class MembershipShiftExemptionType extends AbstractType
     public function getBlockPrefix()
     {
         return 'app_membershipshiftexemption';
+    }
+
+    /**
+     * Attributes of a date field with a calendar. An exemption covers whole
+     * cycles: the calendar only offers the days listed in data-allowed-days
+     * (Y-m-d, JSON), computed by WeekCycleService.
+     *
+     * @param int $weekIndex  0 for week A through 3 for week D
+     * @param int $isoWeekday 1 for Monday through 7 for Sunday
+     *
+     * @return array<string, string>
+     */
+    private function datepickerAttributes(int $weekIndex, int $isoWeekday): array
+    {
+        $days = $this->weekCycleService->getDaysOfCycleWeek($weekIndex, $isoWeekday, new \DateTimeImmutable('today'), self::WEEKS_AHEAD);
+
+        return ['class' => 'datepicker', 'data-allowed-days' => json_encode($days)];
     }
 }

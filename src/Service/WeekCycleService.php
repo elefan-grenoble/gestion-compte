@@ -93,6 +93,31 @@ class WeekCycleService
     }
 
     /**
+     * The days that are a given weekday of a given week of the cycle, from
+     * the week of $from on: every Monday of a week A (the first day of a
+     * cycle), every Sunday of a week D (its last day)...
+     *
+     * @param int $weekIndex  0 for week A through 3 for week D
+     * @param int $isoWeekday 1 for Monday through 7 for Sunday
+     * @param int $weeks      how many weeks are looked at, the week of $from included
+     *
+     * @return string[] the days (Y-m-d), in order
+     */
+    public function getDaysOfCycleWeek(int $weekIndex, int $isoWeekday, \DateTimeInterface $from, int $weeks): array
+    {
+        $days = [];
+        $monday = self::mondayOf($from);
+        for ($i = 0; $i < $weeks; ++$i) {
+            if ($this->getWeekCycleIndex($monday) === $weekIndex) {
+                $days[] = $monday->modify('+' . ($isoWeekday - 1) . ' days')->format('Y-m-d');
+            }
+            $monday = $monday->modify('+7 days');
+        }
+
+        return $days;
+    }
+
+    /**
      * Monday of the week of the date, as a calendar day (00:00 UTC): days are
      * counted on the calendar, whatever the timezone and the daylight saving
      * time of the date.
