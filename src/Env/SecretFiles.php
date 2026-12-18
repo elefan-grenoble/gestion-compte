@@ -47,7 +47,7 @@ class SecretFiles
                 continue;
             }
             if ('' !== ($environment[$name] ?? '')) {
-                throw new \RuntimeException(sprintf('%1$s and %1$s_FILE are both set: give only one of them.', $name));
+                throw new \RuntimeException(sprintf('%1$s and %1$s_FILE ("%2$s") are both set: give only one of them.', $name, $file));
             }
             $content = is_file($file) && is_readable($file) ? file_get_contents($file) : false;
             if (false === $content) {

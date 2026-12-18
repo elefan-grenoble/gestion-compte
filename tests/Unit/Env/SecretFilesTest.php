@@ -105,7 +105,7 @@ class SecretFilesTest extends TestCase
         $file = $this->secret('secret', 's3cret');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('APP_SECRET and APP_SECRET_FILE are both set');
+        $this->expectExceptionMessage('APP_SECRET and APP_SECRET_FILE ("' . $file . '") are both set');
 
         SecretFiles::read(['APP_SECRET' => 'from-the-environment', 'APP_SECRET_FILE' => $file]);
     }
