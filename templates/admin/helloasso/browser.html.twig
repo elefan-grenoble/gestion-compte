@@ -75,10 +75,12 @@
                         </ul>
                     </td>
                     <td>
-                        <form action="{{ path("helloasso_manual_paiement_add",{formType: campaign.formType, slug: campaign.formSlug, paymentId : payment.id }) }}" method="post">
-                            <input type="hidden" name="paiementId" value="{{ payment.id }}">
-                            <button class="btn red" type="submit"><i class="material-icons">save</i></button>
-                        </form>
+                        {% if is_granted('helloasso.edit') %}
+                            <form action="{{ path("helloasso_manual_paiement_add",{formType: campaign.formType, slug: campaign.formSlug, paymentId : payment.id }) }}" method="post">
+                                <input type="hidden" name="paiementId" value="{{ payment.id }}">
+                                <button class="btn red" type="submit"><i class="material-icons">save</i></button>
+                            </form>
+                        {% endif %}
                     </td>
                 </tr>
             {% endfor %}

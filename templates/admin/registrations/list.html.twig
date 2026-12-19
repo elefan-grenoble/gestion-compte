@@ -13,7 +13,7 @@
 
     <h5>par date de saisie</h5>
 
-    {% if is_granted("ROLE_FINANCE_MANAGER") %}
+    {% if is_granted("registration.view") %}
         <ul class="collapsible">
             <li>
                 <div class="collapsible-header">
@@ -115,7 +115,7 @@
                     {% endif %}
                 </div>
 
-                {% if is_granted("ROLE_FINANCE_MANAGER") and (registration.type == constant('TYPE_MEMBER', registration)) %}
+                {% if is_granted("registration.edit") and (registration.type == constant('TYPE_MEMBER', registration)) %}
                     <div class="collapsible-body">
                         <a href="{{ path("registration_edit",{"id":registration.id |split('_')[1] }) }}" class="btn waves-effect waves-light">Editer</a>
                         {% if(registration.membership.registrations | length) > 1 %}
@@ -129,7 +129,7 @@
                             {% endif %}
                         {% endif %}
                     </div>
-                {% elseif is_granted("ROLE_FINANCE_MANAGER") and  (registration.type == constant('TYPE_ANONYMOUS', registration)) %}
+                {% elseif is_granted("member.create") and (registration.type == constant('TYPE_ANONYMOUS', registration)) %}
                     <div class="collapsible-body">
                         <div>
                             {% if registration | recall_date %}

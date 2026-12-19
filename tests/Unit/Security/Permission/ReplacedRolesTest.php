@@ -64,6 +64,10 @@ class ReplacedRolesTest extends TestCase
         'opening_hours.edit' => 'ROLE_ADMIN',
         'social_network.edit' => 'ROLE_ADMIN',
         'event.proxy.edit' => 'ROLE_SUPER_ADMIN',
+        'helloasso.view' => 'ROLE_FINANCE_MANAGER',
+        'helloasso.edit' => 'ROLE_FINANCE_MANAGER',
+        'registration.view' => 'ROLE_FINANCE_MANAGER',
+        'registration.edit' => 'ROLE_FINANCE_MANAGER',
     ];
 
     /**

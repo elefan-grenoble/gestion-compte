@@ -166,12 +166,14 @@
                 </a>
             {% endif %}
 
-            {% if is_granted("ROLE_FINANCE_MANAGER") %}
-                {% if not oidc_enable %}
-                    <h6><i class="material-icons">attach_money</i>&nbsp;Finances</h6>
+            {% if not oidc_enable and (is_granted('registration.view') or is_granted('helloasso.view')) %}
+                <h6><i class="material-icons">attach_money</i>&nbsp;Finances</h6>
+                {% if is_granted('registration.view') %}
                     <a href="{{ path("registrations") }}" class="waves-effect waves-light btn indigo">
                         <i class="material-icons left">attach_money</i>Gérer les Adhésions / Ré-adhésions
                     </a>
+                {% endif %}
+                {% if is_granted('helloasso.view') %}
                     <a href="{{ path("helloasso_payments") }}" class="waves-effect waves-light btn indigo">
                         <i class="material-icons left">settings_ethernet</i>Paiements helloasso
                     </a>
