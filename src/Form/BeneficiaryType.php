@@ -3,10 +3,12 @@
 namespace App\Form;
 
 use App\Entity\Beneficiary;
+use App\Entity\Formation;
 use App\Entity\User;
 use App\EventListener\BeneficiaryInitializationSubscriber;
 use App\Repository\CommissionRepository;
 use App\Repository\FormationRepository;
+use App\Security\EscalationVoter;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -69,8 +71,10 @@ class BeneficiaryType extends AbstractType
         }
 
         $canChangeStatus = $this->authorizationChecker->isGranted('member.status.edit');
+        // the formations of the beneficiary that the current user cannot give: they stay as they are
+        $locked = [];
 
-        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($user, $canChangeStatus): void {
+        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($user, $canChangeStatus, &$locked): void {
             $form = $event->getForm();
             // The phone is only mandatory when registering a new beneficiary: existing ones can still be edited without it
             $beneficiary = $event->getData();
@@ -106,18 +110,6 @@ class BeneficiaryType extends AbstractType
                     'required' => false,
                     'label' => 'Commission(s)',
                 ]);
-                $form->add('formations', EntityType::class, [
-                    'class' => 'App:Formation',
-                    'choice_label' => 'name',
-                    'multiple' => true,
-                    'required' => false,
-                    'label' => 'Formation(s)',
-                    'query_builder' => function (FormationRepository $repository) {
-                        $qb = $repository->createQueryBuilder('f');
-
-                        return $qb->orderBy('f.name', 'ASC');
-                    },
-                ]);
             } elseif (is_object($user) && ($user->getBeneficiary() && count($user->getBeneficiary()->getOwnedCommissions()))) {
                 $form->add('commissions', EntityType::class, [
                     'class' => 'App:Commission',
@@ -132,6 +124,50 @@ class BeneficiaryType extends AbstractType
                         return $qb->orderBy('c.name', 'ASC');
                     },
                 ]);
+            }
+            if ($this->authorizationChecker->isGranted('formation.assign')) {
+                $beneficiary = $event->getData();
+                $locked = [];
+                if ($beneficiary instanceof Beneficiary) {
+                    foreach ($beneficiary->getFormations() as $formation) {
+                        if (!$this->authorizationChecker->isGranted(EscalationVoter::GIVE_FORMATION, $formation)) {
+                            $locked[] = $formation;
+                        }
+                    }
+                }
+                $form->add('formations', EntityType::class, [
+                    'class' => 'App:Formation',
+                    'choice_label' => 'name',
+                    'multiple' => true,
+                    'required' => false,
+                    'label' => 'Formation(s)',
+                    'query_builder' => function (FormationRepository $repository) {
+                        $qb = $repository->createQueryBuilder('f');
+
+                        return $qb->orderBy('f.name', 'ASC');
+                    },
+                    'choice_attr' => function (Formation $formation): array {
+                        return $this->authorizationChecker->isGranted(EscalationVoter::GIVE_FORMATION, $formation) ? [] : ['disabled' => 'disabled'];
+                    },
+                ]);
+            }
+        });
+
+        // a formation that the current user cannot give is neither added nor removed
+        $builder->addEventListener(FormEvents::SUBMIT, function (FormEvent $event) use (&$locked): void {
+            $beneficiary = $event->getData();
+            if (!$beneficiary instanceof Beneficiary || !$event->getForm()->has('formations')) {
+                return;
+            }
+            foreach ($beneficiary->getFormations()->toArray() as $formation) {
+                if (!in_array($formation, $locked, true) && !$this->authorizationChecker->isGranted(EscalationVoter::GIVE_FORMATION, $formation)) {
+                    $beneficiary->removeFormation($formation);
+                }
+            }
+            foreach ($locked as $formation) {
+                if (!$beneficiary->getFormations()->contains($formation)) {
+                    $beneficiary->addFormation($formation);
+                }
             }
         });
 

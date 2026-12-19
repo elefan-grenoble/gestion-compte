@@ -76,6 +76,10 @@ class ReplacedRolesTest extends TestCase
         'member.notes.others.edit' => 'ROLE_ADMIN',
         'member.notes.delete' => 'ROLE_USER_MANAGER',
         'member.badge.delete' => 'ROLE_ADMIN',
+        'formation.view' => 'ROLE_ADMIN',
+        'formation.edit' => 'ROLE_ADMIN',
+        'formation.assign' => 'ROLE_USER_MANAGER',
+        'member.impersonate' => 'ROLE_ADMIN',
     ];
 
     /**

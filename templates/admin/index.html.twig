@@ -46,7 +46,7 @@
                     <i class="material-icons left">tune</i>Gérer les commissions
                 </a>
             {% endif %}
-            {% if is_granted("ROLE_ADMIN") %}
+            {% if is_granted('formation.view') %}
                 <a href="{{ path("formation_list") }}" class="waves-effect waves-light btn">
                     <i class="material-icons left">tune</i>Gérer les formations
                 </a>

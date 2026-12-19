@@ -41,7 +41,8 @@ security:
         lifetime: '%env(int:REMEMBER_ME_LIFETIME)%'
         path: /
       switch_user:
-        role: ROLE_ADMIN
+        # App\Security\EscalationVoter: member.impersonate, and every permission of the member
+        role: IMPERSONATE
         parameter: _login_as
       guard:
         authenticators:

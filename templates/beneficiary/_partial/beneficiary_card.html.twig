@@ -50,7 +50,7 @@
                     </div>
                 {% endif %}
             {% endif %}
-            {% if is_granted("ROLE_ADMIN") %}
+            {% if beneficiary.user and is_granted('IMPERSONATE', beneficiary.user) %}
                 <div class="card-btn">
                     <a href="{{ path('homepage', { '_login_as':  beneficiary.user.username }) }}"
                     class="btn btn-floating waves-effect waves-light grey" style="padding-top: 6px"
