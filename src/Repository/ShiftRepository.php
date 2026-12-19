@@ -134,6 +134,45 @@ class ShiftRepository extends EntityRepository
         ;
     }
 
+    /**
+     * What the occupancy page needs of the shifts starting in the period, in
+     * one query: when, which job, held or not, locked or not. Sorted by start.
+     *
+     * The shifter comes as an id only: the page is open to every member and
+     * must not be able to name anybody.
+     *
+     * @param \DateTimeInterface $from  start of the period, included
+     * @param \DateTimeInterface $until end of the period, excluded
+     *
+     * @return list<array{start: \DateTime, end: \DateTime, jobId: int, jobName: string, shifterId: null|int, locked: bool}>
+     */
+    public function findOccupancyRows(\DateTimeInterface $from, \DateTimeInterface $until): array
+    {
+        $rows = $this->createQueryBuilder('s')
+            ->select('s.start', 's.end', 's.locked', 'j.id AS jobId', 'j.name AS jobName', 'IDENTITY(s.shifter) AS shifterId')
+            ->innerJoin('s.job', 'j')
+            ->where('s.start >= :from')
+            ->andWhere('s.start < :until')
+            ->setParameter('from', $from)
+            ->setParameter('until', $until)
+            ->orderBy('s.start', 'ASC')
+            ->addOrderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getArrayResult()
+        ;
+
+        return array_map(static function (array $row): array {
+            return [
+                'start' => $row['start'],
+                'end' => $row['end'],
+                'jobId' => (int) $row['jobId'],
+                'jobName' => (string) $row['jobName'],
+                'shifterId' => null === $row['shifterId'] ? null : (int) $row['shifterId'],
+                'locked' => (bool) $row['locked'],
+            ];
+        }, $rows);
+    }
+
     public function findFutures(?\DateTime $max = null, ?Job $job = null, $withShifters = null)
     {
         $now = new \DateTime('now');
