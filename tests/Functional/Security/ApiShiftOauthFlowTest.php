@@ -151,6 +151,7 @@ class ApiShiftOauthFlowTest extends FunctionalTestCase
         $oauthClient = new Client();
         $oauthClient->setRedirectUris(['https://tool.example.test/callback']);
         $oauthClient->setAllowedGrantTypes([$grantType]);
+        $oauthClient->setAllowedScopes(['oauth_login', 'api_shifts_read']);
         static::persist($oauthClient);
 
         return $oauthClient;

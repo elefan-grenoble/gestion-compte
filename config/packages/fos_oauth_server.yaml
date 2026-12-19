@@ -14,6 +14,8 @@ fos_oauth_server:
                 - Authorize
                 - Default
     service:
+        # keeps every client within its own scopes (Client::getAllowedScopes())
+        storage: App\Security\ScopedOAuthStorage
         user_provider: fos_user.user_provider.username
         options:
             supported_scopes: oauth_login api_shifts_read

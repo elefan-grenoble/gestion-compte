@@ -44,6 +44,7 @@ class ClientController extends AbstractController
     {
 
         $form = $this->createForm(ClientType::class);
+        $form->get('scopes')->setData([Client::DEFAULT_SCOPE]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -51,9 +52,12 @@ class ClientController extends AbstractController
             $service = $form->get('service')->getData();
 
             $clientManager = $this->container->get('fos_oauth_server.client_manager.default');
+
+            /** @var Client $client */
             $client = $clientManager->createClient();
             $client->setRedirectUris(explode(',', $urls));
             $client->setAllowedGrantTypes($form->get('grant_types')->getData());
+            $client->setAllowedScopes($form->get('scopes')->getData());
             $client->setService($service);
             $clientManager->updateClient($client);
 
@@ -88,6 +92,7 @@ class ClientController extends AbstractController
         $form = $this->createForm(ClientType::class);
         $form->get('urls')->setData($client->getUrls());
         $form->get('grant_types')->setData($client->getAllowedGrantTypes());
+        $form->get('scopes')->setData($client->getAllowedScopes());
         $form->get('service')->setData($client->getService());
 
         $form->handleRequest($request);
@@ -99,6 +104,7 @@ class ClientController extends AbstractController
             $client->setService($service);
             $grant_types = $form->get('grant_types')->getData();
             $client->setAllowedGrantTypes($grant_types);
+            $client->setAllowedScopes($form->get('scopes')->getData());
 
             $em->persist($client);
             $em->flush();

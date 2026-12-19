@@ -18,11 +18,16 @@ réponse est `403` `forbidden`.
 
 L'espace membres sert aussi de serveur OAuth2 à d'autres services (wiki, messagerie...), qui reçoivent un jeton de portée
 `oauth_login` à chaque connexion d'un membre : un tel jeton n'ouvre aucune route de cette API, quels que soient les rôles
-du membre. Créez un client OAuth propre à chaque outil qui lit l'API, et ne lui faites demander que les portées dont il a
-besoin.
+du membre.
 
-Précisez toujours `scope` en demandant un jeton : avec les grants `password` et `client_credentials`, une demande sans
-`scope` reçoit toutes les portées que le serveur connaît.
+Un client OAuth n'obtient que les portées qui lui ont été attribuées (Administration, « Gestion des clients (Oauth) »,
+champ « Portées autorisées »). Un client sans liste n'a que `oauth_login` : c'est le cas de tous les clients créés avant
+cette API. Créez un client propre à chaque outil qui lit l'API, et ne lui attribuez que les portées dont il a besoin.
+Le consentement d'un membre porte sur le client, pas sur la portée : c'est cette liste, et elle seule, qui empêche un
+service déjà autorisé à connecter un membre de demander ensuite la portée d'une API.
+
+Une demande de jeton pour une portée que le client n'a pas est refusée (`400`, `invalid_scope`), quel que soit le grant.
+Une demande sans `scope` (grants `password` et `client_credentials`) reçoit les portées du client.
 
 ## Format
 
