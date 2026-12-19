@@ -65,7 +65,7 @@ class SwipeCardVoter extends Voter
         // you know $subject is a Post object, thanks to supports
         switch ($attribute) {
             case self::DELETE:
-                if ($this->decisionManager->decide($token, $allowedRoles)) {
+                if ($this->decisionManager->decide($token, ['member.badge.delete'])) {
                     return true;
                 }
 

@@ -264,7 +264,7 @@ class SwipeCardController extends AbstractController
      *
      * @Route("/delete", name="delete_swipe", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('member.badge.delete')")
      */
     public function deleteAction(Request $request)
     {

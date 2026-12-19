@@ -10,7 +10,7 @@
             <th>Temps</th>
             <th>Motif</th>
             <th>Créneau</th>
-            {% if from_admin and is_granted("ROLE_ADMIN") %}
+            {% if from_admin and is_granted('member.history.view') %}
                 <th>Route</th>
             {% endif %}
             {% if from_admin and is_granted("ROLE_SUPER_ADMIN") %}
@@ -42,7 +42,7 @@
                         {% endif %}
                     {% endif %}
                 </td>
-                {% if from_admin and is_granted("ROLE_ADMIN") %}
+                {% if from_admin and is_granted('member.history.view') %}
                     <td>{{ timeLog.requestRoute }}</td>
                 {% endif %}
                 {% if from_admin and is_granted("ROLE_SUPER_ADMIN") %}

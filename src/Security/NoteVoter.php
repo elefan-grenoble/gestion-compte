@@ -86,7 +86,7 @@ class NoteVoter extends Voter
         if ($note->getSubject() === $user) {
             return true;
         }
-        if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+        if ($this->decisionManager->decide($token, ['member.notes.others.edit'])) {
             return true;
         }
 
@@ -103,7 +103,7 @@ class NoteVoter extends Voter
         if (!$note->getSubject()) { // postit can be edited by anyone
             return true;
         }
-        if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+        if ($this->decisionManager->decide($token, ['member.notes.others.edit'])) {
             return true;
         }
 
@@ -120,7 +120,7 @@ class NoteVoter extends Voter
         if ($note->getSubject() === $user) {
             return true;
         }
-        if ($this->decisionManager->decide($token, ['ROLE_USER_MANAGER'])) {
+        if ($this->decisionManager->decide($token, ['member.notes.delete'])) {
             return true;
         }
 

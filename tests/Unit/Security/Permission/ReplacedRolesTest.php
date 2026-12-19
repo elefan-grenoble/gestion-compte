@@ -68,6 +68,14 @@ class ReplacedRolesTest extends TestCase
         'helloasso.edit' => 'ROLE_FINANCE_MANAGER',
         'registration.view' => 'ROLE_FINANCE_MANAGER',
         'registration.edit' => 'ROLE_FINANCE_MANAGER',
+        'code.edit' => 'ROLE_ADMIN',
+        'commission.view' => 'ROLE_ADMIN',
+        'commission.edit' => 'ROLE_ADMIN',
+        'commission.members.edit' => 'ROLE_SUPER_ADMIN',
+        'member.history.view' => 'ROLE_ADMIN',
+        'member.notes.others.edit' => 'ROLE_ADMIN',
+        'member.notes.delete' => 'ROLE_USER_MANAGER',
+        'member.badge.delete' => 'ROLE_ADMIN',
     ];
 
     /**

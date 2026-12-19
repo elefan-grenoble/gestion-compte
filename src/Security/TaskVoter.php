@@ -63,21 +63,21 @@ class TaskVoter extends Voter
                 return true;
 
             case self::CREATE:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+                if ($this->decisionManager->decide($token, ['commission.edit'])) {
                     return true;
                 }
 
                 return $this->canAdd($task, $user);
 
             case self::EDIT:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+                if ($this->decisionManager->decide($token, ['commission.edit'])) {
                     return true;
                 }
 
                 return $this->canEdit($task, $user);
 
             case self::DELETE:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+                if ($this->decisionManager->decide($token, ['commission.edit'])) {
                     return true;
                 }
 

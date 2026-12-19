@@ -70,6 +70,7 @@ final class PermissionCatalog
             'member.badge.edit',
             'member.registration.edit',
             'member.followup.view',
+            'member.notes.delete',
             'formation.assign',
             'mail.send',
             'mail.history.view',
@@ -110,6 +111,8 @@ final class PermissionCatalog
             'event.delete',
             'opening_hours.edit',
             'social_network.edit',
+            'member.notes.others.edit',
+            'member.badge.delete',
         ],
     ];
 
@@ -188,9 +191,12 @@ final class PermissionCatalog
             new Permission('member.history.view', 'member', 'Voir l\'historique', 'Voir l\'historique des créneaux et des désinscriptions d\'un membre.', 'member.view'),
             new Permission('member.notes.view', 'member', 'Voir les notes', 'Lire les notes laissées sur la fiche d\'un membre.', 'member.view'),
             new Permission('member.notes.edit', 'member', 'Écrire des notes', 'Ajouter des notes et y répondre.', 'member.view', 'member.notes.view'),
+            new Permission('member.notes.others.edit', 'member', 'Modifier les notes des autres', 'Modifier une note écrite par un autre membre.', 'member.notes.edit'),
+            new Permission('member.notes.delete', 'member', 'Supprimer des notes', 'Supprimer une note écrite par un autre membre.', 'member.notes.edit'),
             new Permission('member.status.edit', 'member', 'Changer le statut', 'Geler, fermer ou rouvrir un compte, passer en volant ou en fixe.', 'member.view'),
             new Permission('member.exemption.edit', 'member', 'Gérer les exemptions', 'Exempter un membre de créneaux pour une période.', 'member.view'),
             new Permission('member.badge.edit', 'member', 'Gérer les badges', 'Associer, activer ou désactiver les badges d\'un membre.', 'member.view'),
+            new Permission('member.badge.delete', 'member', 'Supprimer des badges', 'Supprimer le badge d\'un membre.', 'member.badge.edit'),
             new Permission('member.registration.edit', 'member', 'Enregistrer une adhésion', 'Enregistrer une adhésion ou une réadhésion sur la fiche d\'un membre.', 'member.view'),
             new Permission('member.create', 'member', 'Inscrire un membre', 'Pré-inscrire une personne et créer son adhésion.'),
             new Permission('member.lateness.view', 'member', 'Voir les retards', 'Listes des membres sans adhésion ou en retard d\'adhésion.'),
@@ -220,7 +226,7 @@ final class PermissionCatalog
 
             // Commissions
             new Permission('commission.view', 'commission', 'Voir les commissions', 'Voir la liste des commissions.'),
-            new Permission('commission.edit', 'commission', 'Modifier les commissions', 'Modifier les commissions (le responsable d\'une commission peut toujours modifier la sienne).', null, 'commission.view'),
+            new Permission('commission.edit', 'commission', 'Modifier les commissions', 'Modifier les commissions et leurs tâches (le responsable d\'une commission peut toujours modifier la sienne).', null, 'commission.view'),
             new Permission('commission.members.edit', 'commission', 'Gérer les membres des commissions', 'Ajouter ou retirer des membres de n\'importe quelle commission (le responsable le peut toujours pour la sienne).', 'commission.edit'),
 
             // Événements

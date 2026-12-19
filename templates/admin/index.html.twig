@@ -36,15 +36,17 @@
                     <i class="material-icons left">{{ member_exempted_material_icon }}</i>Gérer les exemptions de bénévolat
                 </a>
             {% endif %}
-            {% if is_granted("ROLE_ADMIN") %}
-                {% if not oidc_enable %}
-                    <a href="{{ path("member_join") }}" class="waves-effect waves-light btn">
-                        <i class="material-icons left">call_merge</i>Joindre deux comptes
-                    </a>
-                {% endif %}
+            {% if is_granted("ROLE_ADMIN") and not oidc_enable %}
+                <a href="{{ path("member_join") }}" class="waves-effect waves-light btn">
+                    <i class="material-icons left">call_merge</i>Joindre deux comptes
+                </a>
+            {% endif %}
+            {% if is_granted('commission.view') %}
                 <a href="{{ path("admin_commissions") }}" class="waves-effect waves-light btn">
                     <i class="material-icons left">tune</i>Gérer les commissions
                 </a>
+            {% endif %}
+            {% if is_granted("ROLE_ADMIN") %}
                 <a href="{{ path("formation_list") }}" class="waves-effect waves-light btn">
                     <i class="material-icons left">tune</i>Gérer les formations
                 </a>
@@ -184,7 +186,7 @@
             {% endif %}
 
             {% if display_keys_shop %}
-                {% if is_granted("ROLE_ADMIN") %}
+                {% if is_granted('code.edit') %}
                     <h6><i class="material-icons">vpn_key</i>&nbsp;Boîtier cles</h6>
                     <a href="{{ path("codes_list") }}" class="waves-effect waves-light btn deep-purple lighten-1">
                         <i class="material-icons left">vpn_key</i>Voir code(s)

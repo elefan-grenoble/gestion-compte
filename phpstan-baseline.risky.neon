@@ -93,7 +93,7 @@ parameters:
 		-
 			message: '#^Cannot call method hasRole\(\) on string\|Stringable\|Symfony\\Component\\Security\\Core\\User\\UserInterface\.$#'
 			identifier: method.nonObject
-			count: 3
+			count: 1
 			path: src/Controller/CommissionController.php
 
 		-
