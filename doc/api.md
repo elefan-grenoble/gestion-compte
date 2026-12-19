@@ -27,6 +27,9 @@ Le consentement d'un membre porte sur le client, pas sur la portée : c'est cett
 service déjà autorisé à connecter un membre de demander ensuite la portée d'une API.
 
 Une demande de jeton pour une portée que le client n'a pas est refusée (`400`, `invalid_scope`), quel que soit le grant.
+Sur la page d'autorisation (`/oauth/v2/auth`), le refus est renvoyé au client : le membre est redirigé vers l'URI de retour
+du client avec `error=invalid_scope` et le `state` de la demande (dans la query pour le flux `code`, dans le fragment pour
+le flux implicite). Si l'URI de retour n'est pas une de celles du client, il n'y a pas de redirection.
 Une demande sans `scope` (grants `password` et `client_credentials`) reçoit les portées du client.
 
 ## Format

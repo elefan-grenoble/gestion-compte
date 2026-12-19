@@ -9,7 +9,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Answers an error of the OAuth2 server with the response the server wrote
- * for it (status and JSON body of the OAuth2 specification).
+ * for it: a redirection to the client with the error, or a status and a JSON
+ * body when there is no checked URI to redirect to.
  *
  * The authorization page lets such an error out when the member has already
  * allowed the client: without this, a refused scope would be a 500.

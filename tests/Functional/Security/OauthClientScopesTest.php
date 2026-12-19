@@ -24,6 +24,7 @@ class OauthClientScopesTest extends FunctionalTestCase
 {
     private const CALLBACK = 'https://service.example.test/callback';
     private const DAY = '2031-03-10';
+    private const STATE = 'af0ifjsldkj';
 
     public function testAClientApprovedForTheLoginIsRefusedTheScopeOfTheApi(): void
     {
@@ -34,8 +35,7 @@ class OauthClientScopesTest extends FunctionalTestCase
 
         $this->askToAuthorize($client, $wiki, 'api_shifts_read');
 
-        $this->assertSame(400, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
-        $this->assertSame('invalid_scope', json_decode($client->getResponse()->getContent(), true)['error']);
+        $this->assertTheClientIsToldOfTheRefusal($client, PHP_URL_QUERY);
         $this->assertNothingWasIssuedTo($wiki);
     }
 
@@ -47,12 +47,13 @@ class OauthClientScopesTest extends FunctionalTestCase
 
         $this->askToAuthorize($client, $wiki, 'oauth_login api_shifts_read');
 
-        $this->assertSame(400, $client->getResponse()->getStatusCode());
+        $this->assertTheClientIsToldOfTheRefusal($client, PHP_URL_QUERY);
         $this->assertNothingWasIssuedTo($wiki);
     }
 
     /**
-     * The implicit flow gives the token straight away, with no code.
+     * The implicit flow gives the token straight away, with no code, and
+     * answers in the fragment of the redirection URI: so does its refusal.
      */
     public function testTheImplicitFlowIsRefusedTheSameWay(): void
     {
@@ -62,7 +63,49 @@ class OauthClientScopesTest extends FunctionalTestCase
 
         $this->askToAuthorize($client, $wiki, 'api_shifts_read', 'token');
 
+        $this->assertTheClientIsToldOfTheRefusal($client, PHP_URL_FRAGMENT);
+        $this->assertNull(parse_url((string) $client->getResponse()->headers->get('Location'), PHP_URL_QUERY));
+        $this->assertNothingWasIssuedTo($wiki);
+    }
+
+    /**
+     * A member who has not allowed the client yet is shown the consent page:
+     * accepting it gives the client the refusal, not the scope.
+     */
+    public function testTheConsentOfAMemberDoesNotGiveTheScopeEither(): void
+    {
+        static::createClient();
+        $wiki = $this->anOauthClient(['authorization_code']);
+        $client = static::createAuthenticatedClient($this->aUser('ROLE_SHIFT_MANAGER'));
+
+        $this->askToAuthorize($client, $wiki, 'api_shifts_read');
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $client->submit($client->getCrawler()->selectButton('Accepter')->form());
+
+        $this->assertTheClientIsToldOfTheRefusal($client, PHP_URL_QUERY);
+        $this->assertNothingWasIssuedTo($wiki);
+    }
+
+    /**
+     * The refusal is only sent to a redirection URI of the client: a request
+     * that names another one is answered on the spot, never redirected.
+     */
+    public function testARefusalIsNeverRedirectedToAnUriThatIsNotOfTheClient(): void
+    {
+        static::createClient();
+        $wiki = $this->anOauthClient(['authorization_code']);
+        $client = static::createAuthenticatedClient($this->aShiftManagerWhoApproved($wiki));
+
+        $client->request('GET', '/oauth/v2/auth', [
+            'client_id' => $wiki->getPublicId(),
+            'response_type' => 'code',
+            'redirect_uri' => 'https://elsewhere.example.test/callback',
+            'scope' => 'api_shifts_read',
+            'state' => self::STATE,
+        ]);
+
         $this->assertSame(400, $client->getResponse()->getStatusCode());
+        $this->assertFalse($client->getResponse()->headers->has('Location'));
         $this->assertNothingWasIssuedTo($wiki);
     }
 
@@ -247,6 +290,7 @@ class OauthClientScopesTest extends FunctionalTestCase
             'response_type' => $responseType,
             'redirect_uri' => self::CALLBACK,
             'scope' => $scope,
+            'state' => self::STATE,
         ]);
     }
 
@@ -292,6 +336,24 @@ class OauthClientScopesTest extends FunctionalTestCase
         $client->request('GET', '/api/v1/shifts', ['from' => self::DAY, 'to' => self::DAY], [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
 
         return $client->getResponse()->getStatusCode();
+    }
+
+    /**
+     * The member is sent back to the redirection URI of the client with the
+     * error and the state of the request, in the query or in the fragment.
+     *
+     * @param int $component PHP_URL_QUERY or PHP_URL_FRAGMENT
+     */
+    private function assertTheClientIsToldOfTheRefusal(KernelBrowser $client, int $component): void
+    {
+        $this->assertSame(302, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
+        $location = (string) $client->getResponse()->headers->get('Location');
+        $this->assertStringStartsWith(self::CALLBACK, $location);
+        parse_str((string) parse_url($location, $component), $answer);
+        $this->assertSame('invalid_scope', $answer['error'] ?? null, $location);
+        $this->assertSame(self::STATE, $answer['state'] ?? null, $location);
+        $this->assertArrayNotHasKey('code', $answer);
+        $this->assertArrayNotHasKey('access_token', $answer);
     }
 
     private function assertNothingWasIssuedTo(Client $oauthClient): void
