@@ -86,6 +86,7 @@ class RoleMatrixTest extends FunctionalTestCase
         'pre_user_index' => 'ROLE_USER_VIEWER',
 
         // Member pages: any logged-in user.
+        'booking_shortage' => 'ROLE_USER',
         'event_index' => 'ROLE_USER',
         'process_update_list' => 'ROLE_USER',
     ];
