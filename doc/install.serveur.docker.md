@@ -281,7 +281,7 @@ Si nginx est lui-même derrière un autre proxy ou un répartiteur de charge, ce
 Pour un fork ou sans accès à `ghcr.io`, les images se construisent depuis une copie du dépôt (compter 10 à 15 minutes, PHP est recompilé) :
 
 ```shell
-git clone -b v<VERSION> https://github.com/elefan-grenoble/gestion-compte.git /opt/gestion-compte-src
+sudo git clone -b v<VERSION> https://github.com/elefan-grenoble/gestion-compte.git /opt/gestion-compte-src
 cd /opt/gestion-compte-src
 # Image de base de PHP : celle, épinglée par digest, que le projet publie (même version que celle construite)
 base=$(sed -n 's/^ *PHP_BASE_IMAGE: *//p' .docker/prod/compose.yaml | head -n 1)
@@ -292,7 +292,7 @@ sudo docker build -f .docker/Dockerfile --target prod --build-arg PHP_BASE_IMAGE
 
 Ne continuer que si `CONSTRUCTION OK` s'affiche. Les deux commandes sont chaînées : si la première échoue, la seconde n'est pas lancée. Mettre alors `APP_IMAGE=gestion-compte` et `WEB_IMAGE=gestion-compte-web` dans `.env`. Garder `.env` et `app.env` **hors** de la copie du dépôt (ici dans `/opt/gestion-compte`) : tout ce qui est dans la copie est envoyé au build (`.dockerignore` écarte les fichiers `.env` connus, mais pas un nom inattendu).
 
-**Mises à jour avec ces images** : `docker compose pull` ne trouve rien (les images n'existent que sur ce serveur) et Compose propose `docker compose build` : ne pas le lancer, il construirait avec un contexte qui n'est pas la copie du dépôt. À la place, avant l'étape 2 de [Mettre à jour](#mettre-à-jour), indiquer la nouvelle `APP_VERSION` dans `.env` (étape 1), mettre à jour la copie (`git fetch --tags && git checkout v<VERSION>` dans `/opt/gestion-compte-src`), reconstruire les deux images au nouveau tag avec les commandes ci-dessus, puis, dans la chaîne de l'étape 2 : prendre `compose.yaml` dans cette copie (`sudo cp /opt/gestion-compte-src/.docker/prod/compose.yaml compose.yaml`, à la place du `curl`) et **retirer `docker compose pull`**.
+**Mises à jour avec ces images** : `docker compose pull` ne trouve rien (les images n'existent que sur ce serveur) et Compose propose `docker compose build` : ne pas le lancer, il construirait avec un contexte qui n'est pas la copie du dépôt. À la place, avant l'étape 2 de [Mettre à jour](#mettre-à-jour), indiquer la nouvelle `APP_VERSION` dans `.env` (étape 1), mettre à jour la copie (`sudo git -C /opt/gestion-compte-src fetch --tags && sudo git -C /opt/gestion-compte-src checkout v<VERSION>` : `/opt` appartient à root), reconstruire les deux images au nouveau tag avec les commandes ci-dessus, puis, dans la chaîne de l'étape 2 : prendre `compose.yaml` dans cette copie (`sudo cp /opt/gestion-compte-src/.docker/prod/compose.yaml compose.yaml`, à la place du `curl`) et **retirer `docker compose pull`**.
 
 ## Sécurité
 
