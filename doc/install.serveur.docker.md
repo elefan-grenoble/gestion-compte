@@ -65,7 +65,7 @@ sudo chown root:33 app.env && sudo chmod 640 app.env
 sudo nano app.env
 ```
 
-`33` est le groupe `www-data` des conteneurs, qui doit pouvoir lire ce fichier. Sur l'hôte, c'est aussi souvent le groupe `www-data` : sur un serveur qui fait tourner d'autres services web, tout processus de ce groupe peut lire les mots de passe de `app.env`.
+`33` est le groupe `www-data` des conteneurs, qui doit pouvoir lire ce fichier. Sur l'hôte, c'est aussi souvent le groupe `www-data` : sur un serveur qui fait tourner d'autres services web, tout processus de ce groupe peut lire les mots de passe de `app.env` (constaté : un autre site PHP-FPM de la machine, en `www-data`, le lisait). Sur un tel serveur, fermer aussi le dossier de la stack, pour que le groupe ne puisse plus y entrer : `sudo chmod 700 /opt/gestion-compte`. Docker, qui monte le fichier en root, n'est pas gêné.
 
 Les réglages propres à cette installation (`APP_ENV=prod` et `APP_DEBUG=0` sont imposés par l'image, leur valeur dans `app.env` est ignorée) :
 
