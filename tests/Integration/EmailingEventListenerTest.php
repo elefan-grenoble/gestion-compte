@@ -354,9 +354,10 @@ class EmailingEventListenerTest extends KernelTestCase
         $this->assertStringStartsWith('[ESPACE MEMBRES] Reprends ton créneau du ', $email->getSubject());
         $this->assertAddress('To', $beneficiary->getEmail(), $email);
         $this->assertAddress('From', self::SHIFT_ADDRESS, $email);
-        $token = $new->getTmpToken($beneficiary->getId());
-        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/accept?token=' . $token);
-        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/reject?token=' . $token);
+        // plain links: both routes ask for a login, the shifter decides once logged in
+        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/accept"');
+        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/reject"');
+        $this->assertEmailHtmlBodyNotContains($email, 'token=');
     }
 
     public function testAlertsGoToTheRecipientsWithTheDefaultTemplate(): void

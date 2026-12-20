@@ -45,18 +45,19 @@ class ShiftSecurityTest extends FunctionalTestCase
     }
 
     /**
-     * I-SEC-3, first half: the emailed link let an anonymous visitor holding
-     * the token decide for the shifter. Since the default-deny rule (C-SEC-2)
-     * the link asks for a login first.
+     * I-SEC-3, first half: the emailed link used to carry a token that let an
+     * anonymous visitor decide for the shifter. Since the default-deny rule
+     * (C-SEC-2) the link asks for a login first, and it no longer carries a
+     * token: none is read any more.
      *
      * @dataProvider decisions
      */
-    public function testAnonymousVisitorWithTheEmailedTokenIsAskedToLogIn(string $decision): void
+    public function testAnonymousVisitorWithTheEmailedLinkIsAskedToLogIn(string $decision): void
     {
         $client = static::createClient();
         [$shift, $shifter] = $this->aShiftReservedForItsPreviousShifter();
 
-        $client->request('GET', sprintf('/shift/%d/%s?token=%s', $shift->getId(), $decision, $shift->getTmpToken($shifter->getId())));
+        $client->request('GET', sprintf('/shift/%d/%s', $shift->getId(), $decision));
 
         $this->assertTrue($client->getResponse()->isRedirect('http://localhost/login'));
         $this->assertSame($shifter->getId(), $this->reloaded($shift)->getLastShifter()->getId(), 'The reservation was decided anonymously.');

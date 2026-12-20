@@ -654,16 +654,6 @@ class Shift
     }
 
     /**
-     * Generate token from key.
-     *
-     * @param mixed $key
-     */
-    public function getTmpToken($key = '')
-    {
-        return md5($this->getId() . $this->getStart()->format('d/m/Y') . $this->getEnd()->format('d/m/Y') . $key);
-    }
-
-    /**
      * Example: "22/07/2022 - 9h30 à 12h30".
      */
     public function getDisplayDateSeperateTime()
