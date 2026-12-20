@@ -100,11 +100,11 @@ abstract class AbstractApiController extends AbstractController
      * @param mixed    $value
      * @param null|int $default returned when the parameter is absent
      *
-     * @return null|false|int false when the value is not a positive integer
+     * @return null|false|int false when the value is not a positive integer: an empty value is one, only the absence of the parameter gives the default
      */
     protected function positiveInt($value, ?int $default)
     {
-        if (null === $value || '' === $value) {
+        if (null === $value) {
             return $default;
         }
         if (!is_string($value) || !ctype_digit($value) || (int) $value < 1) {
