@@ -369,6 +369,205 @@ class BadgeSecurityTest extends FunctionalTestCase
         $this->assertNull(self::loggedInUsername($client));
     }
 
+    /**
+     * The beneficiary of the pairing form was not checked against the
+     * logged-in user, so a member paired a badge of their choice with the
+     * account of another member, and /sw/in/{code} then logged them in as
+     * that member, with their roles.
+     */
+    public function testAMemberCannotPairABadgeWithTheAccountOfAnotherMember(): void
+    {
+        static::createClient();
+        $victim = $this->aMember('ROLE_ADMIN');
+        $client = static::createAuthenticatedClient($this->aMember());
+
+        $client->request('POST', '/sw/activate', [
+            'code' => self::ean13('200000000042'),
+            'beneficiary' => $victim->getBeneficiary()->getId(),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $status = $client->getResponse()->getStatusCode();
+
+        $visitor = static::createClient();
+        $visitor->request('GET', '/sw/in/' . urlencode(self::encode('200000000042')));
+        $this->assertNull(self::loggedInUsername($visitor), 'The badge opened a session as the other member.');
+        $this->assertSame(0, static::entityManager()->getRepository(SwipeCard::class)->count(['code' => '200000000042']), 'A member paired a badge with the account of another member.');
+        $this->assertSame(403, $status);
+    }
+
+    /**
+     * Nor with the account of the other beneficiary of their own
+     * membership, who logs in with their own roles.
+     */
+    public function testAMemberCannotPairABadgeWithTheOtherBeneficiaryOfTheirMembership(): void
+    {
+        static::createClient();
+        $membership = static::persist(
+            MembershipBuilder::aMembership()
+                ->withMainBeneficiary(BeneficiaryBuilder::aBeneficiary()->withUser(UserBuilder::aUser()))
+                ->withBeneficiary(BeneficiaryBuilder::aBeneficiary()->withUser(UserBuilder::aUser()))
+                ->build()
+        );
+        $main = $membership->getMainBeneficiary();
+        $other = $membership->getBeneficiaries()->filter(static function (Beneficiary $beneficiary) use ($main) {
+            return $beneficiary !== $main;
+        })->first();
+        $client = static::createAuthenticatedClient($main->getUser());
+
+        $client->request('POST', '/sw/activate', [
+            'code' => self::ean13('200000000042'),
+            'beneficiary' => $other->getId(),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $this->assertSame(0, static::entityManager()->getRepository(SwipeCard::class)->count(['code' => '200000000042']), 'A member paired a badge with the other beneficiary of their membership.');
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * The member page lets user managers and admins pair a badge with the
+     * account of a member.
+     *
+     * @dataProvider rolesThatManageTheBadgesOfMembers
+     */
+    public function testAManagerPairsABadgeWithTheAccountOfAMember(string $role): void
+    {
+        static::createClient();
+        $member = $this->aMember();
+        $client = static::createAuthenticatedClient($this->aMember($role));
+
+        $client->request('POST', '/sw/activate', [
+            'code' => self::ean13('200000000042'),
+            'beneficiary' => $member->getBeneficiary()->getId(),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $card = static::entityManager()->getRepository(SwipeCard::class)->findOneBy(['code' => '200000000042']);
+        $this->assertNotNull($card);
+        $this->assertSame($member->getBeneficiary()->getId(), $card->getBeneficiary()->getId());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public function rolesThatManageTheBadgesOfMembers(): array
+    {
+        return ['user manager' => ['ROLE_USER_MANAGER'], 'admin' => ['ROLE_ADMIN']];
+    }
+
+    /**
+     * A beneficiary that does not exist crashed the pairing (500).
+     */
+    public function testPairingABadgeWithAnUnknownBeneficiaryIsNotFound(): void
+    {
+        static::createClient();
+        $client = static::createAuthenticatedClient($this->aMember());
+
+        $client->request('POST', '/sw/activate', [
+            'code' => self::ean13('200000000042'),
+            'beneficiary' => 999999999,
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $this->assertSame(404, $client->getResponse()->getStatusCode());
+        $this->assertSame(0, static::entityManager()->getRepository(SwipeCard::class)->count(['code' => '200000000042']));
+    }
+
+    /**
+     * The neighbours of the pairing form: a member neither disables,
+     * re-enables nor deletes the badge of another member, whichever
+     * beneficiary the form names.
+     *
+     * @dataProvider beneficiariesNamedByTheForm
+     */
+    public function testAMemberCannotDisableTheBadgeOfAnotherMember(bool $namesTheHolder): void
+    {
+        static::createClient();
+        $holder = $this->aMember();
+        $card = $this->aBadge($holder->getBeneficiary());
+        $member = $this->aMember();
+        $client = static::createAuthenticatedClient($member);
+
+        $client->request('POST', '/sw/disable', [
+            'code' => self::encode($card->getCode()),
+            'beneficiary' => ($namesTheHolder ? $holder : $member)->getBeneficiary()->getId(),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
+        $this->assertTrue($this->reloaded($card)->getEnable(), 'A member disabled the badge of another member.');
+    }
+
+    /**
+     * @dataProvider beneficiariesNamedByTheForm
+     */
+    public function testAMemberCannotEnableTheBadgeOfAnotherMember(bool $namesTheHolder): void
+    {
+        static::createClient();
+        $holder = $this->aMember();
+        $card = $this->aBadge($holder->getBeneficiary(), false);
+        $member = $this->aMember();
+        $client = static::createAuthenticatedClient($member);
+
+        $client->request('POST', '/sw/enable', [
+            'code' => self::encode($card->getCode()),
+            'beneficiary' => ($namesTheHolder ? $holder : $member)->getBeneficiary()->getId(),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
+        $this->assertFalse($this->reloaded($card)->getEnable(), 'A member enabled the badge of another member.');
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public function beneficiariesNamedByTheForm(): array
+    {
+        return ['the holder of the badge' => [true], 'the member themselves' => [false]];
+    }
+
+    /**
+     * A member does not move their own disabled badge to another account by
+     * naming another beneficiary when re-enabling it.
+     */
+    public function testAMemberCannotEnableTheirBadgeForAnotherMember(): void
+    {
+        static::createClient();
+        $member = $this->aMember();
+        $card = $this->aBadge($member->getBeneficiary(), false);
+        $other = $this->aMember();
+        $client = static::createAuthenticatedClient($member);
+
+        $client->request('POST', '/sw/enable', [
+            'code' => self::encode($card->getCode()),
+            'beneficiary' => $other->getBeneficiary()->getId(),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $card = $this->reloaded($card);
+        $this->assertFalse($card->getEnable());
+        $this->assertSame($member->getBeneficiary()->getId(), $card->getBeneficiary()->getId());
+    }
+
+    public function testAMemberCannotDeleteABadge(): void
+    {
+        static::createClient();
+        $member = $this->aMember();
+        $card = $this->aBadge($member->getBeneficiary());
+        $client = static::createAuthenticatedClient($member);
+
+        $client->request('POST', '/sw/delete', [
+            'code' => self::encode($card->getCode()),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
+        static::entityManager()->clear();
+        $this->assertNotNull(static::entityManager()->find(SwipeCard::class, $card->getId()));
+    }
+
     private function aMember(?string $role = null): User
     {
         $user = UserBuilder::aUser();
