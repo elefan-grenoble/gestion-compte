@@ -16,7 +16,7 @@
         {% endif %}
     </p>
 
-    <form id="shortage-form" method="get" action="{{ path('booking_shortage') }}">
+    <form id="shortage-form" method="get" action="{{ path('booking_shortage') }}" novalidate>
         <div class="row">
             <fieldset class="col s12 l6 shortage-fieldset">
                 <legend>Période</legend>
@@ -255,14 +255,9 @@
 
     // Every choice refreshes the page at once: the button is only needed without JavaScript.
     // A number or a date is sent once typed in full (when the field loses the focus or its picker closes).
+    // Nothing is checked here: the server answers a wrong value with a message, for the period that uses it only.
     $('#shortage-form').on('change', 'input, select', function () {
-        var form = this.form;
-        if (form.checkValidity && !form.checkValidity()) {
-            form.reportValidity();
-
-            return;
-        }
-        form.submit();
+        this.form.submit();
     });
 </script>
 {% endblock %}

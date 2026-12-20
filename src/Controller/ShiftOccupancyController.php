@@ -33,7 +33,11 @@ class ShiftOccupancyController extends AbstractController
 
         $kind = $query->get('period', ShiftOccupancyService::PERIOD_DAYS);
         $kind = is_string($kind) ? $kind : '';
-        $days = is_scalar($query->get('days', ShiftOccupancyService::DEFAULT_DAYS)) ? $query->getInt('days', ShiftOccupancyService::DEFAULT_DAYS) : 0;
+        // Only a whole number is a number of days: "1.5" is refused rather than read as 1.
+        // 0 is out of bounds, and only matters to the period that uses the number of days.
+        $typedDays = $query->get('days', (string) ShiftOccupancyService::DEFAULT_DAYS);
+        $typedDays = is_scalar($typedDays) ? trim((string) $typedDays) : '';
+        $days = false === filter_var($typedDays, FILTER_VALIDATE_INT) ? 0 : (int) $typedDays;
         $start = self::parseDay($query->get('start'));
         $end = self::parseDay($query->get('end'));
 
@@ -46,7 +50,8 @@ class ShiftOccupancyController extends AbstractController
 
         $parameters = [
             'kind' => $kind,
-            'days' => $days,
+            // As typed, so that a refused value is still there to correct.
+            'days' => $typedDays,
             // Proposed in the "from… to…" fields as long as the member has not filled them.
             'start' => $start ?? $today,
             'end' => $end ?? $today->modify('+7 days'),

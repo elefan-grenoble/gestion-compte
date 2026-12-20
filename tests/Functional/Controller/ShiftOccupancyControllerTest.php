@@ -195,6 +195,9 @@ class ShiftOccupancyControllerTest extends FunctionalTestCase
             'backwards' => ['period=range&start=2031-03-09&end=2031-03-03', 'précède'],
             'not a date' => ['period=range&start=2031-02-30&end=tomorrow', 'premier et le dernier jour'],
             'too many days' => ['period=days&days=400', 'entre 1 et 31'],
+            'half a day' => ['period=days&days=1.5', 'entre 1 et 31'],
+            'not a number of days' => ['period=days&days=abc', 'entre 1 et 31'],
+            'no number of days' => ['period=days&days=', 'entre 1 et 31'],
             'unknown' => ['period=year', 'Période inconnue'],
             'not a string' => ['period[]=days', 'Période inconnue'],
         ];
@@ -246,11 +249,15 @@ class ShiftOccupancyControllerTest extends FunctionalTestCase
         $client = static::createClient();
         static::logIn($client, static::aMember()->getUser());
 
-        $crawler = $client->request('GET', '/booking/shortage?period=day&days=32');
+        foreach (['period=day&days=32', 'period=day&days=1.5', 'period=next_week&days=1.5', 'period=day&days=abc'] as $query) {
+            $crawler = $client->request('GET', '/booking/shortage?' . $query);
 
-        $this->assertSame(200, $client->getResponse()->getStatusCode());
-        $this->assertCount(0, $crawler->filterXPath('//*[@id="shortage-error"]'));
-        $this->assertCount(1, $crawler->filterXPath('//input[@name="period"][@value="day"][@checked]'));
+            $this->assertSame(200, $client->getResponse()->getStatusCode(), $query);
+            $this->assertCount(0, $crawler->filterXPath('//*[@id="shortage-error"]'), $query);
+            $this->assertCount(1, $crawler->filterXPath('//*[@id="shortage-period"]'), $query);
+        }
+
+        $this->assertCount(1, $crawler->filterXPath('//form[@id="shortage-form"][@novalidate]'));
         $this->assertCount(0, $crawler->filterXPath('//input[@name="days"][@min or @max]'));
     }
 
