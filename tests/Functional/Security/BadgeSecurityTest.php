@@ -280,6 +280,95 @@ class BadgeSecurityTest extends FunctionalTestCase
         ];
     }
 
+    /**
+     * /sw/in/{code} is public. A code that decodes to nothing ("!" is no
+     * base64) or to "0" skipped the filter on the code, so the lookup
+     * returned "the last enabled badge": with a single enabled badge in the
+     * database, the visitor was logged in as its holder.
+     *
+     * @dataProvider codesThatDecodeToAnEmptyValue
+     */
+    public function testAnonymousVisitorIsNotLoggedInAsTheOnlyBadgeHolderWithAnEmptyCode(string $code): void
+    {
+        $client = static::createClient();
+        $this->aBadge($this->aMember()->getBeneficiary());
+
+        $client->request('GET', '/sw/in/' . urlencode($code));
+
+        $this->assertNull(self::loggedInUsername($client), 'A code that names no badge opened a session.');
+        $this->assertTrue($client->getResponse()->isRedirect('/'));
+    }
+
+    /**
+     * With several enabled badges, the same request crashed (500) on a
+     * public route.
+     *
+     * @dataProvider codesThatDecodeToAnEmptyValue
+     */
+    public function testAnEmptyCodeDoesNotCrashWhenSeveralBadgesAreEnabled(string $code): void
+    {
+        $client = static::createClient();
+        $this->aBadge($this->aMember()->getBeneficiary());
+        $this->aBadge($this->aMember()->getBeneficiary());
+
+        $client->request('GET', '/sw/in/' . urlencode($code));
+
+        $this->assertTrue($client->getResponse()->isRedirect('/'), sprintf('Got %d.', $client->getResponse()->getStatusCode()));
+        $this->assertNull(self::loggedInUsername($client));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public function codesThatDecodeToAnEmptyValue(): array
+    {
+        return [
+            'not base64, decodes to an empty string' => ['!'],
+            'decodes to "0", which PHP holds for empty' => [self::encode('0')],
+        ];
+    }
+
+    /**
+     * The legitimate journey: a member pairs a badge with their own account,
+     * then logs in with its QR code.
+     */
+    public function testAMemberPairsTheirOwnBadgeThenLogsInWithIt(): void
+    {
+        static::createClient();
+        $holder = $this->aMember();
+        $this->aBadge($this->aMember()->getBeneficiary());
+        $client = static::createAuthenticatedClient($holder);
+
+        $client->request('POST', '/sw/activate', [
+            'code' => self::ean13('200000000042'),
+            'beneficiary' => $holder->getBeneficiary()->getId(),
+            '_token' => self::csrfToken($client),
+        ], [], self::REFERER);
+
+        $card = static::entityManager()->getRepository(SwipeCard::class)->findOneBy(['code' => '200000000042']);
+        $this->assertNotNull($card, 'The member could not pair their own badge.');
+        $this->assertSame($holder->getBeneficiary()->getId(), $card->getBeneficiary()->getId());
+        $this->assertTrue($card->getEnable());
+
+        $visitor = static::createClient();
+        $visitor->request('GET', '/sw/in/' . urlencode(self::encode('200000000042')));
+
+        $this->assertSame($holder->getUsername(), self::loggedInUsername($visitor));
+    }
+
+    /**
+     * A disabled badge opens no session.
+     */
+    public function testADisabledBadgeDoesNotLogIn(): void
+    {
+        $client = static::createClient();
+        $card = $this->aBadge($this->aMember()->getBeneficiary(), false);
+
+        $client->request('GET', '/sw/in/' . urlencode(self::encode($card->getCode())));
+
+        $this->assertNull(self::loggedInUsername($client));
+    }
+
     private function aMember(?string $role = null): User
     {
         $user = UserBuilder::aUser();
@@ -309,6 +398,28 @@ class BadgeSecurityTest extends FunctionalTestCase
         $em->clear();
 
         return $em->find(SwipeCard::class, $card->getId());
+    }
+
+    /**
+     * The token the badge forms of the profile page carry.
+     */
+    private static function csrfToken(KernelBrowser $client): string
+    {
+        $token = $client->getContainer()->get('security.csrf.token_manager')->getToken(SwipeCardController::CSRF_TOKEN_ID)->getValue();
+        $client->getContainer()->get('session')->save();
+
+        return $token;
+    }
+
+    /**
+     * Who the session of the client belongs to after its last request, null
+     * for an anonymous visitor.
+     */
+    private static function loggedInUsername(KernelBrowser $client): ?string
+    {
+        $token = $client->getContainer()->get('session')->get('_security_main');
+
+        return null === $token ? null : unserialize($token)->getUsername();
     }
 
     private function assertLoginRequired(KernelBrowser $client): void

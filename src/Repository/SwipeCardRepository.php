@@ -12,19 +12,28 @@ use Doctrine\ORM\EntityRepository;
  */
 class SwipeCardRepository extends EntityRepository
 {
-    public function findLastEnable($code = null, $beneficiary_id = null)
+    /**
+     * The enabled badge with the given code, if any.
+     *
+     * The code is always part of the query: an empty one names no badge, it
+     * does not mean "whatever badge is enabled" (the badge login used to open
+     * a session as the holder of the only enabled badge for such a code).
+     *
+     * @param null|int $beneficiary_id
+     */
+    public function findLastEnable(string $code, $beneficiary_id = null)
     {
+        if ('' === $code) {
+            return null;
+        }
 
         $qb = $this->createQueryBuilder('s');
 
         $qb
             ->where('s.enable = 1')
+            ->andWhere('s.code = :code')
+            ->setParameter('code', $code)
         ;
-        if ($code) {
-            $qb->andWhere('s.code = :code')
-                ->setParameter('code', $code)
-            ;
-        }
         if ($beneficiary_id) {
             $qb->andWhere('s.beneficiary = :bid')
                 ->setParameter('bid', $beneficiary_id)
