@@ -2,9 +2,11 @@
 
 namespace App\Tests\Functional\Security;
 
+use App\Entity\AnonymousBeneficiary;
 use App\Entity\Membership;
 use App\Entity\Registration;
 use App\Entity\User;
+use App\Helper\SwipeCard;
 use App\Tests\Functional\FunctionalTestCase;
 use App\Tests\Support\Builder\BeneficiaryBuilder;
 use App\Tests\Support\Builder\MembershipBuilder;
@@ -175,6 +177,68 @@ class MembershipTokenSecurityTest extends FunctionalTestCase
         $this->assertSame(403, $client->getResponse()->getStatusCode());
     }
 
+    // --- no token to give: the redirection goes where the user may go ----------
+
+    /**
+     * A member who is logged in when they complete a membership from an
+     * invitation link has no session key, so no token, and no right to view
+     * the new membership: they land on the home page with the confirmation,
+     * not on a 403.
+     */
+    public function testAMemberWhoCompletesAnInvitationWhileLoggedInIsNotSentToAForbiddenPage(): void
+    {
+        $client = static::createClient();
+        $me = static::aMembership()->getMainBeneficiary()->getUser();
+        $invitation = new AnonymousBeneficiary();
+        $invitation->setEmail('invited-while-logged-in@test.local');
+        $invitation->setAmount('25');
+        $invitation->setMode(Registration::TYPE_CASH);
+        $invitation->setRegistrar($me);
+        static::persist($invitation);
+        $code = (new SwipeCard($client->getContainer()->getParameter('swipe_card_secret')))->vigenereEncode('invited-while-logged-in@test.local');
+        static::logIn($client, $me);
+
+        $crawler = $client->request('GET', '/member/new?code=' . urlencode($code));
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $form = $crawler->selectButton('Adhérer')->form([
+            'App_membership[mainBeneficiary][firstname]' => 'Ivy',
+            'App_membership[mainBeneficiary][lastname]' => 'Invited',
+            'App_membership[mainBeneficiary][address][street1]' => '1 rue du Test',
+            'App_membership[mainBeneficiary][address][zipcode]' => '38000',
+            'App_membership[mainBeneficiary][address][city]' => 'Grenoble',
+        ]);
+        $client->submit($form);
+
+        $this->assertSame(['La nouvelle adhésion a bien été prise en compte !'], static::flashes($client)['success'] ?? [], sprintf('Answered %d.', $client->getResponse()->getStatusCode()));
+        $this->assertTrue($client->getResponse()->isRedirect('/'), (string) $client->getResponse()->headers->get('Location'));
+        $client->followRedirect();
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * ROLE_SHIFT_MANAGER records a time log but does not view memberships.
+     * The time log form is named after its block prefix, App_note.
+     */
+    public function testAShiftManagerWhoRecordsATimeLogIsNotSentToAForbiddenPage(): void
+    {
+        $client = static::createClient();
+        $manager = $this->aUserWithRole('ROLE_SHIFT_MANAGER');
+        $target = static::aMembership();
+        static::logIn($client, $manager);
+        $before = count(static::reloaded($target)->getTimeLogs());
+
+        $client->request('POST', sprintf('/time_log/%d/new', $target->getId()), ['App_note' => [
+            'description' => 'Coup de main',
+            'time' => '30',
+            '_token' => static::csrfToken($client, 'App_note'),
+        ]]);
+
+        $this->assertCount($before + 1, static::reloaded($target)->getTimeLogs(), 'The time log was not recorded.');
+        $this->assertTrue($client->getResponse()->isRedirect('/'), (string) $client->getResponse()->headers->get('Location'));
+        $client->followRedirect();
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+    }
+
     /**
      * The token the application computed before the fix, from values the
      * member knows: no session key for who did not go through /member/edit.
@@ -186,9 +250,14 @@ class MembershipTokenSecurityTest extends FunctionalTestCase
 
     private function aViewer(): User
     {
+        return $this->aUserWithRole('ROLE_USER_VIEWER');
+    }
+
+    private function aUserWithRole(string $role): User
+    {
         return static::persist(
             MembershipBuilder::aMembership()
-                ->withMainBeneficiary(BeneficiaryBuilder::aBeneficiary()->withAddress()->withUser(UserBuilder::aUser()->withRoles('ROLE_USER_VIEWER')))
+                ->withMainBeneficiary(BeneficiaryBuilder::aBeneficiary()->withAddress()->withUser(UserBuilder::aUser()->withRoles($role)))
                 ->build()
         )->getMainBeneficiary()->getUser();
     }

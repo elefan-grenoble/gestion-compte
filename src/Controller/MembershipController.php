@@ -1244,7 +1244,14 @@ class MembershipController extends AbstractController
             return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber()]);
         }
 
-        return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber(), 'token' => $this->editToken->generate($member, $this->getCurrentAppUser())]);
+        $token = $this->editToken->generate($member, $this->getCurrentAppUser());
+        if (null === $token && !$this->isGranted('view', $member)) {
+            // no token without a session key: whoever may act on a membership without the right to
+            // view it (a member creating one on site) goes where the flash messages can be read
+            return $this->redirectToRoute('homepage');
+        }
+
+        return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber(), 'token' => $token]);
     }
 
     /**
