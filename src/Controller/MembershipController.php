@@ -20,6 +20,7 @@ use App\Form\NoteType;
 use App\Form\RegistrationType;
 use App\Form\TimeLogType;
 use App\Helper\SwipeCard as SwipeCardHelper;
+use App\Security\MembershipEditToken;
 use App\Security\MembershipVoter;
 use App\Service\MailerService;
 use App\Service\MembershipService;
@@ -50,6 +51,14 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 class MembershipController extends AbstractController
 {
     private $_current_app_user;
+
+    /** @var MembershipEditToken */
+    private $editToken;
+
+    public function __construct(MembershipEditToken $editToken)
+    {
+        $this->editToken = $editToken;
+    }
 
     /**
      * @return User mixed
@@ -123,7 +132,7 @@ class MembershipController extends AbstractController
         if ($this->get('security.authorization_checker')->isGranted('ROLE_ADMIN')) {
             $action = $this->generateUrl('member_new_registration', ['member_number' => $member->getMemberNumber()]);
         } else {
-            $action = $this->generateUrl('member_new_registration', ['member_number' => $member->getMemberNumber(), 'token' => $member->getTmpToken($request->getSession()->get('token_key') . $this->getCurrentAppUser()->getUsername())]);
+            $action = $this->generateUrl('member_new_registration', ['member_number' => $member->getMemberNumber(), 'token' => $this->editToken->generate($member, $this->getCurrentAppUser())]);
         }
 
         $registrationForm = $this->createForm(RegistrationType::class, $newReg, ['action' => $action]);
@@ -408,7 +417,7 @@ class MembershipController extends AbstractController
             }
 
             if ($member && $this->isGranted('view', $member)) {
-                $request->getSession()->set('token_key', uniqid());
+                $this->editToken->open();
 
                 return $this->redirectToShow($member);
             }
@@ -1235,7 +1244,7 @@ class MembershipController extends AbstractController
             return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber()]);
         }
 
-        return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber(), 'token' => $member->getTmpToken($this->get('request_stack')->getCurrentRequest()->getSession()->get('token_key') . $this->getCurrentAppUser()->getUsername())]);
+        return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber(), 'token' => $this->editToken->generate($member, $this->getCurrentAppUser())]);
     }
 
     /**
