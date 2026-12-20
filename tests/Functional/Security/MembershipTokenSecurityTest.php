@@ -150,6 +150,32 @@ class MembershipTokenSecurityTest extends FunctionalTestCase
     }
 
     /**
+     * Same replay by the same viewer, logged in again: only the session key
+     * differs between the two sessions, so this is what holds the token to
+     * its session. The new session gets a key of its own first, otherwise the
+     * refusal would only prove that a session without a key gets nothing.
+     */
+    public function testTheTokenOfAViewerIsRefusedInANewSessionOfTheSameViewer(): void
+    {
+        $client = static::createClient();
+        $viewer = $this->aViewer();
+        $unrelated = static::aMembership();
+        $target = static::persist(MembershipBuilder::aMembership()->registeredOn(new \DateTime('-2 years'))->build());
+
+        static::logIn($client, $viewer);
+        $token = $this->openThroughFirewall($client, $target);
+
+        $client->getCookieJar()->clear();
+        $client->restart();
+        static::logIn($client, $viewer);
+        $this->openThroughFirewall($client, $unrelated);
+        $this->postRegistration($client, $target, $viewer, $token);
+
+        $this->assertCount(1, static::reloaded($target)->getRegistrations(), 'A registration was recorded.');
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
+    }
+
+    /**
      * The token the application computed before the fix, from values the
      * member knows: no session key for who did not go through /member/edit.
      */
