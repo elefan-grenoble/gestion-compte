@@ -213,6 +213,7 @@ class MembershipTokenSecurityTest extends FunctionalTestCase
         $this->assertTrue($client->getResponse()->isRedirect('/'), (string) $client->getResponse()->headers->get('Location'));
         $client->followRedirect();
         $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertStringContainsString('La nouvelle adhésion a bien été prise en compte !', (string) $client->getResponse()->getContent());
     }
 
     /**
@@ -237,6 +238,7 @@ class MembershipTokenSecurityTest extends FunctionalTestCase
         $this->assertTrue($client->getResponse()->isRedirect('/'), (string) $client->getResponse()->headers->get('Location'));
         $client->followRedirect();
         $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertStringContainsString('Le log de temps a bien été créé !', (string) $client->getResponse()->getContent());
     }
 
     /**
