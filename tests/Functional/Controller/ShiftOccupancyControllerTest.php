@@ -225,6 +225,35 @@ class ShiftOccupancyControllerTest extends FunctionalTestCase
         $this->assertCount(1, $crawler->filterXPath('//a[@href="/booking/shortage"]'));
     }
 
+    public function testTheHomePageLinksToThePageForAUserWithoutBeneficiaryToo(): void
+    {
+        $client = static::createClient();
+        static::logIn($client, static::persist(UserBuilder::aUser()->build()));
+
+        $crawler = $client->request('GET', '/');
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertCount(1, $crawler->filterXPath('//a[@href="/booking/shortage"]'));
+    }
+
+    /**
+     * The bounds of the number of days are checked by the server, for the
+     * "days" period only: a native constraint on the field would hold back
+     * the whole form, whatever the period chosen.
+     */
+    public function testANumberOfDaysOutOfBoundsDoesNotHoldBackAnotherPeriod(): void
+    {
+        $client = static::createClient();
+        static::logIn($client, static::aMember()->getUser());
+
+        $crawler = $client->request('GET', '/booking/shortage?period=day&days=32');
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertCount(0, $crawler->filterXPath('//*[@id="shortage-error"]'));
+        $this->assertCount(1, $crawler->filterXPath('//input[@name="period"][@value="day"][@checked]'));
+        $this->assertCount(0, $crawler->filterXPath('//input[@name="days"][@min or @max]'));
+    }
+
     /**
      * The week of 2031-03-03.
      *

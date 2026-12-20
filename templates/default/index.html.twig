@@ -205,6 +205,17 @@
             </div>
         </div>
     {% endif %}
+{% else %}
+    <div id="home-actions" class="row center">
+        <div class="col s12">
+            <div class="homebox">
+                <h5><span class="white">En ce moment à {{ project_name }}</span></h5>
+                <a href="{{ path("booking_shortage") }}" class="waves-effect waves-light btn teal">
+                    <i class="material-icons left">trending_down</i>Créneaux en souffrance
+                </a>
+            </div>
+        </div>
+    </div>
 {% endif %}
 
 <div id="home-annoucemements-bottom" class="center">
