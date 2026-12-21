@@ -1,5 +1,13 @@
 {% set frontend_cookie = app.request.cookies.get('frontend') | json_decode %}
 {% set frozen = app.user and app.user.beneficiary and app.user.beneficiary.membership.frozen %}
+{#
+    No embedded controller (render(controller(...))) on an error page: Symfony
+    renders it through a fresh sub-request, and if that sub-request fails too
+    (an untrusted or malformed Host fails every request), its error page would
+    embed it again, recursing until the PHP worker runs out of memory.
+    The error sub-request carries the "exception" attribute.
+#}
+{% set render_fragments = not app.request.attributes.has('exception') %}
 
 <!DOCTYPE html>
 <html lang="fr">
@@ -75,7 +83,9 @@
 
         {{ encore_entry_script_tags('app') }}
 
-        {{ render(controller('App\\Controller\\DefaultController::footerAction')) }}
+        {% if render_fragments %}
+            {{ render(controller('App\\Controller\\DefaultController::footerAction')) }}
+        {% endif %}
 
         <script>
             const process_update_count_unread_url = "{{ path("process_update_count_unread") }}";
