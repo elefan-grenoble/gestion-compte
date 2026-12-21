@@ -243,6 +243,21 @@ location / {
 }
 ```
 
+Ce `location` doit se trouver dans le `server` du site, qui ne répond qu'à son domaine (`server_name membres.macoop.fr;`). Caddy écoutant sur `:80`, il accepte n'importe quel nom : c'est nginx qui doit écarter les autres. Si aucun `server` n'est marqué `default_server`, nginx envoie les noms inconnus au premier `server` déclaré sur le port, peut-être celui de l'application. Ajouter un `server` par défaut qui ferme la connexion sans répondre (`444`) :
+
+```nginx
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    # avec IPv6 : listen [::]:80 default_server; et listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;  # nginx 1.19.4 ou plus récent : pas de certificat à fournir
+    return 444;
+}
+```
+
+`ssl_reject_handshake` refuse la connexion TLS d'un client qui annonce un nom inconnu ; `return 444` traite le client qui annonce le bon nom puis envoie un autre `Host`. L'application répond elle-même `400` à un `Host` refusé (`TRUSTED_HOSTS`) ou mal formé, mais ce filtrage évite de faire travailler PHP pour des requêtes qui ne la visent pas (robots qui parcourent les adresses IP, par exemple).
+
 ## Construire les images soi-même
 
 Pour un fork ou sans accès à `ghcr.io`, les images se construisent depuis une copie du dépôt (compter 10 à 15 minutes, PHP est recompilé) :
