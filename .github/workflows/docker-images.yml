@@ -45,6 +45,18 @@ env:
   SOURCE_REF: ${{ inputs.tag || github.sha }}
   # Images are only published from main and release tags
   PUBLISH: ${{ github.event_name != 'pull_request' && ((inputs.tag || '') != '' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+  # Tag rules (docker/metadata-action), shared by the build job (the version
+  # label is derived from the first tag) and the publish job (the tags).
+  # latest is explicit: a workflow_call runs on a branch ref. The version
+  # label is the highest-priority tag (semver before edge before raw): X.Y.Z
+  # for a release, edge for main; latest is listed last to make that plain.
+  IMAGE_FLAVOR: latest=false
+  IMAGE_TAGS: |
+    type=semver,pattern={{version}},value=${{ inputs.tag }}
+    type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }}
+    type=edge,branch=main,enable=${{ (inputs.tag || '') == '' }}
+    type=raw,value=latest,enable=${{ ((inputs.tag || '') != '' || startsWith(github.ref, 'refs/tags/v')) && !contains(inputs.tag || github.ref, '-') }}
+  IMAGE_DOCUMENTATION: https://github.com/elefan-grenoble/gestion-compte/blob/main/doc/install.serveur.docker.md
 
 jobs:
   build:
@@ -67,6 +79,41 @@ jobs:
           # The build runs repository code: keep the token out of .git/config
           persist-credentials: false
 
+      # The commit checked out, not github.sha: with workflow_call they can differ
+      - name: Commit built
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # OCI labels (revision, source, version, created...). They also replace
+      # the labels the web image inherits from caddy, which describe Caddy.
+      - name: Labels of the prod image
+        id: meta-app
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.APP_IMAGE }}
+          flavor: ${{ env.IMAGE_FLAVOR }}
+          tags: ${{ env.IMAGE_TAGS }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+            org.opencontainers.image.title=gestion-compte
+            org.opencontainers.image.description=Member, shift and membership management for food cooperatives (PHP-FPM application)
+            org.opencontainers.image.vendor=elefan-grenoble
+            org.opencontainers.image.documentation=${{ env.IMAGE_DOCUMENTATION }}
+
+      - name: Labels of the web image
+        id: meta-web
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.WEB_IMAGE }}
+          flavor: ${{ env.IMAGE_FLAVOR }}
+          tags: ${{ env.IMAGE_TAGS }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+            org.opencontainers.image.title=gestion-compte-web
+            org.opencontainers.image.description=Web server of gestion-compte: static files, HTTPS, proxy to PHP-FPM
+            org.opencontainers.image.vendor=elefan-grenoble
+            org.opencontainers.image.documentation=${{ env.IMAGE_DOCUMENTATION }}
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # Build into the local image store and test; the push steps below rebuild
@@ -81,6 +128,7 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           load: true
           tags: ${{ env.APP_IMAGE }}:ci
+          labels: ${{ steps.meta-app.outputs.labels }}
           cache-from: type=gha,scope=images-${{ matrix.arch }}
           cache-to: type=gha,scope=images-${{ matrix.arch }},mode=max
 
@@ -94,7 +142,17 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           load: true
           tags: ${{ env.WEB_IMAGE }}:ci
+          labels: ${{ steps.meta-web.outputs.labels }}
           cache-from: type=gha,scope=images-${{ matrix.arch }}
+
+      - name: Check image labels
+        env:
+          REVISION: ${{ steps.commit.outputs.sha }}
+          # What metadata-action puts in the source label (a fork has its own)
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          tests/docker/check-image-labels.sh "${APP_IMAGE}:ci" "${REVISION}" gestion-compte "${SOURCE}"
+          tests/docker/check-image-labels.sh "${WEB_IMAGE}:ci" "${REVISION}" gestion-compte-web "${SOURCE}"
 
       - name: Smoke test
         env:
@@ -120,6 +178,8 @@ jobs:
           build-args: PHP_BASE_IMAGE=${{ env.PHP_BASE_IMAGE }}
           platforms: linux/${{ matrix.arch }}
           outputs: type=image,name=${{ env.APP_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          # Same labels as the tested image, so that the rebuild reuses its config
+          labels: ${{ steps.meta-app.outputs.labels }}
           cache-from: type=gha,scope=images-${{ matrix.arch }}
 
       - name: Push web image by digest
@@ -133,6 +193,7 @@ jobs:
           build-args: PHP_BASE_IMAGE=${{ env.PHP_BASE_IMAGE }}
           platforms: linux/${{ matrix.arch }}
           outputs: type=image,name=${{ env.WEB_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta-web.outputs.labels }}
           cache-from: type=gha,scope=images-${{ matrix.arch }}
 
       - name: Export digests
@@ -200,13 +261,8 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.name.outputs.image }}
-          # latest is explicit below: a workflow_call runs on a branch ref
-          flavor: latest=false
-          tags: |
-            type=raw,value=latest,enable=${{ ((inputs.tag || '') != '' || startsWith(github.ref, 'refs/tags/v')) && !contains(inputs.tag || github.ref, '-') }}
-            type=semver,pattern={{version}},value=${{ inputs.tag }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }}
-            type=edge,branch=main,enable=${{ (inputs.tag || '') == '' }}
+          flavor: ${{ env.IMAGE_FLAVOR }}
+          tags: ${{ env.IMAGE_TAGS }}
 
       - name: Create the multi-arch manifest
         id: manifest
