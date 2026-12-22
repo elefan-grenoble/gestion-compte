@@ -237,8 +237,10 @@ de `TODO-PRIORISEE.md`. Ajouter l'entrée au TODO fait partie du même commit qu
 request, les images `prod` et `web` sont construites pour amd64 et arm64 (runners
 natifs), puis `tests/docker/prod-stack-smoke.sh` les teste ; rien n'est publié. Sur
 `main` (tag `edge`) et sur les tags de release `vX.Y.Z` (tags `X.Y.Z`, `X.Y`, `latest`),
-les images testées sont publiées sur `ghcr.io/elefan-grenoble/gestion-compte{,-web}`
-avec une attestation de provenance.
+les images sont ensuite publiées sur `ghcr.io/elefan-grenoble/gestion-compte{,-web}`
+avec une attestation de provenance. L'étape de publication les reconstruit depuis le
+cache du job qui vient de les tester : ce sont normalement les mêmes couches, mais rien
+ne le vérifie si ce cache manque (une couche `apt` ou `npm` pourrait alors différer).
 
 **Couverture.** La branche 8.1 publie la couverture par namespace dans le résumé du job
 et l'artefact `coverage-report` (HTML, Clover, Cobertura, texte). La couverture globale
