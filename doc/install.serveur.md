@@ -85,6 +85,8 @@ location ^~ /uploads/ {
 }
 ```
 
+Le `server` de l'application ne doit répondre qu'à son domaine (`server_name membres.macoop.fr;`). S'il est le serveur par défaut de son port (le seul, ou le premier déclaré), nginx lui transmet aussi les requêtes adressées à n'importe quel autre nom. L'application les refuse (`400`) quand `TRUSTED_HOSTS` est réglé dans `.env`, ou quand le nom est mal formé. Pour qu'elles n'atteignent même pas PHP, ajouter un `server` par défaut qui ferme la connexion, en suivant les précautions de [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) (guide Docker, mais la configuration nginx est la même).
+
 ### Sécurité PHP (CVE-2026-109618 / CVE-2026-109619)
 
 Ces deux failles permettent une exécution de code à distance sans authentification, avant même que l'application ne s'exécute. Versions corrigées : 8.2.35, 8.3.36, 8.4.27 et 8.5.12. Les branches en fin de vie (8.1 et antérieures, dont 7.4) ne recevront pas de version corrigée : l'équipe sécurité PHP n'a publié pour 7.4, 8.0 et 8.1 qu'un correctif source à recompiler.
