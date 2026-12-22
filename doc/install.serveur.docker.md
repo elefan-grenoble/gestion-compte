@@ -276,6 +276,31 @@ location / {
 
 Si nginx est lui-même derrière un autre proxy ou un répartiteur de charge, ces valeurs sont celles de ce dernier saut : les adapter (adresse du visiteur et port public transmis par le proxy amont, à condition de lui faire confiance).
 
+Ce `location` doit se trouver dans le `server` du site, qui ne répond qu'à son domaine (`server_name membres.macoop.fr;`). Caddy écoutant sur `:80`, il accepte n'importe quel nom : c'est nginx qui doit écarter les autres. Pour chaque adresse et port d'écoute, nginx envoie les noms inconnus au `server` marqué `default_server`, ou à défaut au premier `server` déclaré : peut-être celui de l'application.
+
+Avant d'ajouter un `server` qui écarte ces noms, relever la configuration existante (`sudo nginx -T | grep -nE 'listen|server_name'`) :
+
+* **un `default_server` existe déjà** sur ces adresses et ports : ne pas en déclarer un second (nginx refuserait la configuration au rechargement). Vérifier qu'il ne transmet rien à l'application, et lui faire fermer la connexion s'il ne sert à rien d'autre ;
+* **d'autres sites** sont servis par ce nginx : celui qui reçoit aujourd'hui les noms inconnus (le premier déclaré) peut en dépendre sans que ce soit voulu, pour un alias absent de son `server_name` par exemple. Ajouter d'abord ces noms à son `server_name`, sinon ils ne répondront plus ;
+* **reprendre les mêmes `listen`** que le site : s'il écoute sur une adresse précise (`listen 192.0.2.10:443 ssl;`), le `server` qui écarte les noms inconnus doit écouter sur cette même adresse. Un `listen 443` générique ne devient pas le serveur par défaut de `192.0.2.10:443`.
+
+Pour un site qui écoute sur toutes les adresses, ce `server` ferme la connexion sans répondre (`444`) :
+
+```nginx
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    # avec IPv6 : listen [::]:80 default_server; et listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;  # nginx 1.19.4 ou plus récent : pas de certificat à fournir
+    return 444;
+}
+```
+
+`ssl_reject_handshake` refuse la connexion TLS d'un client qui annonce un nom inconnu ; `return 444` traite le client qui annonce le bon nom puis envoie un autre `Host`. L'application répond elle-même `400` à un `Host` refusé (`TRUSTED_HOSTS`) ou mal formé, mais ce filtrage évite de faire travailler PHP pour des requêtes qui ne la visent pas (robots qui parcourent les adresses IP, par exemple).
+
+Vérifier puis recharger : `sudo nginx -t && sudo systemctl reload nginx`. Ensuite, `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: inconnu.example' http://membres.macoop.fr/` doit afficher `000` (connexion fermée), le site doit répondre normalement, et les autres sites de ce nginx aussi.
+
 ## Construire les images soi-même
 
 Pour un fork ou sans accès à `ghcr.io`, les images se construisent depuis une copie du dépôt (compter 10 à 15 minutes, PHP est recompilé) :

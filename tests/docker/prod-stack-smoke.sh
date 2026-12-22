@@ -81,6 +81,8 @@ sed -e 's/^APP_ENV=.*/APP_ENV=prod/' \
     -e "s|^DATABASE_URL=.*|DATABASE_URL=\"mysql://gestion_compte:${db_password}@database:3306/gestion_compte?serverVersion=mariadb-10.11.19\&charset=utf8mb4\"|" \
     -e 's|^MAILER_DSN=.*|MAILER_DSN=null://null|' \
     "${PROJECT_DIR}/.env.dist" > "${WORK_DIR}/app.env"
+# The host the checks below address, as a production instance would set it
+printf "TRUSTED_HOSTS='%s'\n" '^127\.0\.0\.1$' >> "${WORK_DIR}/app.env"
 chmod 0644 "${WORK_DIR}/app.env"
 
 # Compose gives the shell environment precedence over --env-file: export the
@@ -219,6 +221,29 @@ check "an uploaded PHP file is never executed (path info)" answered_without /upl
 check "an uploaded PHP file is not served as source" answered_without /uploads/event/smoke.php '<?php'
 check "dotfiles are not served" test "$(status /uploads/.htaccess)" = 404
 check "the front controller source is not served" answered_without /index.php '<?php'
+
+# A refused Host used to send the error page into an unbounded recursion that
+# exhausted the worker's memory (502): a cheap denial of service
+status_with_host() { # status_with_host <host> <path>
+    curl -s --max-time 5 -o "${WORK_DIR}/body" -w '%{http_code}' -H "Host: $1" "${BASE_URL}$2"
+}
+# fpm_worker_deaths: how many php-fpm workers have died so far, a recycled
+# worker (code 0) aside (prints nothing if the logs cannot be read, so that
+# the comparison below fails)
+fpm_worker_deaths() {
+    local logs
+    logs="$(dc logs --no-log-prefix php 2>&1)" || return 1
+    grep -c 'exited with code [1-9]\|exited on signal' <<< "${logs}"
+}
+no_worker_died_since() { # no_worker_died_since <count before>
+    local now
+    now="$(fpm_worker_deaths)"
+    [ -n "$1" ] && [ -n "${now}" ] && [ "${now}" = "$1" ]
+}
+deaths_before="$(fpm_worker_deaths)"
+check "a Host not matching TRUSTED_HOSTS gets 400" test "$(status_with_host evil.example /login)" = 400
+check "a malformed Host gets 400" test "$(status_with_host 'x!y' /login)" = 400
+check "a refused Host kills no php-fpm worker" no_worker_died_since "${deaths_before}"
 
 # --- Cron --------------------------------------------------------------------
 
