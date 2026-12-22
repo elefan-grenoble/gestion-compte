@@ -167,6 +167,7 @@ gh attestation verify oci://ghcr.io/elefan-grenoble/gestion-compte:<VERSION> \
 | Commande Symfony | `sudo docker compose exec php php bin/console <commande>` |
 | Console SQL | `sudo docker compose exec database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'` |
 | Tâches planifiées | `sudo docker compose logs cron` (horaires dans `.docker/prod/crontab`) |
+| Version et commit de l'image en service | `sudo docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}} {{index .Config.Labels "org.opencontainers.image.revision"}}' $(sudo docker compose images -q php)` |
 
 Les commandes tournent sous l'utilisateur `www-data` des conteneurs : pas besoin de `-u`.
 
