@@ -175,6 +175,11 @@ est désactivée à dessein (voir §5, `@coversNothing`). Les classes de test po
   premier démarrage du noyau du test, avec `withEnv()` (`ShiftScenarios::withEnv([...], $callable)`
   pour les tests HTTP, `CommandTestCase::withEnv($nom, $valeur)` pour les commandes), qui
   restaurent la valeur d'origine. Un `putenv()` isolé n'est pas relu par le conteneur.
+- **Valeurs de référence** : `DataWrittenBeforePhp8Test`, `SwipeCardTest`, `QrCodePngTest` et
+  `QueuedMessageTest` relisent des valeurs figées, écrites par PHP 7.4 (mots de passe, sessions, badges, liens, mails
+  en attente). Si l'un d'eux échoue, ne pas recalculer la valeur : c'est ce que les membres ont déjà en main.
+- **Mise à jour depuis la 1.47** : `UpgradeFrom147Test` crée sa propre base (`<base>_from_147`), y rejoue la mise à jour
+  puis la supprime. Il est ignoré si l'utilisateur MySQL n'a pas le droit de créer une base.
 - **Cypress** : les specs qui écrivent en base sont rejouées sur des fixtures rechargées
   (une exécution de Cypress par fichier, voir §7) ; ne jamais dépendre de l'état laissé
   par un autre fichier.
