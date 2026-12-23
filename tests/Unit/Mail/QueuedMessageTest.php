@@ -43,6 +43,26 @@ class QueuedMessageTest extends TestCase
         $this->assertSame('<abc123@example.org>', $copy->getHeaders()->get('Message-ID')->getBodyAsString());
     }
 
+    /**
+     * A mail may be queued by one version of PHP and sent by the next one: the
+     * JSON was written by PHP 7.4.33.
+     */
+    public function testAMailQueuedByPhp74IsSentUnchanged(): void
+    {
+        $json = '{"from":[["membres@example.org","L\'Éléfàn « membres »"]],"to":[["marie@example.org","Marie Dupont"],["jean@example.org",""]],'
+            . '"cc":[],"bcc":[],"replyTo":[["bureau@example.org",""]],"subject":"Ré-adhésion : 15 € & « rappel » 🐘",'
+            . '"html":"<p>Bonjour,</p>\n<p>L\'épicerie t\'attend : <a href=\"https://example.org/?a=1&b=2\">ici</a> 🥕</p>",'
+            . '"text":"Bonjour,\nL\'épicerie t\'attend.","messageId":"0123456789abcdef@example.org"}';
+
+        $email = QueuedMessage::decode($json);
+
+        $this->assertSame('L\'Éléfàn « membres »', $email->getFrom()[0]->getName());
+        $this->assertSame('Ré-adhésion : 15 € & « rappel » 🐘', $email->getSubject());
+        $this->assertSame("<p>Bonjour,</p>\n<p>L'épicerie t'attend : <a href=\"https://example.org/?a=1&b=2\">ici</a> 🥕</p>", $email->getHtmlBody());
+        $this->assertSame("Bonjour,\nL'épicerie t'attend.", $email->getTextBody());
+        $this->assertSame($json, QueuedMessage::encode($email), 'Written back the same way.');
+    }
+
     public function testABodyGivenAsAStreamIsReadFromTheStart(): void
     {
         $stream = fopen('php://memory', 'r+');
