@@ -187,6 +187,7 @@ class Beneficiary
         $this->commissions = new ArrayCollection();
         $this->formations = new ArrayCollection();
         $this->shifts = new ArrayCollection();
+        $this->periodPositions = new ArrayCollection();
     }
 
     public function __toString()
