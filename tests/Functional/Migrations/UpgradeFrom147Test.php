@@ -50,6 +50,10 @@ class UpgradeFrom147Test extends KernelTestCase implements SkipDatabaseRollback
             $connection->executeStatement(sprintf('DROP DATABASE IF EXISTS `%s`', $database));
             $connection->executeStatement(sprintf('CREATE DATABASE `%s`', $database));
         } catch (DriverException $e) {
+            // 1044: access denied to the database. Any other failure is one.
+            if (1044 !== (int) $e->getErrorCode()) {
+                throw $e;
+            }
             $this->markTestSkipped('The database user may not create another database: ' . $e->getMessage());
         }
         $this->database = $database;
@@ -63,22 +67,26 @@ class UpgradeFrom147Test extends KernelTestCase implements SkipDatabaseRollback
 
     protected function tearDown(): void
     {
-        if (null !== $this->database) {
-            $this->connection()->executeStatement(sprintf('DROP DATABASE IF EXISTS `%s`', $this->database));
-        }
-        [$env, $server] = $this->databaseUrl;
-        if (null === $env) {
-            unset($_ENV['DATABASE_URL']);
-        } else {
-            $_ENV['DATABASE_URL'] = $env;
-        }
-        if (null === $server) {
-            unset($_SERVER['DATABASE_URL']);
-        } else {
-            $_SERVER['DATABASE_URL'] = $server;
-        }
+        try {
+            if (null !== $this->database) {
+                $this->connection()->executeStatement(sprintf('DROP DATABASE IF EXISTS `%s`', $this->database));
+            }
+        } finally {
+            // Even when the drop fails: the next tests must not run on this database.
+            [$env, $server] = $this->databaseUrl;
+            if (null === $env) {
+                unset($_ENV['DATABASE_URL']);
+            } else {
+                $_ENV['DATABASE_URL'] = $env;
+            }
+            if (null === $server) {
+                unset($_SERVER['DATABASE_URL']);
+            } else {
+                $_SERVER['DATABASE_URL'] = $server;
+            }
 
-        parent::tearDown();
+            parent::tearDown();
+        }
     }
 
     public function testADatabaseInServiceIsUpgradedWithoutLosingAnything(): void
@@ -121,7 +129,9 @@ class UpgradeFrom147Test extends KernelTestCase implements SkipDatabaseRollback
             (new SchemaTool($em))->getUpdateSchemaSql($em->getMetadataFactory()->getAllMetadata(), true)
         );
         // Told that MariaDB is MySQL (serverVersion=5.7), Doctrine wants to set again every default that is already NULL.
-        $differences = preg_grep('/^ALTER TABLE \w+ (CHANGE (\w+) \2 \w+(\(\d+\))? DEFAULT NULL(, |$))+$/', $differences, PREG_GREP_INVERT);
+        $differences = array_filter($differences, function (string $sql): bool {
+            return !$this->onlySetsNullDefaultsAgain($sql);
+        });
         $this->assertSame([], array_values($differences));
 
         // The new content exists once.
@@ -185,6 +195,35 @@ class UpgradeFrom147Test extends KernelTestCase implements SkipDatabaseRollback
         $this->connection()->update('dynamic_content', ['content' => 'Texte de la coop'], ['code' => 'HOME_TOP']);
 
         return [$shiftId, $beneficiaryId];
+    }
+
+    /**
+     * Whether the statement only sets NULL again as the default of columns,
+     * leaving each of them of the type it already has.
+     */
+    private function onlySetsNullDefaultsAgain(string $sql): bool
+    {
+        if (!preg_match('/^ALTER TABLE (\w+) (CHANGE .+)$/', $sql, $alter)) {
+            return false;
+        }
+        foreach (explode(', ', $alter[2]) as $clause) {
+            if (!preg_match('/^CHANGE (\w+) \1 (\w+)(\(\d+\))? DEFAULT NULL$/', $clause, $change)) {
+                return false;
+            }
+            $column = $this->connection()->fetchAssociative(
+                'SELECT data_type AS type, column_type AS full_type, is_nullable AS nullable FROM information_schema.columns'
+                . ' WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?',
+                [$alter[1], $change[1]]
+            );
+            // Without a length in the statement, the display width of MariaDB ("int(11)") does not count.
+            $inPlace = isset($change[3]) ? $column['full_type'] : $column['type'];
+            // The statement would say UNSIGNED: an unsigned column is one it changes.
+            if ('YES' !== $column['nullable'] || strtolower($change[2] . ($change[3] ?? '')) !== $inPlace || false !== strpos($column['full_type'], 'unsigned')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function insert(string $table, array $data): int
