@@ -225,9 +225,11 @@ class MemberSearchTest extends FunctionalTestCase
 
         $this->postSearch($client, '/admin/users', $this->resolveNames(['not_formations' => ['F1'], 'not_commissions' => ['C2']]));
 
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
         $listed = $this->listedMembers($client);
         sort($listed);
-        if ([102, 104, 106, 107] !== $listed) {
+        // The known result only: the exclusion of the formation is lost, that of the commission stays.
+        if ([101, 102, 103, 104, 106, 107] === $listed) {
             $this->markTestIncomplete('PHP8-C4 open: "without formation" and "without commission" together list [' . implode(', ', $listed) . '] instead of [102, 104, 106, 107] (the two exclusions share the parameter subQueryformations).');
         }
         $this->assertSame([102, 104, 106, 107], $listed);
@@ -290,12 +292,12 @@ class MemberSearchTest extends FunctionalTestCase
 
         $rows = $this->postForCsv($client, '/admin/users', $this->resolveNames(['action' => 'csv', 'withdrawn' => '1']));
         $this->assertSame(['Numéro de membre', 'Prénom', 'Nom', 'Email', 'Téléphone', 'Compteur de temps', 'Formations'], array_shift($rows));
-        $byName = [];
-        foreach ($rows as $row) {
-            if ((int) $row[0] < 1000) {
-                $byName[$row[1]] = $row;
-            }
-        }
+        // without the account of the viewer
+        $rows = array_filter($rows, function (array $row) {
+            return (int) $row[0] < 1000;
+        });
+        $byName = array_column($rows, null, 1);
+        $this->assertCount(6 + 2, $rows, 'No beneficiary is written twice.');
         $this->assertCount(6 + 2, $byName, 'Open memberships, one row per beneficiary: Dora and Zoe are listed too (Bob is closed).');
         $this->assertArrayNotHasKey('Bob', $byName);
         $this->assertSame(['101', 'Alice', 'ALPHA', 'alice@a.test', '0611111111', '2'], array_slice($byName['Alice'], 0, 6));

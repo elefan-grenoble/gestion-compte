@@ -10,6 +10,7 @@ use App\Tests\Support\Builder\BeneficiaryBuilder;
 use App\Tests\Support\Builder\MembershipBuilder;
 use App\Tests\Support\Builder\UserBuilder;
 use App\Tests\Support\ShiftScenarios;
+use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 
 /**
  * Creating a membership at /member/new through the real form: the amount
@@ -61,10 +62,15 @@ class MemberCreationTest extends FunctionalTestCase
         $admin = $this->anAdmin();
         static::logIn($client, $admin);
         $before = $this->countMemberships();
+        $client->catchExceptions(false);
 
-        $this->postNewMember($client, 'empty-amount@test.local', '');
-
-        if (500 === $client->getResponse()->getStatusCode()) {
+        try {
+            $this->postNewMember($client, 'empty-amount@test.local', '');
+        } catch (NotNullConstraintViolationException $e) {
+            if (false === strpos($e->getMessage(), "Column 'amount' cannot be null")) {
+                throw $e;
+            }
+            $this->assertSame($before, $this->countMemberships());
             $this->markTestIncomplete('PHP8-C3 open: an empty registration amount at /member/new is not refused by the form (GreaterThan ignores null) and the insert fails with a 500.');
         }
         $this->assertNotEmpty($this->renderedErrors($client), 'The form error is shown.');
@@ -86,9 +92,13 @@ class MemberCreationTest extends FunctionalTestCase
 
         $this->postNewMember($client, $email, $amount);
 
-        if (null !== $this->findUserByEmail($email)) {
+        $user = $this->findUserByEmail($email);
+        if (\PHP_MAJOR_VERSION >= 8 && null !== $user) {
+            $this->assertSame($amount, (string) $user->getBeneficiary()->getMembership()->getLastRegistration()->getAmount());
+            $this->assertSame(['La nouvelle adhésion a bien été prise en compte !'], static::flashes($client)['success'] ?? []);
             $this->markTestIncomplete('PHP8-C1 open: a membership is created with the registration amount "' . $amount . '" (GreaterThan(0) accepts a word on PHP 8).');
         }
+        $this->assertNull($user, 'Nobody is created for the amount "' . $amount . '".');
         $this->assertNotEmpty($this->renderedErrors($client), 'The form error is shown.');
     }
 
