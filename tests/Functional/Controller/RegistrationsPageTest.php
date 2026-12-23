@@ -8,6 +8,7 @@ use App\Tests\Functional\FunctionalTestCase;
 use App\Tests\Support\AdminFormPosts;
 use App\Tests\Support\Builder\MembershipBuilder;
 use App\Tests\Support\ShiftScenarios;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /**
  * The finance page /registrations/: the date filter and the totals per
@@ -28,7 +29,7 @@ class RegistrationsPageTest extends FunctionalTestCase
             ['2031-01-10', '12', Registration::TYPE_CHECK],
             ['2031-01-11', '7.5', Registration::TYPE_LOCAL],
         ]);
-        $client = static::aClientWithRoles('ROLE_FINANCE_MANAGER');
+        $client = $this->aFinanceManagerClient();
 
         $client->request('GET', '/registrations/', ['from' => '2031-01-01']);
 
@@ -47,7 +48,7 @@ class RegistrationsPageTest extends FunctionalTestCase
             ['2031-01-10', 'abc', Registration::TYPE_CASH],
             ['2031-01-10', '10', Registration::TYPE_CASH],
         ]);
-        $client = static::aClientWithRoles('ROLE_FINANCE_MANAGER');
+        $client = $this->aFinanceManagerClient();
 
         $client->request('GET', '/registrations/', ['from' => '2031-01-01']);
 
@@ -61,7 +62,7 @@ class RegistrationsPageTest extends FunctionalTestCase
             ['2031-01-09', '5', Registration::TYPE_CASH],
             ['2031-01-10', '10', Registration::TYPE_CASH],
         ]);
-        $client = static::aClientWithRoles('ROLE_FINANCE_MANAGER');
+        $client = $this->aFinanceManagerClient();
 
         $client->request('GET', '/registrations/', ['from' => '2031-01-10']);
 
@@ -95,6 +96,24 @@ class RegistrationsPageTest extends FunctionalTestCase
     }
 
     // --- helpers ------------------------------------------------------------------------------
+
+    /**
+     * The registration of the logged in member would otherwise be entered today, and
+     * counted in the totals once today is within the period under test.
+     */
+    private function aFinanceManagerClient(): KernelBrowser
+    {
+        $client = static::createClient();
+        $user = static::aMemberWithRoles('ROLE_FINANCE_MANAGER');
+        $membership = $user->getBeneficiary()->getMembership();
+        foreach ($membership->getRegistrations() as $registration) {
+            $registration->setCreatedAt(new \DateTime('2030-12-01'));
+        }
+        static::persist($membership);
+        static::logIn($client, $user);
+
+        return $client;
+    }
 
     /**
      * One membership carrying all the registrations.

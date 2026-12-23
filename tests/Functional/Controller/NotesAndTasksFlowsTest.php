@@ -198,11 +198,21 @@ class NotesAndTasksFlowsTest extends FunctionalTestCase
     {
         $commission = $this->aCommission('Only');
         $client = $this->clientOf(static::aMemberWithRoles('ROLE_ADMIN'));
+        $client->catchExceptions(false);
+        $knownFailure = null;
 
-        $this->postTask($client, '/tasks/new', ['title' => 'Odd date', 'due_date' => 'next-ish', 'priority' => 3, 'commissions' => [$commission->getId()]]);
+        try {
+            $this->postTask($client, '/tasks/new', ['title' => 'Odd date', 'due_date' => 'next-ish', 'priority' => 3, 'commissions' => [$commission->getId()]]);
+        } catch (\Exception $e) {
+            // PHP 7.4 throws a plain \Exception: only the message tells this failure from another.
+            if (false === strpos($e->getMessage(), 'Failed to parse time string (next-ish)')) {
+                throw $e;
+            }
+            $knownFailure = $e;
+        }
 
         $this->assertSame(0, static::entityManager()->getRepository(Task::class)->count([]));
-        if ($client->getResponse()->getStatusCode() >= 500) {
+        if (null !== $knownFailure) {
             $this->markTestIncomplete('PHP8-B2 open: a due date that is not a date ends in a server error instead of a form error.');
         }
         $this->assertSame(200, $client->getResponse()->getStatusCode());

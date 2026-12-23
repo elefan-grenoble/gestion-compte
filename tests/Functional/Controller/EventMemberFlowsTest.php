@@ -79,7 +79,6 @@ class EventMemberFlowsTest extends FunctionalTestCase
         $client->request('GET', '/events/widget', ['event_kind_id' => $kind->getId(), 'limit' => '1', 'title' => '1', 'links' => '1']);
         static::assertResponseHas($client, 'Workshop in two days');
         static::assertResponseLacks($client, 'Workshop in ten days', 'The limit keeps the first event only.');
-        static::assertResponseLacks($client, 'Unkinded event', 'Only the chosen kind.');
         static::assertResponseHas($client, 'liste des prochains événements');
         static::assertResponseHas($client, '/events/' . $inTwoDays->getId());
 
@@ -87,6 +86,8 @@ class EventMemberFlowsTest extends FunctionalTestCase
         static::assertResponseHas($client, 'Workshop in ten days');
         static::assertResponseLacks($client, 'liste des prochains événements');
         static::assertResponseLacks($client, '/events/' . $inTwoDays->getId());
+        // Without a limit, only the kind filter can leave this one out.
+        static::assertResponseLacks($client, 'Unkinded event', 'Only the chosen kind.');
 
         $client->request('GET', '/events/widget', ['date_max' => (new \DateTime('+1 day'))->format('Y-m-d')]);
         static::assertResponseLacks($client, 'Workshop in two days', 'Events after the last day are left out.');

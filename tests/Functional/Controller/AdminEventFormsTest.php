@@ -303,8 +303,9 @@ class AdminEventFormsTest extends FunctionalTestCase
 
         $client->request('GET', '/admin/events/' . $event->getId() . '/signatures/');
 
-        $content = $client->getResponse()->getContent();
-        $this->assertSame(1, substr_count($content, 'VOTE IMPOSSIBLE'), 'Only the member whose counter is under the limit cannot vote.');
+        $content = (string) $client->getResponse()->getContent();
+        $this->assertStringContainsString('VOTE IMPOSSIBLE', $this->tableRowOf($content, 'SCHEDULE'), 'The counter of this member is under the limit.');
+        $this->assertStringNotContainsString('VOTE IMPOSSIBLE', $this->tableRowOf($content, 'TIME'), 'This member can vote.');
     }
 
     // --- widget generator ---------------------------------------------------------------
@@ -339,6 +340,17 @@ class AdminEventFormsTest extends FunctionalTestCase
     }
 
     // --- helpers ------------------------------------------------------------------------
+
+    private function tableRowOf(string $content, string $lastname): string
+    {
+        preg_match_all('#<tr\b.*?</tr>#s', $content, $matches);
+        $rows = array_values(array_filter($matches[0], function (string $row) use ($lastname) {
+            return 1 === preg_match('/\b' . $lastname . '\b/', $row);
+        }));
+        $this->assertCount(1, $rows, 'One line on the sheet for ' . $lastname . '.');
+
+        return $rows[0];
+    }
 
     private function aKind(string $name): EventKind
     {
