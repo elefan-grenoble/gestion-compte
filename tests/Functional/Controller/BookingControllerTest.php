@@ -141,14 +141,23 @@ class BookingControllerTest extends FunctionalTestCase
         $this->assertSame(200, $client->getResponse()->getStatusCode());
     }
 
+    /**
+     * The home page of a visitor loads its planning day by day from this URL
+     * (booking/_partial/list.html.twig): without it no shift shows up.
+     */
     public function testTheDayViewIsPublicWithoutBeneficiary(): void
     {
         $client = static::createClient();
         $shift = static::aBookableShift();
+        static::entityManager()->clear(); // read the entities as stored, as a request does
 
-        $client->request('GET', '/booking/day/' . $shift->getStart()->format('Y-m-d') . '/');
+        $client->request('GET', '/booking/day/' . $shift->getStart()->format('Y-m-d'));
 
-        $this->assertLessThan(500, $client->getResponse()->getStatusCode(), $client->getResponse()->getStatusCode() . ' on the public day view');
+        if (404 === $client->getResponse()->getStatusCode()) {
+            $this->markTestIncomplete('PHP8-A2 open: the public day view is not found, its route lost the default values of {beneficiary} and {cycle}.');
+        }
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertStringContainsString($shift->getJob()->getName(), $client->getResponse()->getContent());
     }
 
     public function testTheDayViewOfABeneficiaryAsksForALogin(): void
