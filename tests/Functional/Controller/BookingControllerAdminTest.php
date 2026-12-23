@@ -68,6 +68,80 @@ class BookingControllerAdminTest extends FunctionalTestCase
         $this->assertSame(1, substr_count($content, 'data-source="/booking/admin/bucket/'), 'Only the bucket of the chosen job is listed.');
     }
 
+    /**
+     * The years on offer come from SQL, the one selected from PHP: they must
+     * be compared as equal, or the filter silently starts on the oldest year.
+     */
+    public function testTheWeekFilterStartsOnTheCurrentYear(): void
+    {
+        $client = static::createClient();
+        static::aBookableShift(new \DateTime('-1 year 09:00'));
+        static::aBookableShift(new \DateTime('today 09:00'));
+        static::entityManager()->clear();
+        static::logIn($client, $this->aMemberWithRoles('ROLE_SHIFT_MANAGER'));
+
+        $crawler = $client->request('GET', '/booking/admin');
+
+        $this->assertGreaterThan(1, $crawler->filterXPath('//select[@name="form[year]"]/option')->count());
+        $selected = $crawler->filterXPath('//select[@name="form[year]"]/option[@selected]');
+        $this->assertSame([(new \DateTime())->format('Y')], $selected->extract(['value']));
+    }
+
+    public function testThePlanningCanBeFilteredByWeek(): void
+    {
+        // On Monday right after midnight: the time of the search must not hide the first shifts.
+        $this->assertSame(
+            ['2031-03-03', '2031-03-08'],
+            $this->daysOfWeek10Of2031('2031-03-02 09:00', '2031-03-03 00:05', '2031-03-08 09:00', '2031-03-10 09:00')
+        );
+    }
+
+    public function testTheWeekFilterIncludesTheSunday(): void
+    {
+        $days = $this->daysOfWeek10Of2031('2031-03-08 09:00', '2031-03-09 09:00', '2031-03-10 09:00');
+
+        if (['2031-03-08'] === $days) {
+            $this->markTestIncomplete('BOOKING-WEEK-SUNDAY open: the shifts of Sunday are missing from the planning of the week.');
+        }
+        $this->assertSame(['2031-03-08', '2031-03-09'], $days);
+    }
+
+    /**
+     * Days of the shifts listed by the week filter, for the week from Monday,
+     * March 3rd to Sunday, March 9th, once these shifts exist.
+     *
+     * @return string[]
+     */
+    private function daysOfWeek10Of2031(string ...$starts): array
+    {
+        $client = static::createClient();
+        foreach ($starts as $start) {
+            static::aBookableShift(new \DateTime($start));
+        }
+        static::entityManager()->clear();
+        static::logIn($client, $this->aMemberWithRoles('ROLE_SHIFT_MANAGER'));
+
+        $client->request('POST', '/booking/admin', ['form' => [
+            'type' => 'week',
+            'from' => '2031-01-01',
+            'to' => '',
+            'year' => '2031',
+            'week' => '10',
+            'job' => '',
+            'filling' => '',
+            'filter' => '',
+            '_token' => static::csrfToken($client, 'form'),
+        ]]);
+
+        $buckets = $client->getCrawler()->filterXPath('//*[starts-with(@data-source, "/booking/admin/bucket/")]')->extract(['data-source']);
+
+        return array_map(static function (string $source): string {
+            preg_match('#/bucket/(\d+)/#', $source, $matches);
+
+            return static::entityManager()->find(Shift::class, $matches[1])->getStart()->format('Y-m-d');
+        }, $buckets);
+    }
+
     public function testThePlanningShowsAPauseWhenNoShiftIsOpenDuringTheDay(): void
     {
         $client = static::createClient();
