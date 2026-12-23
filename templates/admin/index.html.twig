@@ -14,6 +14,15 @@
                 <i class="material-icons">build</i>&nbsp;Administration
             </h4>
 
+            {% if has_example_swipe_card_secret and is_granted("ROLE_ADMIN") %}
+                <div class="card-panel orange lighten-4" data-cy="swipe_card_secret_warning">
+                    <i class="material-icons left">warning</i>
+                    La clé des badges (<code>SWIPE_CARD_SECRET</code>, dans le fichier <code>.env</code>) a encore une valeur d'exemple.
+                    Avant de la changer, lire <a href="{{ github_repo_url }}/blob/main/doc/maj-v2.0.md#clé-des-badges-swipe_card_secret">la marche à suivre</a> :
+                    les QR codes des badges déjà imprimés dépendent de cette clé.
+                </div>
+            {% endif %}
+
             {% if is_granted("ROLE_USER_VIEWER") %}
                 {% if not oidc_enable %}
                     <h6><i class="material-icons">person_add</i>&nbsp;Adhésions</h6>

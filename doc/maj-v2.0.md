@@ -33,6 +33,34 @@ MAILER_DSN=smtp://${mailer_user}:${mailer_password}@${mailer_host}:${mailer_port
 (`${mailer_user}`, `${mailer_password}`, `${mailer_host}`, `${mailer_port}` sont les noms des anciennes configurations dans `parameters.yml`.)
 
 
+### Clé des badges (`SWIPE_CARD_SECRET`)
+
+Les QR codes des badges, et certains liens envoyés par mail, dépendent d'une clé. Elle a changé de nom :
+
+| Version | Clé |
+|---------|-----|
+| 1.47 | `secret`, dans `parameters.yml` |
+| 2.0 | `SWIPE_CARD_SECRET`, dans `.env` |
+
+**Recopiez la valeur de `secret` dans `SWIPE_CARD_SECRET`**, entre apostrophes :
+
+```env
+SWIPE_CARD_SECRET='<valeur de secret dans parameters.yml>'
+```
+
+Avec une autre valeur, les QR codes déjà imprimés ne connectent plus leur titulaire et les liens déjà envoyés ne fonctionnent plus. Le code-barres des badges et le lecteur de badges ne sont pas concernés : ils utilisent le numéro en clair.
+
+Pendant la recette, scannez le QR code d'un ancien badge : il doit connecter son titulaire.
+
+**Si la page d'administration signale une valeur d'exemple**, la clé n'est pas propre à votre coopérative (`<change-me>`, l'ancienne valeur de `.env.dist`, ou celle du `parameters.yml` fourni avec la 1.47). L'application fonctionne quand même et rien ne change tout seul. Il est recommandé de la remplacer, au moment qui vous convient :
+
+1. prévoyez de réimprimer les badges qui portent un QR code, et prévenez leurs titulaires ;
+2. mettez dans `SWIPE_CARD_SECRET` une valeur propre à votre instance (`openssl rand -hex 32`) ;
+3. réimprimez les badges : le numéro et le code-barres ne changent pas, seul le QR code est différent.
+
+Sur une instance où aucun badge n'est imprimé, changez-la tout de suite.
+
+
 ### Cas particulier des variables de configuration avec une valeur `null`
 
 Il est possible que votre fichier `parameters.yml` contienne des variables définies à `null`, par exemple :

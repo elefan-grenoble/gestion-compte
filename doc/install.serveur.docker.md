@@ -71,6 +71,8 @@ Les réglages propres à cette installation (`APP_ENV=prod` et `APP_DEBUG=0` son
 
 ```ini
 APP_SECRET=<openssl rand -hex 32>
+# Clé des badges : ne plus la changer une fois des badges imprimés
+SWIPE_CARD_SECRET=<openssl rand -hex 32>
 # Hôte "database", identifiants de .env, version exacte du serveur
 DATABASE_URL="mysql://gestion_compte:<MARIADB_PASSWORD>@database:3306/gestion_compte?serverVersion=mariadb-10.11.19&charset=utf8mb4"
 MAILER_DSN=smtp://utilisateur:motdepasse@smtp.example.org:587

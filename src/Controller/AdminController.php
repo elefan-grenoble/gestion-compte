@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Helper\SwipeCard;
 use App\Service\SearchUserFormHelper;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -36,9 +37,11 @@ class AdminController extends AbstractController
      *
      * @Security("is_granted('ROLE_ADMIN_PANEL')")
      */
-    public function indexAction(Request $request)
+    public function indexAction(Request $request, SwipeCard $swipeCardHelper)
     {
-        return $this->render('admin/index.html.twig');
+        return $this->render('admin/index.html.twig', [
+            'has_example_swipe_card_secret' => $swipeCardHelper->hasExampleSecret(),
+        ]);
     }
 
     /**
