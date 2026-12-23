@@ -56,11 +56,11 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         // more than a month, so that the days are not those left over a number of months
         $member = static::persist(MembershipBuilder::aMembership()->registeredOn(new \DateTime('-1 year -40 days'))->build());
 
-        // The membership ran until the end of that day: the day itself is not counted.
         $lastDay = static::$container->get(MembershipService::class)->getExpire($member);
-        $days = $this->daysBetween($lastDay, new \DateTime()) - 1;
+        $before = $this->wholeDaysUntil($lastDay);
+        $page = $this->homePageOf($client, $member);
 
-        $this->assertStringContainsString('ton adhésion a expiré il y a ' . $days . ' jours...', $this->homePageOf($client, $member));
+        $this->assertMessageWithDays('ton adhésion a expiré il y a %d jours...', [$before, $this->wholeDaysUntil($lastDay)], $page);
     }
 
     /**
@@ -75,10 +75,10 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
 
         $lastDay = static::$container->get(MembershipService::class)->getEndOfCycle($member);
 
-        $this->assertStringContainsString(
-            sprintf($message, $this->daysBetween(new \DateTime(), $lastDay)),
-            $this->homePageOf($client, $member)
-        );
+        $before = $this->wholeDaysUntil($lastDay);
+        $page = $this->homePageOf($client, $member);
+
+        $this->assertMessageWithDays($message, [$before, $this->wholeDaysUntil($lastDay)], $page);
     }
 
     public function pendingFreezesProvider(): array
@@ -89,10 +89,25 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         ];
     }
 
-    private function daysBetween(\DateTime $from, \DateTime $to): int
+    /**
+     * Whole days between now and that instant, past or future, as the page counts them.
+     */
+    private function wholeDaysUntil(\DateTime $instant): int
     {
-        // At noon, so that a change of time in between does not count.
-        return (int) round(((clone $to)->modify('12:00')->getTimestamp() - (clone $from)->modify('12:00')->getTimestamp()) / 86400);
+        return (int) (new \DateTime())->diff($instant)->days;
+    }
+
+    /**
+     * The count may change while the page is built: either of the values read
+     * before and after the request is right.
+     *
+     * @param int[] $days
+     */
+    private function assertMessageWithDays(string $message, array $days, string $page): void
+    {
+        $pattern = str_replace('%d', '(' . implode('|', array_unique($days)) . ')', preg_quote($message, '#'));
+
+        $this->assertMatchesRegularExpression('#' . $pattern . '#u', $page);
     }
 
     private function homePageOf(KernelBrowser $client, Membership $member): string

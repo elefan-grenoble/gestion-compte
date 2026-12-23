@@ -181,16 +181,24 @@ class ShiftGenerateCommandTest extends CommandTestCase
      */
     public function testGeneratesOneShiftADayAcrossAChangeOfTime(string $date, string $to, array $expected): void
     {
-        $job = $this->aJob();
-        foreach (range(0, 6) as $dayOfWeek) {
-            $this->aPeriod($job, $dayOfWeek, '09:00', '12:00', 'A', 'B', 'C', 'D');
+        // The changes of time below are those of Paris; CI runs in UTC, which has none.
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Paris');
+
+        try {
+            $job = $this->aJob();
+            foreach (range(0, 6) as $dayOfWeek) {
+                $this->aPeriod($job, $dayOfWeek, '09:00', '12:00', 'A', 'B', 'C', 'D');
+            }
+
+            $this->runCommand('app:shift:generate', ['date' => $date, '--to' => $to]);
+
+            $this->assertSame($expected, array_map(static function (Shift $shift) {
+                return $shift->getStart()->format('Y-m-d H:i') . ' - ' . $shift->getEnd()->format('H:i');
+            }, $this->allShifts()));
+        } finally {
+            date_default_timezone_set($timezone);
         }
-
-        $this->runCommand('app:shift:generate', ['date' => $date, '--to' => $to]);
-
-        $this->assertSame($expected, array_map(static function (Shift $shift) {
-            return $shift->getStart()->format('Y-m-d H:i') . ' - ' . $shift->getEnd()->format('H:i');
-        }, $this->allShifts()));
     }
 
     public function changeOfTimeProvider(): array

@@ -115,9 +115,12 @@ class BookingControllerAdminTest extends FunctionalTestCase
     private function daysOfWeek10Of2031(string ...$starts): array
     {
         $client = static::createClient();
+        // A job of their own: the shifts of the fixtures, dated from today, may fall in that week.
+        $job = $this->aJob();
         foreach ($starts as $start) {
-            static::aBookableShift(new \DateTime($start));
+            static::aBookableShift(new \DateTime($start), 180, $job);
         }
+        $jobId = $job->getId();
         static::entityManager()->clear();
         static::logIn($client, $this->aMemberWithRoles('ROLE_SHIFT_MANAGER'));
 
@@ -127,7 +130,7 @@ class BookingControllerAdminTest extends FunctionalTestCase
             'to' => '',
             'year' => '2031',
             'week' => '10',
-            'job' => '',
+            'job' => $jobId,
             'filling' => '',
             'filter' => '',
             '_token' => static::csrfToken($client, 'form'),
