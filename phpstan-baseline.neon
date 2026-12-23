@@ -7585,18 +7585,6 @@ parameters:
 			path: src/Repository/BeneficiaryRepository.php
 
 		-
-			message: '#^Method App\\Repository\\BeneficiaryRepository\:\:findActiveFromFirstname\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Repository/BeneficiaryRepository.php
-
-		-
-			message: '#^Method App\\Repository\\BeneficiaryRepository\:\:findActiveFromFirstname\(\) has parameter \$firstname with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Repository/BeneficiaryRepository.php
-
-		-
 			message: '#^Method App\\Repository\\BeneficiaryRepository\:\:findAllActive\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1

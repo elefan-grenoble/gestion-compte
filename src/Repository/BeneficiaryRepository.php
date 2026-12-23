@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Entity\Beneficiary;
 use Doctrine\ORM\EntityRepository;
 
 /**
@@ -97,16 +98,42 @@ class BeneficiaryRepository extends EntityRepository
         ;
     }
 
-    public function findActiveFromFirstname($firstname)
+    /**
+     * The members with an open membership whose first name contains the given
+     * text; those with exactly that first name come first.
+     *
+     * Under three letters the first name has to be the same: "Jo" finds Jo,
+     * not everyone with these letters somewhere.
+     *
+     * @param null|string $lastnameInitial keeps the last names starting with it
+     *
+     * @return Beneficiary[]
+     */
+    public function findActiveFromFirstname(string $firstname, ?string $lastnameInitial = null, ?int $limit = null): array
     {
-        $qb = $this->createQueryBuilder('b');
-
-        $qb
+        $qb = $this->createQueryBuilder('b')
+            ->addSelect('CASE WHEN b.firstname = :firstname THEN 0 ELSE 1 END AS HIDDEN otherFirstname')
             ->join('b.membership', 'm')
-            ->where($qb->expr()->like('b.firstname', $qb->expr()->literal('%' . $firstname . '%')))
-            ->andWhere('m.withdrawn != 1 or m.withdrawn is NULL')
-            ->orderBy('m.member_number', 'ASC')
+            ->where('m.withdrawn != 1 or m.withdrawn is NULL')
+            ->setParameter('firstname', $firstname)
+            ->orderBy('otherFirstname', 'ASC')
+            ->addOrderBy('m.member_number', 'ASC')
+            ->setMaxResults($limit)
         ;
+
+        if (mb_strlen($firstname) < 3) {
+            $qb->andWhere('b.firstname = :firstname');
+        } else {
+            $qb->andWhere('b.firstname LIKE :pattern')
+                ->setParameter('pattern', '%' . addcslashes($firstname, '\%_') . '%')
+            ;
+        }
+
+        if (null !== $lastnameInitial) {
+            $qb->andWhere('b.lastname LIKE :initial')
+                ->setParameter('initial', addcslashes($lastnameInitial, '\%_') . '%')
+            ;
+        }
 
         return $qb
             ->getQuery()
