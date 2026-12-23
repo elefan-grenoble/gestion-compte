@@ -134,23 +134,23 @@ Références : [GHSA-w8hw-w9fx-j79w](https://github.com/php/php-src/security/adv
 55 5 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:generate $(date -d "+27 days" +\%Y-\%m-\%d)
 
 # free pre-booked shifts
-55 5 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:shift:free $(date -d "+21 days" +\%Y-\%m-\%d)
+55 5 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:free $(date -d "+21 days" +\%Y-\%m-\%d)
 
 # send reminder 2 days before shift
-0 6 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:shift:reminder $(date -d "+2 days" +\%Y-\%m-\%d)
+0 6 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:reminder $(date -d "+2 days" +\%Y-\%m-\%d)
 
 # execute routine for cycle_end/cycle_start, everyday
-5 6 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:user:cycle_start
+5 6 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:user:cycle_start
 
 # send alert on shifts booking (low)
-0 10 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:shift:send_alerts $(date -d "+2 days" +\%Y-\%m-\%d) 1
+0 10 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:send_alerts $(date -d "+2 days" +\%Y-\%m-\%d) 1
 
 # send a reminder mail to the user who generate the last code but did not validate the change.
-45 21 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:code:verify_change --last_run 24
+45 21 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:code:verify_change --last_run 24
 
 # send the mails written by an admin in the background (page "Envoyer un mail")
 # until this line runs, those mails are sent during the request, as before
-* * * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:mail:send-pending
+* * * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:mail:send-pending
 ```
 
 ## Mise en route
