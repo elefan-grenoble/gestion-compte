@@ -146,9 +146,11 @@ class BookingControllerTest extends FunctionalTestCase
         $client = static::createClient();
         $shift = static::aBookableShift();
 
-        $client->request('GET', '/booking/day/' . $shift->getStart()->format('Y-m-d') . '/');
+        // The URL booking/_partial/list.html.twig loads: neither beneficiary nor cycle
+        $client->request('GET', '/booking/day/' . $shift->getStart()->format('Y-m-d'));
 
-        $this->assertLessThan(500, $client->getResponse()->getStatusCode(), $client->getResponse()->getStatusCode() . ' on the public day view');
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertStringContainsString($shift->getJob()->getName(), $client->getResponse()->getContent());
     }
 
     public function testTheDayViewOfABeneficiaryAsksForALogin(): void

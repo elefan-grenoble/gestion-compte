@@ -13,7 +13,90 @@
             "App\\Tests\\": "tests/"
         }
     },
+    "repositories": [
+        {
+            "type": "package",
+            "package": {
+                "name": "doctrine/orm",
+                "version": "2.7.5",
+                "type": "library",
+                "description": "Same as upstream 2.7.5, only its PHP constraint (^7.1) is relaxed. To be removed with the Symfony migration.",
+                "license": "MIT",
+                "source": {
+                    "type": "git",
+                    "url": "https://github.com/doctrine/orm.git",
+                    "reference": "01187c9260cd085529ddd1273665217cae659640"
+                },
+                "dist": {
+                    "type": "zip",
+                    "url": "https://api.github.com/repos/doctrine/orm/zipball/01187c9260cd085529ddd1273665217cae659640",
+                    "reference": "01187c9260cd085529ddd1273665217cae659640"
+                },
+                "require": {
+                    "php": "^7.1 || ^8.0",
+                    "ext-pdo": "*",
+                    "composer/package-versions-deprecated": "^1.8",
+                    "doctrine/annotations": "^1.11.1",
+                    "doctrine/cache": "^1.9.1",
+                    "doctrine/collections": "^1.5",
+                    "doctrine/common": "^2.11 || ^3.0",
+                    "doctrine/dbal": "^2.9.3",
+                    "doctrine/event-manager": "^1.1",
+                    "doctrine/inflector": "^1.0",
+                    "doctrine/instantiator": "^1.3",
+                    "doctrine/lexer": "^1.0",
+                    "doctrine/persistence": "^1.3.3 || ^2.0",
+                    "symfony/console": "^3.0|^4.0|^5.0"
+                },
+                "bin": [
+                    "bin/doctrine"
+                ],
+                "autoload": {
+                    "psr-4": {
+                        "Doctrine\\ORM\\": "lib/Doctrine/ORM"
+                    }
+                }
+            }
+        },
+        {
+            "type": "package",
+            "package": {
+                "name": "friendsofsymfony/oauth-server-bundle",
+                "version": "1.6.2",
+                "type": "symfony-bundle",
+                "description": "Same as upstream 1.6.2, only its PHP constraint (^5.5|^7.0) is relaxed. To be removed with the Symfony migration.",
+                "license": "MIT",
+                "source": {
+                    "type": "git",
+                    "url": "https://github.com/FriendsOfSymfony/FOSOAuthServerBundle.git",
+                    "reference": "fcaa25cc49474bdb0db7894f880976fe76ffed23"
+                },
+                "dist": {
+                    "type": "zip",
+                    "url": "https://api.github.com/repos/FriendsOfSymfony/FOSOAuthServerBundle/zipball/fcaa25cc49474bdb0db7894f880976fe76ffed23",
+                    "reference": "fcaa25cc49474bdb0db7894f880976fe76ffed23"
+                },
+                "require": {
+                    "php": "^5.5 || ^7.0 || ^8.0",
+                    "friendsofsymfony/oauth2-php": "~1.1",
+                    "paragonie/random_compat": "^1|^2",
+                    "symfony/dependency-injection": "^2.8|~3.0|^4.0",
+                    "symfony/framework-bundle": "~2.8|~3.0|^4.0",
+                    "symfony/security-bundle": "~2.8|~3.0|^4.0"
+                },
+                "autoload": {
+                    "psr-4": {
+                        "FOS\\OAuthServerBundle\\": ""
+                    },
+                    "exclude-from-classmap": [
+                        "/Tests/"
+                    ]
+                }
+            }
+        }
+    ],
     "require": {
+        "php": "^8.3",
         "ext-json": "*",
         "beberlei/doctrineextensions": "^1.3",
         "doctrine/annotations": "^1.14",
@@ -96,9 +179,6 @@
             "*": "dist"
         },
         "sort-packages": true,
-        "platform": {
-            "php": "7.4"
-        },
         "allow-plugins": {
             "symfony/flex": true
         },

@@ -207,7 +207,7 @@ class AmbassadorController extends AbstractController
                     });
                     $row = [
                         $member->getMemberNumber(),
-                        join($names->toArray(), ' & '),
+                        implode(' & ', $names->toArray()),
                         $member->getLastRegistration()->getDate()->format('d/m/Y'),
                         $member->getShiftTimeCount() / 60,
                         /* NOTE: On s'attend à trouver un nombre d'heures dans l'export, comme à l'affichage sur la page.

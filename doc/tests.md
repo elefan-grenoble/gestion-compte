@@ -44,7 +44,7 @@ make test-e2e           # Cypress (login, shift, membership) ; test-e2e-oidc pou
 Le test de fumée des images de production (`.docker/prod/`, voir
 [install.serveur.docker.md](install.serveur.docker.md)) construit les images, démarre la
 stack complète sous un nom de projet jetable et la supprime à la fin, volumes compris :
-`tests/docker/prod-stack-smoke.sh` (10 à 15 minutes au premier build, PHP est recompilé).
+`tests/docker/prod-stack-smoke.sh` (5 à 10 minutes au premier build).
 
 Un seul fichier ou test : `docker compose exec -T php vendor/bin/phpunit tests/Unit/Service/ShiftServiceUnitTest.php --filter testXxx`
 (ou `vendor/bin/phpunit …` en CI/hôte).
@@ -155,7 +155,6 @@ est désactivée à dessein (voir §5, `@coversNothing`). Les classes de test po
 - **Les `\Error` ne sont pas converties en réponse 500** par le client de test : un
   `TypeError` dans un controller remonte comme exception. Pour un bug connu, attraper
   l'exception et la transformer en `markTestIncomplete()` (voir `BookingControllerTest`).
-  Sur PHP 7.4, le même bug peut produire un 500 plutôt qu'une exception : accepter les deux.
 - **`exit()` dans le code testé** met fin à PHPUnit avec le code **0** (faux vert). Les
   tests concernés installent une garde qui force un code non nul (voir
   `Unit\EventListener\EmailingEventListenerTest`).
@@ -223,12 +222,15 @@ de `TODO-PRIORISEE.md`. Ajouter l'entrée au TODO fait partie du même commit qu
 
 ## 7. CI (`.github/workflows/ci.yaml`)
 
+Tous les jobs tournent en PHP 8.3, la version exigée par `composer.json` et fournie par les
+images Docker.
+
 | Job | Contenu |
 |-----|---------|
 | `setup` | `composer install`, `npm ci`, build des assets ; artefacts réutilisés par les autres jobs. |
-| `fast-tests` | `make test-unit` sur PHP **7.4 et 8.1** (matrice, `fail-fast: false`), tests de l'export anonymisé. |
-| `phpstan` | `make lint` (PHPStan + php-cs-fixer check), PHP 7.4. |
-| `symfony-tests` | `make test-integration` et `make test-func` sur PHP 7.4 et 8.1 (MariaDB 10.11). La branche 8.1 exécute **toutes les suites sous pcov** (`make test-coverage`). |
+| `fast-tests` | `make test-unit`, tests de l'export anonymisé. |
+| `phpstan` | `make lint` (PHPStan + php-cs-fixer check). |
+| `symfony-tests` | **Toutes les suites sous pcov** (`make test-coverage`), avec MariaDB 10.11. |
 | `composer-audit` | `composer audit --locked`, **non bloquant** : la liste des avis est publiée dans le résumé du job. |
 | `cypress-tests` | Specs E2E hors OIDC, avec un mailcatcher pour les emails. |
 | `cypress-tests-oidc` | Specs OIDC avec Keycloak. |
@@ -242,12 +244,12 @@ avec une attestation de provenance. L'étape de publication les reconstruit depu
 cache du job qui vient de les tester : ce sont normalement les mêmes couches, mais rien
 ne le vérifie si ce cache manque (une couche `apt` ou `npm` pourrait alors différer).
 
-**Couverture.** La branche 8.1 publie la couverture par namespace dans le résumé du job
+**Couverture.** Le job `symfony-tests` publie la couverture par namespace dans le résumé du job
 et l'artefact `coverage-report` (HTML, Clover, Cobertura, texte). La couverture globale
 n'a pas de seuil (baseline mesurée : 29,6 % des lignes de `src/` avant les lots de tests).
 
 **Couverture des lignes modifiées.** Sur les pull requests, `diff-cover` (rapport
-**Cobertura** de la branche 8.1, comparé à la base de la PR) bloque sous **70 %** des
+**Cobertura** du job `symfony-tests`, comparé à la base de la PR) bloque sous **70 %** des
 lignes exécutables modifiées de `src/` (`DIFF_COVER_THRESHOLD`, voir #1317). Rapport dans
 `var/coverage/diff-coverage.md` et dans le résumé du job. Le checkout est complet
 (`fetch-depth: 0`) pour pouvoir calculer le diff.
@@ -263,14 +265,14 @@ conteneur monté au même chemin) avant `make diff-coverage`.
 
 **Dépréciations.** `SYMFONY_DEPRECATIONS_HELPER=weak` (`phpunit.xml.dist`) : le rapport
 `symfony/phpunit-bridge` est affiché en fin de sortie PHPUnit et résumé dans le job
-summary de la branche 8.1, sans jamais faire échouer un test. `tests/bootstrap.php`
+summary de `symfony-tests`, sans jamais faire échouer un test. `tests/bootstrap.php`
 enregistre le gestionnaire (`config/bootstrap.php` ne le faisait pas : la valeur seule
 serait restée muette). Durcir (`max[self]=0`) une fois la migration Symfony traitée.
 
 **Rapport de couverture en ligne.** Après chaque CI réussie sur `main`, le workflow
 `coverage-pages.yml` publie le rapport HTML de couverture (par dossier, par fichier et
 par ligne) sur GitHub Pages : <https://elefan-grenoble.github.io/gestion-compte/>. Il
-reprend l'artefact `coverage-report` du job 8.1, sans relancer les tests ni rien
+reprend l'artefact `coverage-report` du job `symfony-tests`, sans relancer les tests ni rien
 commiter. Prérequis : Pages activé avec la source « GitHub Actions » (*Settings → Pages*).
 
 **Cypress.** Chaque fichier de spec s'exécute dans son propre processus Cypress après un
@@ -285,6 +287,5 @@ justification dans `cypress/support/e2e.js` (`KNOWN_APPLICATION_ERRORS`).
 commentaire). Pas de `curl | bash` : Symfony CLI vient de l'outil `symfony-cli` de
 `setup-php`.
 
-**Checks requis.** La matrice nomme les checks `fast-tests (7.4)`, `fast-tests (8.1)`,
-`symfony-tests (7.4)`, `symfony-tests (8.1)` : si la protection de branche exige
-les anciens noms, la mettre à jour.
+**Checks requis.** La matrice nomme les checks `fast-tests (8.3)` et `symfony-tests (8.3)` :
+si la protection de branche exige les anciens noms, la mettre à jour.

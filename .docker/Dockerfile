@@ -1,12 +1,12 @@
-# php:7.4 (CLI, used by the dev compose with `symfony serve`) by default;
-# pass --build-arg PHP_BASE_IMAGE=php:7.4-fpm to get a patched php-fpm.
+# Official PHP 8.3 CLI image (used by the dev compose with `symfony serve`) by
+# default; pass --build-arg PHP_BASE_IMAGE=php:8.3-fpm-trixie to get php-fpm.
 #
 # Targets:
 #   dev (default) / test   development images, code bind-mounted
 #   prod                   php-fpm + application code, vendor and assets
-#                          (requires PHP_BASE_IMAGE=php:7.4-fpm)
+#                          (requires PHP_BASE_IMAGE=php:8.3-fpm-trixie)
 #   web                    Caddy serving public/ in front of prod
-ARG PHP_BASE_IMAGE=php:7.4
+ARG PHP_BASE_IMAGE=php:8.3-cli-trixie
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
 ARG CADDY_IMAGE=caddy:2.11.9-alpine@sha256:0bbb055bda6793c999bde78b1b5ce3e89f829fb031af2cf50056ea1246559fee
 # Composer 2.2 LTS, the line the project already used, pinned like the others
@@ -18,51 +18,10 @@ FROM ${COMPOSER_IMAGE} AS composer-bin
 
 FROM ${PHP_BASE_IMAGE} AS base
 
-# Debian 11 (bullseye) left LTS on 2026-08-31: deb.debian.org still serves the
-# indexes but the security pool is gone, so installs fail with 404s.
-RUN sed -i 's#http://deb.debian.org#http://archive.debian.org#g' /etc/apt/sources.list \
-    && ! grep -q deb.debian.org /etc/apt/sources.list \
-    && grep -q archive.debian.org /etc/apt/sources.list
-
-# PHP 7.4 is EOL: rebuild the image's 7.4.33 sources with the upstream security
-# backport for CVE-2026-109618 / CVE-2026-109619 (php-src commit 712e60f9ed,
-# branch PHP-7.4-CVE-2026-109618-109619). Must stay the first build step so
-# that every extension below is compiled against the patched headers.
-COPY .docker/patches/php-7.4-cve-2026-109618-109619.patch /tmp/php-cve.patch
-RUN set -eux; \
-    echo "406d8abc23dc218eb315e47d69e5c3cbf6ce0b5f0830b93ff5af1e9a86fd4d76  /tmp/php-cve.patch" | sha256sum -c -; \
-    savedAptMark="$(apt-mark showmanual)"; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends $PHPIZE_DEPS patch xz-utils \
-        libargon2-dev libcurl4-openssl-dev libonig-dev libreadline-dev \
-        libsodium-dev libsqlite3-dev libssl-dev libxml2-dev zlib1g-dev; \
-    docker-php-source extract; \
-    cd /usr/src/php; \
-    patch -p1 < /tmp/php-cve.patch; \
-    # Repack the patched sources so docker-php-ext-* builds from them too
-    rm -f /usr/src/php.tar.xz.asc; \
-    tar -cJf /usr/src/php.tar.xz -C /usr/src php; \
-    export CFLAGS="$PHP_CFLAGS" CPPFLAGS="$PHP_CPPFLAGS" LDFLAGS="$PHP_LDFLAGS"; \
-    eval "./configure $(php-config --configure-options)"; \
-    make -j"$(nproc)"; \
-    find -type f -name '*.a' -delete; \
-    make install; \
-    find /usr/local -type f -perm '/0111' -exec sh -euxc 'strip --strip-all "$@" || :' -- '{}' +; \
-    cd /; \
-    docker-php-source delete; \
-    rm /tmp/php-cve.patch; \
-    apt-mark auto '.*' > /dev/null; \
-    apt-mark manual $savedAptMark > /dev/null; \
-    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
-    rm -rf /var/lib/apt/lists/*; \
-    # Fail the build if the patched engine is not the one installed
-    grep -q zend_new_array_singleton /usr/local/bin/php; \
-    if [ -e /usr/local/sbin/php-fpm ]; then \
-        grep -q zend_new_array_singleton /usr/local/sbin/php-fpm; \
-        php-fpm -t; \
-    fi; \
-    php -r 'exit(PHP_VERSION === "7.4.33" ? 0 : 1);'; \
-    php -v
+# The supported branch is 8.3, where CVE-2026-109618 / CVE-2026-109619 are
+# fixed from 8.3.36 on: refuse to build on any other base image.
+RUN php -r 'exit(PHP_VERSION_ID >= 80336 && PHP_VERSION_ID < 80400 ? 0 : 1);' \
+    || { echo "PHP_BASE_IMAGE must be PHP 8.3, 8.3.36 or later (found $(php -r 'echo PHP_VERSION;'))" >&2; exit 1; }
 
 # Paramétrage de l'heure du conteneur
 ENV TZ=Europe/Paris
@@ -77,7 +36,7 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libfreetype6-dev \
     libjpeg-dev \
-    netcat
+    netcat-openbsd
 
 # Paramétrage de locale pour le Français
 RUN sed -i 's/# fr_FR.UTF-8 UTF-8/fr_FR.UTF-8 UTF-8/' /etc/locale.gen && locale-gen
@@ -116,8 +75,9 @@ COPY webpack.config.js ./
 COPY assets ./assets
 RUN npx encore production
 
-# Needs --build-arg PHP_BASE_IMAGE=php:7.4-fpm (checked by the entrypoint, not
-# here: the legacy builder builds every stage, also for the default dev target)
+# Needs --build-arg PHP_BASE_IMAGE=php:8.3-fpm-trixie (checked by the
+# entrypoint, not here: the legacy builder builds every stage, also for the
+# default dev target)
 FROM base AS prod
 
 # Cron runner for the scheduled console commands (cron service)

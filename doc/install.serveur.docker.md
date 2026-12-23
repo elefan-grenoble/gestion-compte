@@ -10,7 +10,7 @@ Internet ──443/80──> web (Caddy, TLS) ──FastCGI──> php (php-fpm)
 | Service | Image | Rôle |
 |---|---|---|
 | `web` | `ghcr.io/elefan-grenoble/gestion-compte-web` | Caddy : HTTPS (certificat Let's Encrypt obtenu et renouvelé automatiquement), fichiers statiques, transmission du reste à PHP |
-| `php` | `ghcr.io/elefan-grenoble/gestion-compte` | PHP 7.4.33 corrigé (CVE-2026-109618 / CVE-2026-109619) et le code de l'application |
+| `php` | `ghcr.io/elefan-grenoble/gestion-compte` | PHP 8.3 et le code de l'application |
 | `cron` | même image que `php` | Tâches planifiées (`.docker/prod/crontab`) |
 | `database` | `mariadb:10.11.19` (épinglée par digest dans `compose.yaml`) | Base de données, jamais exposée hors de la stack |
 
@@ -304,7 +304,7 @@ Vérifier puis recharger : `sudo nginx -t && sudo systemctl reload nginx`. Ensui
 
 ## Construire les images soi-même
 
-Pour un fork ou sans accès à `ghcr.io`, les images se construisent depuis une copie du dépôt (compter 10 à 15 minutes, PHP est recompilé) :
+Pour un fork ou sans accès à `ghcr.io`, les images se construisent depuis une copie du dépôt (compter 5 à 10 minutes) :
 
 ```shell
 sudo git clone -b v<VERSION> https://github.com/elefan-grenoble/gestion-compte.git /opt/gestion-compte-src
@@ -326,4 +326,4 @@ Ne continuer que si `CONSTRUCTION OK` s'affiche. Les deux commandes sont chaîn�
 * Tous les conteneurs de l'application tournent sans privilèges (`www-data`, `nobody` pour Caddy, aucune capability).
 * Seul `public/index.php` est exécuté : un fichier PHP déposé dans `public/uploads/` est refusé, jamais exécuté ni affiché. Les fichiers envoyés sont servis avec `Content-Security-Policy: sandbox` : un fichier HTML ou SVG déposé ne peut pas exécuter de script dans le domaine de l'application.
 * Les journaux des conteneurs sont limités à 5 fichiers de 10 Mo par service.
-* PHP 7.4 est en fin de vie : l'image corrige CVE-2026-109618 / CVE-2026-109619, mais la montée vers un PHP maintenu reste indispensable.
+* PHP vient de l'image officielle `php:8.3-fpm-trixie`, épinglée par digest. PHP 8.3 reçoit des correctifs de sécurité jusqu'au 31 décembre 2027 ; ils arrivent avec les nouvelles versions de l'image : garder l'instance [à jour](#mettre-à-jour).

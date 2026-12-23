@@ -100,7 +100,7 @@ class TimeLogService
      *
      * @return TimeLog
      */
-    public function initShiftFreedSavingTimeLog(Membership $member, $time, ?\DateTime $date = null, $shift)
+    public function initShiftFreedSavingTimeLog(Membership $member, $time, ?\DateTime $date, $shift)
     {
         $log = $this->initTimeLog($member, $date);
         $log->setType(TimeLog::TYPE_SHIFT_FREED_SAVING);

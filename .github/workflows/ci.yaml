@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        php-versions: ['7.4']
+        php-versions: ['8.3']
     steps:
       - name: Remove residual containers (act only)
         if: ${{ env.ACT }}
@@ -79,8 +79,8 @@ jobs:
   # ================================================================
   # 2. Unit tests (no DB)
   #
-  # PHPUnit runs on 7.4 (README requirement, dev Docker image) and on
-  # 8.1 (production image); both are blocking.
+  # PHPUnit runs on 8.3, the version required by composer.json and
+  # shipped in the Docker images.
   # ================================================================
   fast-tests:
     needs: setup
@@ -88,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-versions: ['7.4', '8.1']
+        php-versions: ['8.3']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -135,7 +135,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: '7.4'
+          php-version: '8.3'
           tools: composer:2.2
           extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, dom, filter, gd, json
 
@@ -148,7 +148,7 @@ jobs:
   # ================================================================
   # 4. Integration + functional tests (with DB)
   #
-  # Same PHP matrix as fast-tests. The 8.1 leg also measures coverage
+  # Same PHP matrix as fast-tests. The 8.3 leg also measures coverage
   # (every suite, unit included) and publishes it; no threshold yet.
   # ================================================================
   symfony-tests:
@@ -157,9 +157,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-versions: ['7.4', '8.1']
+        php-versions: ['8.3']
         include:
-          - php-versions: '8.1'
+          - php-versions: '8.3'
             coverage: true
     services:
       mariadb:
@@ -215,6 +215,8 @@ jobs:
           mysql -h 127.0.0.1 -P 3306 -uroot -psecret \
             -e "GRANT ALL PRIVILEGES ON \`symfony\_anon\_test\_%\`.* TO 'user'@'%'; FLUSH PRIVILEGES;"
 
+      # Only for a leg without coverage (another PHP version, say): the
+      # coverage step below already runs every suite
       - name: Run integration tests
         if: ${{ !matrix.coverage }}
         run: make test-integration
@@ -304,7 +306,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: '8.1'
+          php-version: '8.3'
           tools: composer:v2
           coverage: none
 
@@ -373,7 +375,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: '7.4'
+          php-version: '8.3'
           tools: composer:2.2, symfony-cli
           extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, dom, filter, gd, json
 
@@ -464,7 +466,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: '7.4'
+          php-version: '8.3'
           tools: composer:2.2, symfony-cli
           extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, dom, filter, gd, json
 

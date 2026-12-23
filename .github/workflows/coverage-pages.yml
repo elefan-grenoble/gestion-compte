@@ -2,7 +2,7 @@
 # Coverage report on GitHub Pages
 #
 # After each successful CI run on a push to main, publishes the HTML
-# coverage report that the symfony-tests (8.1) job already produced
+# coverage report that the symfony-tests (8.3) job already produced
 # (artifact coverage-report) to GitHub Pages. Nothing is re-run and
 # nothing is committed.
 #

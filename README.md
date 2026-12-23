@@ -38,8 +38,8 @@ _cliquez pour voir l'image en grand_
 ## Developpement
 
 * Stack technique :
-  * PHP 7.4
-  * Symfony 3.4
+  * PHP 8.3
+  * Symfony 4.4
   * jQuery 3.6
   * Materialize 1.2.2
   * MySQL/MariaDB
