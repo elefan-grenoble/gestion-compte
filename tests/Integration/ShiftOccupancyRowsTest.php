@@ -70,6 +70,20 @@ class ShiftOccupancyRowsTest extends KernelTestCase
         );
     }
 
+    public function testTheShiftsOfADisabledJobAreLeftOut(): void
+    {
+        $enabled = $this->aJob();
+        $disabled = $this->aJob('occupancy-disabled-job');
+        $disabled->setEnabled(false);
+        static::persist($disabled);
+        $this->aShift('2031-03-03 09:00', $enabled);
+        $this->aShift('2031-03-03 10:00', $disabled);
+
+        $rows = $this->shiftRepository()->findOccupancyRows(new \DateTime('2031-03-03'), new \DateTime('2031-03-04'));
+
+        $this->assertSame([$enabled->getId()], array_column($rows, 'jobId'));
+    }
+
     /**
      * No name can leak from rows that do not hold any, and no entity is
      * loaded: one query, however many shifts and shifters.
@@ -106,10 +120,10 @@ class ShiftOccupancyRowsTest extends KernelTestCase
         return static::entityManager()->getRepository(Shift::class);
     }
 
-    private function aJob(): Job
+    private function aJob(string $name = 'occupancy-job'): Job
     {
         $job = new Job();
-        $job->setName('occupancy-job');
+        $job->setName($name);
         $job->setColor('#cccccc');
         $job->setMinShifterAlert(2);
         $job->setEnabled(true);

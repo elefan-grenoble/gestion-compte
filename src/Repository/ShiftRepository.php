@@ -137,6 +137,7 @@ class ShiftRepository extends EntityRepository
     /**
      * What the occupancy page needs of the shifts starting in the period, in
      * one query: when, which job, held or not, locked or not. Sorted by start.
+     * The shifts of disabled jobs are left out: nobody can book them.
      *
      * The shifter comes as an id only: the page is open to every member and
      * must not be able to name anybody.
@@ -151,7 +152,8 @@ class ShiftRepository extends EntityRepository
         $rows = $this->createQueryBuilder('s')
             ->select('s.start', 's.end', 's.locked', 'j.id AS jobId', 'j.name AS jobName', 'IDENTITY(s.shifter) AS shifterId')
             ->innerJoin('s.job', 'j')
-            ->where('s.start >= :from')
+            ->where('j.enabled = 1')
+            ->andWhere('s.start >= :from')
             ->andWhere('s.start < :until')
             ->setParameter('from', $from)
             ->setParameter('until', $until)
