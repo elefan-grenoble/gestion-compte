@@ -48,7 +48,8 @@ class CodeVoterTest extends TestCase
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $vote);
         $this->assertTrue($window[0]);
         $this->assertSame('23:59:59', $window[1]->format('H:i:s'));
-        $this->assertSame((new \DateTime('yesterday'))->format('Y-m-d'), $window[1]->format('Y-m-d'));
+        // "yesterday" as seen before or after the vote: they differ when the test runs across midnight
+        $this->assertContains($window[1]->format('Y-m-d'), [date('Y-m-d', strtotime('yesterday', $before)), date('Y-m-d', strtotime('yesterday', $after))]);
         $this->assertEqualsWithDelta($after + 3600, $window[2]->getTimestamp(), ($after - $before) + 1); // shifts starting up to one hour ahead
         $this->assertEqualsWithDelta($after - 7200, $window[3]->getTimestamp(), ($after - $before) + 1); // shifts ended up to two hours ago
     }
