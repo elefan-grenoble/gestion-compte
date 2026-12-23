@@ -195,9 +195,13 @@ class BookingController extends AbstractController
     }
 
     /**
+     * {beneficiary} and {cycle} are optional in the URL because their parameters
+     * have a default value. From PHP 8.1 on, a parameter followed by a required
+     * one has none: keep them last.
+     *
      * @Route("/day/{day}/{beneficiary}/{cycle}", name="booking_by_day", methods={"GET","POST"})
      */
-    public function indexByDayAction(Request $request, string $day, ?Beneficiary $beneficiary = null, int $cycle = 0, ShiftService $shift_service): Response
+    public function indexByDayAction(Request $request, ShiftService $shift_service, string $day, ?Beneficiary $beneficiary = null, int $cycle = 0): Response
     {
         // L'utilisateur⋅ice doit être connecté⋅e pour accéder aux données d'un bénéficiaire
         if (!is_null($beneficiary)) {
