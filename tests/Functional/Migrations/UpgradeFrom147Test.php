@@ -120,6 +120,8 @@ class UpgradeFrom147Test extends KernelTestCase implements SkipDatabaseRollback
             '/\b(email_log|mail_queue_run|new_beneficiary_only)\b/',
             (new SchemaTool($em))->getUpdateSchemaSql($em->getMetadataFactory()->getAllMetadata(), true)
         );
+        // Told that MariaDB is MySQL (serverVersion=5.7), Doctrine wants to set again every default that is already NULL.
+        $differences = preg_grep('/^ALTER TABLE \w+ (CHANGE (\w+) \2 \w+(\(\d+\))? DEFAULT NULL(, |$))+$/', $differences, PREG_GREP_INVERT);
         $this->assertSame([], array_values($differences));
 
         // The new content exists once.
