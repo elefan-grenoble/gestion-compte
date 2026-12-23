@@ -150,7 +150,7 @@ class ImportUsersCommandTest extends CommandTestCase
         $this->assertNotNull($this->userByEmail('jean@example.org'), 'the rows after the short one are imported');
         $withoutEmail = static::entityManager()->getRepository(User::class)->findOneBy(['email' => '']);
         if (null !== $withoutEmail) {
-            $this->markTestIncomplete('PHP8-E3 open: a CSV row without e-mail creates an account with an empty e-mail (user "' . $withoutEmail->getUsername() . '"), a second one would collide on the unique e-mail.');
+            $this->markTestIncomplete('PHP8-E3 open: a CSV row without e-mail creates an account with an empty e-mail (user "' . $withoutEmail->getUsername() . '"), a second one would find it by that empty e-mail, and stop the import (new membership) or move it (existing one).');
         }
         $this->assertCount(2, static::entityManager()->getRepository(User::class)->findAll());
     }

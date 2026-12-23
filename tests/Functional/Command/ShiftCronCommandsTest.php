@@ -185,6 +185,8 @@ class ShiftCronCommandsTest extends CommandTestCase
             $this->assertStringNotContainsString(strtoupper($notLate), strtoupper($body));
         }
         $this->assertSame(2, substr_count(strtolower($body), 'compteur de'));
+        // Both are ten hours behind: the mail tells by how much.
+        $this->assertSame(2, substr_count($body, '-10h00'), strip_tags($body));
     }
 
     public function testNothingIsSentWhenNobodyIsLateOrWhenNoRecipientIsGiven(): void
@@ -316,6 +318,8 @@ class ShiftCronCommandsTest extends CommandTestCase
             $log->setTime($time);
             $log->setType($type);
             $log->setCreatedAt(new \DateTime());
+            // The command gets this same object back: its counter is summed from this collection.
+            $membership->addTimeLog($log);
             static::persist($log);
         }
 

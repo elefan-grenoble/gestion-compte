@@ -55,12 +55,7 @@ class SendMassMailCommandTest extends CommandTestCase
 
         $this->assertSame(0, $tester->getStatusCode());
         $this->assertCount(1, $this->sentEmails());
-        $recipients = $this->bcc($this->sentEmails()[0]);
-        if ('' === $tolerance && in_array('expired-10-days@example.org', $recipients, true)) {
-            // On 8.3 `"" >= 0` is false: the "all members" branch is taken.
-            $this->markTestIncomplete('PHP8-E1 open: --tolerance="" mails the former members too (' . implode(', ', array_diff($recipients, $expected)) . ').');
-        }
-        $this->assertSame($expected, $recipients);
+        $this->assertSame($expected, $this->bcc($this->sentEmails()[0]));
     }
 
     public function toleranceProvider(): array
@@ -70,10 +65,32 @@ class SendMassMailCommandTest extends CommandTestCase
         return [
             'option absent: current members only' => [null, $current],
             'zero: current members only' => ['0', $current],
-            'empty value: current members only' => ['', $current],
             '15 days: registration expired 10 days ago is still mailed' => ['15', ['active@example.org', 'expired-10-days@example.org', 'non-member@example.org']],
             'minus one: every member, whatever the registration' => ['-1', ['active@example.org', 'expired-10-days@example.org', 'expired-long-ago@example.org', 'non-member@example.org']],
         ];
+    }
+
+    /**
+     * A mass mail cannot be taken back: an empty value says nothing about who
+     * should get it, so nothing is sent.
+     */
+    public function testAnEmptyToleranceIsRefusedBeforeAnythingIsSent(): void
+    {
+        $this->aPopulation();
+
+        $tester = $this->massMail(['--tolerance' => '']);
+
+        // On PHP 8 `"" >= 0` is false: the "all members" branch is taken.
+        if (\PHP_MAJOR_VERSION >= 8 && 0 === $tester->getStatusCode()) {
+            $this->assertCount(1, $this->sentEmails());
+            $this->assertSame(
+                ['active@example.org', 'expired-10-days@example.org', 'expired-long-ago@example.org', 'non-member@example.org'],
+                $this->bcc($this->sentEmails()[0])
+            );
+            $this->markTestIncomplete('PHP8-E1 open: --tolerance="" is not refused and mails the former members too.');
+        }
+        $this->assertNotSame(0, $tester->getStatusCode());
+        $this->assertSame([], $this->sentEmails());
     }
 
     public function testFrozenMembersAreMailedOnlyWhenAskedAndWithdrawnNever(): void
@@ -191,8 +208,8 @@ class SendMassMailCommandTest extends CommandTestCase
             if (false === strpos($e->getMessage(), 'Cannot unpack array with string keys')) {
                 throw $e;
             }
-            // `->from(...$from)` with ['address' => 'name']: an array with string keys cannot be unpacked before PHP 8.1.
-            $this->markTestIncomplete('PHP8-E2 open: app:user:mass_mail crashes before sending anything on PHP < 8.1 (' . $e->getMessage() . ').');
+            // `->from(...$from)` with ['address' => 'name']: an array with string keys cannot be unpacked before PHP 8.0.
+            $this->markTestIncomplete('PHP8-E2 open: app:user:mass_mail crashes before sending anything on PHP < 8.0 (' . $e->getMessage() . ').');
         }
     }
 
