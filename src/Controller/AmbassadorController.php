@@ -61,12 +61,10 @@ class AmbassadorController extends AbstractController
         $qb = $formHelper->processSearchFormAmbassadorData($form, $qb);
         $qb = $qb->andWhere('r.date IS NULL');
 
-        $sort = $form->get('sort')->getData();
-        $order = $form->get('dir')->getData();
         $currentPage = $form->get('page')->getData();
 
         $limitPerPage = 25;
-        $qb = $qb->orderBy($sort, $order);
+        $qb = $formHelper->applySort($form, $qb, SearchUserFormHelper::AMBASSADOR_SORT_COLUMNS, $defaults);
         $paginator = new Paginator($qb);
         $resultCount = count($paginator);
         $pageCount = ($resultCount == 0) ? 1 : ceil($resultCount / $limitPerPage);
@@ -126,12 +124,10 @@ class AmbassadorController extends AbstractController
             ->setParameter('lastregistrationdatelt', $defaults['lastregistrationdatelt']->format('Y-m-d'))
         ;
 
-        $sort = $form->get('sort')->getData();
-        $order = $form->get('dir')->getData();
         $currentPage = $form->get('page')->getData();
 
         $limitPerPage = 25;
-        $qb = $qb->orderBy($sort, $order);
+        $qb = $formHelper->applySort($form, $qb, SearchUserFormHelper::AMBASSADOR_SORT_COLUMNS, $defaults);
         $paginator = new Paginator($qb);
         $resultCount = count($paginator);
         $pageCount = ($resultCount == 0) ? 1 : ceil($resultCount / $limitPerPage);
@@ -184,11 +180,9 @@ class AmbassadorController extends AbstractController
         $qb = $formHelper->initSearchQuery($this->getDoctrine()->getManager(), 'shifttimelog');
         $qb = $formHelper->processSearchFormAmbassadorData($form, $qb);
 
-        $sort = $form->get('sort')->getData();
-        $order = $form->get('dir')->getData();
         $currentPage = $form->get('page')->getData();
 
-        $qb = $qb->orderBy($sort, $order);
+        $qb = $formHelper->applySort($form, $qb, SearchUserFormHelper::AMBASSADOR_SORT_COLUMNS, $defaults);
 
         // Export CSV
         if ($action == 'csv') {
@@ -280,12 +274,10 @@ class AmbassadorController extends AbstractController
         $qb = $formHelper->initSearchQuery($this->getDoctrine()->getManager(), 'fixe_without_periodposition');
         $qb = $formHelper->processSearchFormAmbassadorData($form, $qb);
 
-        $sort = $form->get('sort')->getData();
-        $order = $form->get('dir')->getData();
         $currentPage = $form->get('page')->getData();
 
         $limitPerPage = 25;
-        $qb = $qb->orderBy($sort, $order);
+        $qb = $formHelper->applySort($form, $qb, SearchUserFormHelper::AMBASSADOR_SORT_COLUMNS, $defaults);
         $paginator = new Paginator($qb);
         $resultCount = count($paginator);
         $pageCount = ($resultCount == 0) ? 1 : ceil($resultCount / $limitPerPage);

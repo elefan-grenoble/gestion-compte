@@ -68,18 +68,15 @@ class AdminController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $formHelper->processSearchFormData($form, $qb);
-            $sort = $form->get('sort')->getData();
-            $order = $form->get('dir')->getData();
+            $qb = $formHelper->applySort($form, $qb, SearchUserFormHelper::MEMBER_SORT_COLUMNS, $defaults);
             $currentPage = $form->get('page')->getData();
         } else {
-            $sort = $defaults['sort'];
-            $order = $defaults['dir'];
             $currentPage = 1;
             $qb = $qb->andWhere('m.withdrawn = :withdrawn')
                 ->setParameter('withdrawn', $defaults['withdrawn'] - 1)
+                ->orderBy($defaults['sort'], $defaults['dir'])
             ;
         }
-        $qb = $qb->orderBy($sort, $order);
 
         // Export CSV
         if ($action == 'csv') {

@@ -18,6 +18,7 @@ use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\FormBuilder;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\LessThanOrEqual;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -25,6 +26,12 @@ use App\Entity\Membership;
 
 class SearchUserFormHelper
 {
+    /** Columns /admin/users can be sorted by: the data-col headers of admin/user/list.html.twig. */
+    public const MEMBER_SORT_COLUMNS = ['m.member_number', 'u.username', 'b.firstname', 'b.lastname', 'u.email', 'r.date'];
+
+    /** Columns the ambassador lists can be sorted by: the data-col headers of ambassador/phone/list.html.twig. */
+    public const AMBASSADOR_SORT_COLUMNS = ['m.member_number', 'b.firstname', 'b.lastname', 'r.date', 'time'];
+
     private $container;
     private $use_fly_and_fixed;
     private $fly_and_fixed_entity_flying;
@@ -433,6 +440,27 @@ class SearchUserFormHelper
 
         // do not include admin user
         return $qb->andWhere('m.member_number > 0');
+    }
+
+    /**
+     * Sorts the list as the "sort" and "dir" fields of the form ask, within
+     * the given columns. Any other column gives the default sort, any other
+     * direction the default direction.
+     *
+     * @param FormInterface<mixed>             $form
+     * @param string[]                         $columns  one of the *_SORT_COLUMNS constants
+     * @param array{sort: string, dir: string} $defaults
+     */
+    public function applySort(FormInterface $form, QueryBuilder $qb, array $columns, array $defaults): QueryBuilder
+    {
+        $sort = $form->get('sort')->getData();
+        $direction = strtoupper((string) $form->get('dir')->getData());
+
+        if (!in_array($sort, $columns, true)) {
+            return $qb->orderBy($defaults['sort'], $defaults['dir']);
+        }
+
+        return $qb->orderBy($sort, in_array($direction, ['ASC', 'DESC'], true) ? $direction : $defaults['dir']);
     }
 
     /**
