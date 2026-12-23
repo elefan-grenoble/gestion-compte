@@ -12,6 +12,8 @@ use App\Mail\MailMetadata;
 use App\Mail\MailQueueStatus;
 use App\Service\MailerService;
 use App\Service\SearchUserFormHelper;
+use App\Twig\EditableText;
+use App\Twig\EditableTextException;
 use Michelf\Markdown;
 use Psr\Log\LoggerInterface;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
@@ -112,7 +114,7 @@ class MailController extends AbstractController
      *
      * @Route("/send", name="mail_send", methods={"POST"})
      */
-    public function sendAction(Request $request, MailerInterface $mailer, MailerService $mailer_service, LoggerInterface $logger, MailQueueStatus $queueStatus)
+    public function sendAction(Request $request, MailerInterface $mailer, MailerService $mailer_service, LoggerInterface $logger, MailQueueStatus $queueStatus, EditableText $editableText)
     {
         $mailform = $this->getMailForm($mailer_service);
         $mailform->handleRequest($request);
@@ -162,22 +164,37 @@ class MailController extends AbstractController
             $content = $parser->transform($content);
             $emailTemplate = $mailform->get('template')->getData();
             if ($emailTemplate) {
-                $content = str_replace('{{template_content}}', $content, $emailTemplate->getContent());
+                $content = $emailTemplate->wrap($content);
             }
 
-            $template = $this->get('twig')->createTemplate($content);
+            // Every mail is ready before the first one leaves: a text that cannot be used reaches nobody.
+            $bodies = [];
+
+            try {
+                foreach ($beneficiaries as $key => $beneficiary) {
+                    $bodies[$key] = $editableText->render($content, ['beneficiary' => $beneficiary]);
+                }
+            } catch (EditableTextException $e) {
+                // Flashes are shown as HTML.
+                $this->addFlash('error', 'Aucun message envoyé. ' . htmlspecialchars($e->getMessage()));
+
+                // The page again, with what was typed.
+                return $this->render('admin/mail/send.html.twig', [
+                    'form' => $mailform->createView(),
+                    'non_members' => $this->getNonMemberEmails(),
+                ]);
+            }
+
             // A group keeps its text once, before the personalisation (see below). A single mail keeps its own.
             $grouped = count($beneficiaries) > 1;
             $groupTextToKeep = $grouped;
-            foreach ($beneficiaries as $beneficiary) {
-                $body = $this->get('twig')->render($template, ['beneficiary' => $beneficiary]);
-
+            foreach ($beneficiaries as $key => $beneficiary) {
                 try {
                     $message = (new Email())
                         ->subject($mailform->get('subject')->getData())
                         ->from($from)
                         ->to(new Address($beneficiary->getEmail(), $beneficiary->getFirstname() . ' ' . $beneficiary->getLastname()))
-                        ->html($body)
+                        ->html($bodies[$key])
                     ;
                     MailMetadata::written($message, $sentBy, $batchId, !$grouped);
                     if ($queue) {

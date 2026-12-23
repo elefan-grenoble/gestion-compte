@@ -4,7 +4,10 @@ namespace App\Controller;
 
 use App\Entity\EmailTemplate;
 use App\Form\EmailTemplateType;
+use App\Twig\EditableText;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Annotation\Route;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
@@ -23,13 +26,19 @@ class EmailTemplateController extends AbstractController
      *
      * @Security("is_granted('ROLE_PROCESS_MANAGER')")
      */
-    public function listAction(Request $request)
+    public function listAction(Request $request, EditableText $editableText)
     {
         $em = $this->getDoctrine()->getManager();
         $emailTemplates = $em->getRepository(EmailTemplate::class)->findAll();
 
+        $refusals = [];
+        foreach ($emailTemplates as $emailTemplate) {
+            $refusals[$emailTemplate->getId()] = $editableText->refusalOf($emailTemplate->wrap(''));
+        }
+
         return $this->render('admin/mail/template/list.html.twig', [
             'emailTemplates' => $emailTemplates,
+            'refusals' => $refusals,
         ]);
     }
 
@@ -40,7 +49,7 @@ class EmailTemplateController extends AbstractController
      *
      * @Security("is_granted('ROLE_PROCESS_MANAGER')")
      */
-    public function newAction(Request $request)
+    public function newAction(Request $request, EditableText $editableText)
     {
         $em = $this->getDoctrine()->getManager();
         $current_user = $this->get('security.token_storage')->getToken()->getUser();
@@ -48,6 +57,7 @@ class EmailTemplateController extends AbstractController
         $emailTemplate = new EmailTemplate();
         $form = $this->createForm(EmailTemplateType::class, $emailTemplate);
         $form->handleRequest($request);
+        $this->checkText($form, $emailTemplate, $editableText);
 
         if ($form->isSubmitted() && $form->isValid()) {
             $emailTemplate->setCreatedBy($current_user);
@@ -71,7 +81,7 @@ class EmailTemplateController extends AbstractController
      *
      * @Security("is_granted('ROLE_PROCESS_MANAGER')")
      */
-    public function editAction(Request $request, EmailTemplate $emailTemplate)
+    public function editAction(Request $request, EmailTemplate $emailTemplate, EditableText $editableText)
     {
         $em = $this->getDoctrine()->getManager();
         $current_user = $this->get('security.token_storage')->getToken()->getUser();
@@ -80,6 +90,7 @@ class EmailTemplateController extends AbstractController
 
         $form = $this->createForm(EmailTemplateType::class, $emailTemplate);
         $form->handleRequest($request);
+        $this->checkText($form, $emailTemplate, $editableText);
 
         if ($form->isSubmitted() && $form->isValid()) {
             $emailTemplate->setUpdatedBy($current_user);
@@ -95,5 +106,15 @@ class EmailTemplateController extends AbstractController
             'form' => $form->createView(),
             'emailTemplate' => $emailTemplate,
         ]);
+    }
+
+    /**
+     * @param FormInterface<mixed> $form
+     */
+    private function checkText(FormInterface $form, EmailTemplate $emailTemplate, EditableText $editableText): void
+    {
+        if ($form->isSubmitted() && $refusal = $editableText->refusalOf($emailTemplate->wrap(''))) {
+            $form->get('content')->addError(new FormError($refusal));
+        }
     }
 }

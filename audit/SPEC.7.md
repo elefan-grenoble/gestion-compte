@@ -206,7 +206,7 @@ Sources : `EmailingEventListener`, `HelloassoEventListener`, `MattermostEventLis
 
 **Sécurité** :
 - 🟠 **Tokens Vigenère sans expiration** dans les liens email (`shift_reserved` accept/reject, `code_change_done`, `member_new`/`member_add_beneficiary`) — chiffrement symétrique faible, rejouables indéfiniment. Cross SPEC.4 EXTRA.
-- 🟡 **SSTI potentielle sur `DynamicContent`** : `twig::createTemplate($dynamicContent->getContent())` exécute du Twig arbitraire depuis la base de données dans `onShiftReminder`, `onShiftAlerts` et `MattermostEventListener`. Acceptable si seuls des admins éditent `DynamicContent` (ROLE_PROCESS_MANAGER) — à vérifier que ce rôle est bien restreint (cross SPEC.6 gaps).
+- ✅ **Rendu des `DynamicContent`** : `onShiftReminder`, `onShiftAlerts`, `MattermostEventListener` et `AmbassadorShiftTimeLogCommand` passent par `App\Twig\EditableText` (liste fermée de balises, filtres, fonctions, variables et propriétés ; texte par défaut en cas de refus). **Test :** `EditableTextTest`, `EmailingEventListenerTest`, `AmbassadorShiftTimeLogCommandTest`.
 - 🟠 **`shift_contact_form` sans `@Security`** — route publique de facto, envoie des emails aux co-bénévoles sans authentification (spam SMTP). Cross EXTRA[SPEC.3]. **TODO SYN.2** (effort XS : ajouter `@Security("is_granted('ROLE_USER')")`). *(Aligné sur SEC.1.3 / I-SEC-2 🟠.)*
-- 🟡 **`mail_send` : Twig arbitraire en contexte bénéficiaire** : `twig::createTemplate($content)` dans `MailController::sendAction` permet d'injecter du Twig dans le corps de l'email. Réservé à ROLE_USER_MANAGER — niveau de risque faible mais à noter.
+- ✅ **`mail_send` : texte du mail** : rendu par `App\Twig\EditableText`, comme les `DynamicContent`. Un texte refusé n'est envoyé à personne et revient à l'écran avec la raison. **Test :** `MailControllerSendTest`, `EditableTextPagesTest`.
 

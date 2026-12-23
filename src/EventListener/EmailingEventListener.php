@@ -18,6 +18,7 @@ use App\Event\ShiftFreedEvent;
 use App\Event\ShiftReminderEvent;
 use App\Event\ShiftDeletedEvent;
 use App\Helper\SwipeCard;
+use App\Twig\EditableText;
 use Doctrine\ORM\EntityManagerInterface;
 use Monolog\Logger;
 use Symfony\Component\DependencyInjection\Container;
@@ -408,9 +409,8 @@ class EmailingEventListener
         $home_url = $router->generate('homepage', [], UrlGeneratorInterface::ABSOLUTE_URL);
 
         $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode('SHIFT_REMINDER_EMAIL');
-        $dynamicContent = $dynamicContent ? $dynamicContent->getContent() : ''; // the coop may have deleted it
-        $template = $this->container->get('twig')->createTemplate($dynamicContent);
-        $dynamicContent = $this->container->get('twig')->render($template, ['beneficiary' => $beneficiary]);
+        // the coop may have deleted it
+        $dynamicContent = $this->container->get(EditableText::class)->renderContent($dynamicContent, null, ['beneficiary' => $beneficiary]);
 
         // send a reminder e-mail to the beneficiary
         if ($beneficiary) {
@@ -487,20 +487,15 @@ class EmailingEventListener
             $emailTo = $recipients;
 
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($event->getTemplate());
-            $template = null;
-            if ($dynamicContent) {
-                $template = $this->container->get('twig')->createTemplate($dynamicContent->getContent());
-            } else {
-                $template = 'emails/shift_alerts_default.html.twig';
-            }
 
             $email = (new Email())
                 ->subject($emailObject)
                 ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                 ->to(...$emailTo)
                 ->html(
-                    $this->container->get('twig')->render(
-                        $template,
+                    $this->container->get(EditableText::class)->renderContent(
+                        $dynamicContent,
+                        'emails/shift_alerts_default.html.twig',
                         ['alerts' => $alerts, 'date' => $date]
                     )
                 )

@@ -96,6 +96,32 @@ Les correctifs de sécurité issus de la suite de tests changent des comportemen
 6. **Images de badge** (`/sw/…/qr.png`, `/sw/…/br.png`) : elles exigent désormais une connexion (titulaire du badge ou gestionnaire).
 
 
+## Textes personnalisés (mails, alertes, message de ré-adhésion)
+
+Les mails aux membres, les modèles d'emails et certains contenus dynamiques peuvent contenir des balises Twig, comme `{{ beneficiary.firstname }}`. En 2.0, ces textes n'utilisent que ce qui figure dans une liste fermée :
+
+| | Disponible |
+|---|---|
+| Balises | `if`, `for`, `set`, `apply`, `spaceless` |
+| Membre (`beneficiary`) | nom, prénom, email, téléphone, adresse, numéro de membre, adhésions, créneaux, commissions, formations |
+| Alertes de créneaux (`alerts`, `date`) et de retard (`membership_late_alerts`) | tout ce qu'utilisent les textes par défaut |
+| Message de ré-adhésion | `remainingDays`, `expirationDate` |
+| Réglages | nom et adresse du site, mail de contact, monnaie locale, durée du cycle et de l'adhésion |
+| Filtres et fonctions | ceux de Twig pour le texte, les nombres, les dates et les listes ; les dates en français (`date_fr_long`…), `duration_from_minutes`, `expire`, `markdown` ; `path`, `url`, `asset` |
+
+La liste exacte se trouve en tête de `src/Twig/EditableText.php`. S'il manque à votre coopérative une information utile, ouvrez une issue.
+
+**Avant la mise en production**, ouvrez les pages « Contenus dynamiques » et « Modèles d'emails » de l'administration : chaque texte à corriger y est signalé, avec la raison. Le même message s'affiche à l'enregistrement d'un texte.
+
+Tant qu'un texte n'est pas corrigé :
+
+- le mail aux membres n'est envoyé à personne, et le texte reste à l'écran pour être corrigé ;
+- les alertes de créneaux et de retard, et le message de ré-adhésion, utilisent le texte par défaut ;
+- le rappel de créneau part sans le texte de la coopérative.
+
+Pour les envois automatiques, la raison est aussi écrite dans le journal de l'application.
+
+
 ## Point d'entrée de l'application (nginx)
 
 Le point d'entrée PHP a changé dans Symfony 4. La configuration nginx doit être mise à jour en conséquence :
