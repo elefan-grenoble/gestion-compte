@@ -51,13 +51,13 @@ abstract class AbstractApiController extends AbstractController
     /**
      * The "page" and "limit" parameters.
      *
-     * @return null|array{int, int} [page, limit]; null when one is not a positive integer or the limit is above MAX_LIMIT
+     * @return null|array{int, int} [page, limit]; null when one is not a positive integer, the limit is above MAX_LIMIT or the offset of the page does not fit in an integer
      */
     protected function readPage(ParameterBag $query): ?array
     {
         $page = $this->positiveInt($query->get('page'), 1);
         $limit = $this->positiveInt($query->get('limit'), self::DEFAULT_LIMIT);
-        if (false === $page || false === $limit || $limit > self::MAX_LIMIT) {
+        if (false === $page || false === $limit || $limit > self::MAX_LIMIT || $page - 1 > intdiv(PHP_INT_MAX, $limit)) {
             return null;
         }
 

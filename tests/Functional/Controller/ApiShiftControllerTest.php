@@ -174,6 +174,7 @@ class ApiShiftControllerTest extends FunctionalTestCase
             'page zero' => [$period + ['page' => '0'], 'invalid_parameter'],
             'limit zero' => [$period + ['limit' => '0'], 'invalid_parameter'],
             'limit too high' => [$period + ['limit' => '501'], 'invalid_parameter'],
+            'page whose offset overflows' => [$period + ['page' => '100000000000000000'], 'invalid_parameter'],
         ];
     }
 
