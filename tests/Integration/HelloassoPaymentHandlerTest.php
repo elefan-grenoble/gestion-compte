@@ -33,7 +33,9 @@ class HelloassoPaymentHandlerTest extends KernelTestCase
      */
     public function testANewPaymentIsSavedWithItsAmountInEuros(int $cents, float $euros): void
     {
-        $saved = $this->handler->savePayments([static::apiPayment(9001, $cents, 'Payer@Example.org', '2026-03-01T10:00:00+01:00')]);
+        // HelloAsso writes the offset of the date: here the one of the instance, whatever its time zone.
+        $date = (new \DateTime('2026-03-01 10:00:00'))->format(\DateTimeInterface::ATOM);
+        $saved = $this->handler->savePayments([static::apiPayment(9001, $cents, 'Payer@Example.org', $date)]);
 
         $this->assertCount(1, $saved);
         static::entityManager()->clear();
@@ -41,7 +43,7 @@ class HelloassoPaymentHandlerTest extends KernelTestCase
         $this->assertSame($euros, $payment->getAmount());
         $this->assertSame('Payer@Example.org', $payment->getEmail());
         $this->assertSame(['Paula', 'Payer', 'Authorized', 777], [$payment->getPayerFirstName(), $payment->getPayerLastName(), $payment->getStatus(), $payment->getCampaignId()]);
-        $this->assertSame((new \DateTime('2026-03-01T10:00:00+01:00'))->getTimestamp(), $payment->getDate()->getTimestamp());
+        $this->assertSame('2026-03-01 10:00:00', $payment->getDate()->format('Y-m-d H:i:s'));
         $this->assertNull($payment->getRegistration());
     }
 
