@@ -211,12 +211,8 @@ final class RuleRegistry
     private function passwordHash(): string
     {
         if (null === $this->passwordHash) {
-            $hash = password_hash($this->password, PASSWORD_BCRYPT);
-            if (!is_string($hash)) {
-                throw new \RuntimeException('Could not hash the anonymized password.');
-            }
-
-            $this->passwordHash = $hash;
+            // Throws if it cannot hash (it returned false before PHP 8)
+            $this->passwordHash = password_hash($this->password, PASSWORD_BCRYPT);
         }
 
         return $this->passwordHash;

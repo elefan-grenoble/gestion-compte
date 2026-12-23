@@ -307,6 +307,18 @@ parameters:
 			path: src/Entity/Shift.php
 
 		-
+			message: '#^Non\-abstract class App\\Entity\\User implements the Serializable interface, but does not implement __serialize\(\)\.$#'
+			identifier: class.serializable
+			count: 1
+			path: src/Entity/User.php
+
+		-
+			message: '#^Non\-abstract class App\\Entity\\User implements the Serializable interface, but does not implement __unserialize\(\)\.$#'
+			identifier: class.serializable
+			count: 1
+			path: src/Entity/User.php
+
+		-
 			message: '#^PHPDoc tag @param for parameter \$client with type FOS\\OAuthServerBundle\\Model\\ClientInterface is not subtype of native type App\\Entity\\Client\.$#'
 			identifier: parameter.phpDocType
 			count: 1

@@ -103,7 +103,7 @@ parameters:
 			path: src/Command/CsvCommand.php
 
 		-
-			message: '#^Parameter \#1 \$micro_seconds of function usleep expects int, float given\.$#'
+			message: '#^Parameter \#1 \$microseconds of function usleep expects int, float given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Command/CsvCommand.php
@@ -1156,12 +1156,6 @@ parameters:
 			message: '#^Parameter \#1 \$doctrineManager of method App\\Service\\SearchUserFormHelper\:\:initSearchQuery\(\) expects Doctrine\\ORM\\EntityManager, Doctrine\\Persistence\\ObjectManager given\.$#'
 			identifier: argument.type
 			count: 4
-			path: src/Controller/AmbassadorController.php
-
-		-
-			message: '#^Parameter \#2 \$pieces of function join expects array, string given\.$#'
-			identifier: argument.type
-			count: 1
 			path: src/Controller/AmbassadorController.php
 
 		-
@@ -4201,7 +4195,7 @@ parameters:
 			path: src/Entity/Period.php
 
 		-
-			message: '#^Parameter \#1 \$str of function ucfirst expects string, int given\.$#'
+			message: '#^Parameter \#1 \$string of function ucfirst expects string, int given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Entity/Period.php
@@ -7471,7 +7465,7 @@ parameters:
 			path: src/Helper/SwipeCard.php
 
 		-
-			message: '#^Parameter \#1 \$input of function str_pad expects string, int\<0, 100000000\> given\.$#'
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int\<0, 100000000\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Helper/SwipeCard.php
