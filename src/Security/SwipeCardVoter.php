@@ -59,7 +59,8 @@ class SwipeCardVoter extends Voter
         /** @var SwipeCard $swipeCard */
         $swipeCard = $subject;
 
-        $allowedRoles = ['ROLE_ADMIN', 'ROLE_USER_MANAGER'];
+        // the permission to manage the badges of any member
+        $allowedRoles = ['member.badge.edit'];
 
         // you know $subject is a Post object, thanks to supports
         switch ($attribute) {

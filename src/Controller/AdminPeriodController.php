@@ -46,7 +46,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/", name="admin_period_index", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('period.edit')")
      */
     public function indexAction(Request $request, PeriodFormHelper $formHelper)
     {
@@ -92,7 +92,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/new", name="admin_period_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('period.edit')")
      */
     public function newPeriodAction(Request $request)
     {
@@ -136,7 +136,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/{id}/edit", name="admin_period_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('period.edit')")
      */
     public function editPeriodAction(Request $request, Period $period)
     {
@@ -205,7 +205,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/{id}/position/add", name="admin_periodposition_new", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('period.edit')")
      */
     public function newPeriodPositionAction(Request $request, Period $period)
     {
@@ -254,7 +254,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/{id}/position/{position}", name="admin_periodposition_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('period.delete')")
      */
     public function deletePeriodPositionAction(Request $request, Period $period, PeriodPosition $position)
     {
@@ -278,7 +278,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/{id}/position/{position}/book", name="admin_periodposition_book", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('period.edit')")
      */
     public function bookPeriodPositionAction(Request $request, Period $period, PeriodPosition $position, BeneficiaryService $beneficiary_service): Response
     {
@@ -328,7 +328,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/{id}/position/{position}/free", name="admin_periodposition_free", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('period.edit')")
      */
     public function freePeriodPositionAction(Request $request, Period $period, PeriodPosition $position, EventDispatcherInterface $event_dispatcher)
     {
@@ -363,7 +363,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/{id}", name="admin_period_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('period.delete')")
      */
     public function deletePeriodAction(Request $request, Period $period)
     {
@@ -387,7 +387,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/copy", name="admin_period_copy", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('period.generate')")
      */
     public function copyPeriodAction(Request $request)
     {
@@ -448,7 +448,7 @@ class AdminPeriodController extends AbstractController
      *
      * @Route("/generateShifts/", name="admin_shifts_generation", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('period.generate')")
      */
     public function generateShiftsForDateAction(Request $request, KernelInterface $kernel)
     {

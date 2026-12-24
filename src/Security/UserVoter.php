@@ -25,6 +25,26 @@ class UserVoter extends Voter
     public const ROLE_ADD = 'role_add';
     public const ANNOTATE = 'annotate';
 
+    /**
+     * The permission that lets act on any account, by attribute
+     * (each one given by the same former roles as ROLE_USER_MANAGER, or ROLE_USER_VIEWER for view and annotate).
+     */
+    private const PERMISSIONS = [
+        self::VIEW => 'member.view',
+        self::ANNOTATE => 'member.notes.edit',
+        self::EDIT => 'member.edit',
+        self::CLOSE => 'member.status.edit',
+        self::FREEZE => 'member.status.edit',
+        self::FREEZE_CHANGE => 'member.status.edit',
+        self::CREATE => 'member.registration.edit',
+        self::ACCESS_TOOLS => 'member.registration.edit',
+        // to change with the roles
+        self::ROLE_ADD => 'ROLE_USER_MANAGER',
+        self::ROLE_REMOVE => 'ROLE_USER_MANAGER',
+        // granted below to anyone logged in anyway
+        self::CARD_READER => 'ROLE_USER_MANAGER',
+    ];
+
     private $decisionManager;
     private $container;
 
@@ -66,16 +86,14 @@ class UserVoter extends Voter
             return false;
         }
 
+        $permission = self::PERMISSIONS[$attribute];
+
         // ROLE_SUPER_ADMIN can do anything! The power!
         if ($this->decisionManager->decide($token, ['ROLE_SUPER_ADMIN'])) {
             return true;
         }
-        // on user ROLE_ADMIN can do anything! The power!
-        if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
-            return true;
-        }
-        // on user ROLE_USER_MANAGER can do anything! The power!
-        if ($this->decisionManager->decide($token, ['ROLE_USER_MANAGER'])) {
+        // the permission to do it on any account
+        if ($this->decisionManager->decide($token, [$permission])) {
             return true;
         }
 
@@ -90,7 +108,7 @@ class UserVoter extends Voter
 
             case self::VIEW:
             case self::ANNOTATE:
-                return $this->canView($subject, $token);
+                return $this->canView($subject, $token, $permission);
 
             case self::FREEZE_CHANGE:
                 if ($subject === $user) {
@@ -103,33 +121,31 @@ class UserVoter extends Voter
             case self::ROLE_ADD:
             case self::ROLE_REMOVE:
             case self::EDIT:
-                return $this->canEdit($subject, $token);
+                return $this->canEdit($subject, $token, $permission);
         }
 
         throw new \LogicException('This code should not be reached!');
     }
 
-    private function canView(User $subject, TokenInterface $token)
+    private function canView(User $subject, TokenInterface $token, string $permission)
     {
-        $user = $token->getUser();
-
         // if they can edit, they can view
-        if ($this->canEdit($subject, $token)) {
+        if ($this->canEdit($subject, $token, 'member.edit')) {
             return true;
         }
-        if ($this->decisionManager->decide($token, ['ROLE_USER_VIEWER'])) {
+        if ($this->decisionManager->decide($token, [$permission])) {
             return true;
         }
 
         return false;
     }
 
-    private function canEdit(User $subject, TokenInterface $token)
+    private function canEdit(User $subject, TokenInterface $token, string $permission)
     {
         $user = $token->getUser();
 
         if ($this->container->get(PlaceIP::class)->isLocationOk()) {
-            if ($this->decisionManager->decide($token, ['ROLE_USER_MANAGER'])) {
+            if ($this->decisionManager->decide($token, [$permission])) {
                 return true;
             }
             if ($subject->getId() === $user->getId()) {

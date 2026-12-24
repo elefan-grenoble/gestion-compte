@@ -20,6 +20,19 @@ class ShiftVoter extends Voter
     public const ACCEPT = 'accept';
     public const LOCK = 'lock';
     public const VALIDATE = 'validate';
+
+    /**
+     * The permission that allows each action on any shift.
+     */
+    private const PERMISSIONS = [
+        self::BOOK => 'shift.book.edit',
+        self::FREE => 'shift.book.edit',
+        self::REJECT => 'shift.book.edit',
+        self::ACCEPT => 'shift.book.edit',
+        self::VALIDATE => 'shift.book.edit',
+        self::LOCK => 'shift.edit',
+    ];
+
     private $decisionManager;
     private $container;
 
@@ -69,52 +82,28 @@ class ShiftVoter extends Voter
             return true;
         }
 
-        // you know $subject is a Task object, thanks to supports
-        /** @var Task $task */
         $shift = $subject;
 
-        // you know $subject is a Post object, thanks to supports
+        // with its permission, on any shift; else only in the cases below
+        if ($this->decisionManager->decide($token, [self::PERMISSIONS[$attribute]])) {
+            return true;
+        }
+
         switch ($attribute) {
             case self::BOOK:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN', 'ROLE_SHIFT_MANAGER'])) {
-                    return true;
-                }
-
                 return $this->shiftService->isShiftBookable($shift, $user->getBeneficiary());
 
             case self::FREE:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN', 'ROLE_SHIFT_MANAGER'])) {
-                    return true;
-                }
-
-                return $this->isShifter($shift, $user);
-
-            case self::LOCK:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN', 'ROLE_SHIFT_MANAGER'])) {
-                    return true;
-                }
-
-                return false;
+                return $this->isShifter($shift, $user) && $this->decisionManager->decide($token, ['shift.own.free']);
 
             case self::REJECT:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN', 'ROLE_SHIFT_MANAGER'])) {
-                    return true;
-                }
-
                 return $this->canReject($shift, $user);
 
             case self::ACCEPT:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN', 'ROLE_SHIFT_MANAGER'])) {
-                    return true;
-                }
-
                 return $this->canAccept($shift, $user);
 
+            case self::LOCK:
             case self::VALIDATE:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN', 'ROLE_SHIFT_MANAGER'])) {
-                    return true;
-                }
-
                 return false;
         }
 

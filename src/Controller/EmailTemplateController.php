@@ -21,7 +21,7 @@ class EmailTemplateController extends AbstractController
      *
      * @Route("/", name="email_template_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('mail.template.view')")
      */
     public function listAction(Request $request)
     {
@@ -38,7 +38,7 @@ class EmailTemplateController extends AbstractController
      *
      * @Route("/new", name="email_template_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('mail.template.create')")
      */
     public function newAction(Request $request)
     {
@@ -69,7 +69,7 @@ class EmailTemplateController extends AbstractController
      *
      * @Route("/{id}/edit", name="email_template_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('mail.template.edit')")
      */
     public function editAction(Request $request, EmailTemplate $emailTemplate)
     {

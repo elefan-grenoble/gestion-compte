@@ -82,7 +82,7 @@
                     return {tag: this.value};
                 }),
                 autocompleteOptions: {
-                    {% if is_granted("ROLE_USER_MANAGER") %}
+                    {% if is_granted("member.list") %}
                     data: {{ beneficiary_service.autocompleteBeneficiaries | json_encode(constant('JSON_UNESCAPED_UNICODE')) | raw }},
                     {% else %}
                     data: [],

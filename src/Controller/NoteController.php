@@ -35,7 +35,7 @@ class NoteController extends AbstractController
      *
      * @Route("/note/{id}/reply", name="note_reply", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.notes.edit')")
      */
     public function noteReplyAction(Request $request, Note $note)
     {
