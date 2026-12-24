@@ -1,0 +1,78 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Permissions - {{ site_name }}{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <style>
+        /* a pseudo-formation: nobody gives it, one is in it or not */
+        .chip.pseudo-formation { background: transparent; border: 1px dashed #bdbdbd; color: #757575; font-style: italic; }
+        /* the permission a link points to (from a formation) */
+        tr:target { background-color: #fff8e1; }
+        a.chip:hover { filter: brightness(0.9); }
+    </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<i class="material-icons">verified_user</i>&nbsp;Permissions
+{% endblock %}
+
+{% block content %}
+    <h4>Permissions</h4>
+
+    {% for category, rows in categories %}
+        <h5>{{ category }}</h5>
+        <table class="responsive-table" style="table-layout: fixed">
+            <colgroup>
+                <col style="width: 24%">
+                <col style="width: 38%">
+                <col style="width: 13%">
+                <col style="width: 25%">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Permission</th>
+                    <th>Description</th>
+                    <th>Nombre de membres</th>
+                    <th>Formations</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    {% set permission = row.permission %}
+                    <tr id="permission_{{ permission.code | replace({'.': '_'}) }}">
+                        <td>
+                            {% if permission.parent %}<span class="grey-text">↳</span>&nbsp;{% endif %}{{ permission.label }}
+                        </td>
+                        <td>{{ permission.description }}</td>
+                        <td>
+                            {% if row.everyMember %}
+                                <a href="{{ path('user_index') }}">{{ row.count }}</a>
+                            {% elseif row.count %}
+                                <a href="{{ path('user_index', { 'formation': row.formations | map(f => f.formation.id) }) }}">{{ row.count }}</a>
+                            {% else %}
+                                0
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% for label in row.pseudoFormations %}
+                                <div class="chip pseudo-formation">{{ label }}</div>
+                            {% endfor %}
+                            {% for given in row.formations %}
+                                {% set attributes %}class="chip{% if given.legacy is not empty %} grey-text{% endif %}"{% if given.legacy is not empty %} title="{{ given.legacy | join(', ') }}"{% endif %}{% endset %}
+                                {% set href = formation_path(given.formation) %}
+                                {% if href %}
+                                    <a href="{{ href }}" {{ attributes }}>{{ given.formation.name }}</a>
+                                {% else %}
+                                    <div {{ attributes }}>{{ given.formation.name }}</div>
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% endblock %}
