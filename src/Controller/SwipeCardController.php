@@ -300,7 +300,7 @@ class SwipeCardController extends AbstractController
      *
      * @Route("/{id}/show", name="swipe_show", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.badge.edit')")
      */
     public function showAction(SwipeCardEntity $card)
     {
