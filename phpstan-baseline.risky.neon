@@ -355,18 +355,6 @@ parameters:
 			path: src/Security/MembershipVoter.php
 
 		-
-			message: '#^PHPDoc tag @var for variable \$task contains unknown class App\\Security\\Task\.$#'
-			identifier: class.notFound
-			count: 1
-			path: src/Security/ShiftVoter.php
-
-		-
-			message: '#^Variable \$task in PHPDoc tag @var does not match assigned variable \$shift\.$#'
-			identifier: varTag.differentVariable
-			count: 1
-			path: src/Security/ShiftVoter.php
-
-		-
 			message: '#^Cannot call method getId\(\) on string\|Stringable\|Symfony\\Component\\Security\\Core\\User\\UserInterface\.$#'
 			identifier: method.nonObject
 			count: 1

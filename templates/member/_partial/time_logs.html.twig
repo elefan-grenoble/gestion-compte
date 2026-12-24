@@ -7,7 +7,7 @@
     {% include "timelog/_partial/table.html.twig" with { timeLogs: member.timeLogs, from_admin: from_admin, time_log_delete_forms: time_log_delete_forms } %}
 </div>
 
-{% if from_admin and is_granted("ROLE_SHIFT_MANAGER") %}
+{% if from_admin and is_granted("member.timelog.edit") %}
     <br />
     <a href="#add-time-log" class="modal-trigger waves-effect waves-light btn teal">
         <i class="material-icons left">add</i>Ajouter un log de temps

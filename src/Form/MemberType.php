@@ -12,14 +12,17 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 class MemberType extends AbstractType
 {
     private $tokenStorage;
+    private AuthorizationCheckerInterface $authorizationChecker;
 
-    public function __construct(TokenStorageInterface $tokenStorage)
+    public function __construct(TokenStorageInterface $tokenStorage, AuthorizationCheckerInterface $authorizationChecker)
     {
         $this->tokenStorage = $tokenStorage;
+        $this->authorizationChecker = $authorizationChecker;
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options)
@@ -33,7 +36,9 @@ class MemberType extends AbstractType
             );
         }
 
-        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($user): void {
+        $canChangeStatus = $this->authorizationChecker->isGranted('member.status.edit');
+
+        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($user, $canChangeStatus): void {
             $form = $event->getForm();
             $memberData = $event->getData();
 
@@ -44,7 +49,7 @@ class MemberType extends AbstractType
             }
 
             if (is_object($user)) {
-                if ($user->hasRole('ROLE_USER_MANAGER') || $user->hasRole('ROLE_ADMIN') || $user->hasRole('ROLE_SUPER_ADMIN')) {
+                if ($canChangeStatus) {
                     if ($memberData && $memberData->getId()) { // in not new
                         $form->add('withdrawn', CheckboxType::class, [
                             'label' => 'Compte fermé',
