@@ -20,7 +20,7 @@ class DynamicContentController extends AbstractController
      *
      * @Route("/", name="dynamic_content_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('content.edit')")
      */
     public function listAction(Request $request)
     {
@@ -46,7 +46,7 @@ class DynamicContentController extends AbstractController
      *
      * @Route("/{id}/edit", name="dynamic_content_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('content.edit')")
      */
     public function dynamicContentEditAction(Request $request, DynamicContent $dynamicContent)
     {

@@ -25,7 +25,7 @@ class AdminClosingExceptionController extends AbstractController
      *
      * @Route("/", name="admin_closingexception_index", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function indexAction(Request $request)
     {
@@ -55,7 +55,7 @@ class AdminClosingExceptionController extends AbstractController
      *
      * @Route("/list", name="admin_closingexception_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function listAction(Request $request)
     {
@@ -81,7 +81,7 @@ class AdminClosingExceptionController extends AbstractController
      *
      * @Route("/new", name="admin_closingexception_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function newAction(Request $request)
     {
@@ -114,7 +114,7 @@ class AdminClosingExceptionController extends AbstractController
      *
      * @Route("/{id}", name="admin_closingexception_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function deleteAction(Request $request, ClosingException $closingException)
     {
@@ -138,7 +138,7 @@ class AdminClosingExceptionController extends AbstractController
      *
      * @Route("/widget_generator", name="admin_closingexception_widget_generator", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function widgetGeneratorAction(Request $request)
     {
