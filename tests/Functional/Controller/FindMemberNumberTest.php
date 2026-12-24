@@ -36,7 +36,8 @@ class FindMemberNumberTest extends FunctionalTestCase
             $this->aMember(7003, 'Marie', 'Étienne'),
             $this->aMember(7004, 'Jo', 'Martin'),
             $this->aMember(7005, 'Joëlle', 'Petit'),
-            $this->aMember(7006, "D'Arcy", 'Roux')
+            $this->aMember(7006, "D'Arcy", 'Roux'),
+            $this->aMember(7007, 'Jo-Anne', 'Simon')
         );
 
         $this->search($client, $firstname, $initial);
@@ -51,6 +52,8 @@ class FindMemberNumberTest extends FunctionalTestCase
             'part of a first name' => ['claude', '', [7001]],
             'three letters, no accent' => ['joe', '', [7005]],
             'a two-letter first name' => ['Jo', '', [7004]],
+            'two letters and a hyphen' => ['Jo-', '', []],
+            'three letters and a hyphen' => ['jo-a', '', [7007]],
             'an apostrophe' => ["d'arcy", '', [7006]],
             'with the initial of the last name' => ['Marie', 'b', [7002]],
             'an initial with an accent' => ['Marie', 'E', [7003]],

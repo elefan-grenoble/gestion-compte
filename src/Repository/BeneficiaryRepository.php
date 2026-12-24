@@ -103,7 +103,7 @@ class BeneficiaryRepository extends EntityRepository
      * text; those with exactly that first name come first.
      *
      * Under three letters the first name has to be the same: "Jo" finds Jo,
-     * not everyone with these letters somewhere.
+     * not everyone with these letters somewhere. Punctuation does not count.
      *
      * @param null|string $lastnameInitial keeps the last names starting with it
      *
@@ -121,7 +121,7 @@ class BeneficiaryRepository extends EntityRepository
             ->setMaxResults($limit)
         ;
 
-        if (mb_strlen($firstname) < 3) {
+        if (preg_match_all('/\pL/u', $firstname) < 3) {
             $qb->andWhere('b.firstname = :firstname');
         } else {
             $qb->andWhere('b.firstname LIKE :pattern')
