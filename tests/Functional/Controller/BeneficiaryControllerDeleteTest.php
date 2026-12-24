@@ -209,6 +209,37 @@ class BeneficiaryControllerDeleteTest extends FunctionalTestCase
         $this->assertSame(180, static::reloaded($membership)->getShiftTimeCount());
     }
 
+    /**
+     * Someone of the team who added a shift to the planning is its creator:
+     * the shifts they created stay, without their creator, whether they held
+     * them or not.
+     */
+    public function testTheShiftsCreatedByTheDeletedAccountAreKept(): void
+    {
+        $client = static::createClient();
+        $membership = $this->aMembershipOfTwo();
+        $second = $this->secondBeneficiaryOf($membership);
+        $secondId = $second->getId();
+        $held = $this->aShiftHeldBy($second, new \DateTime('-10 days 09:00'), true);
+        $free = ShiftBuilder::aShift()->startingAt(new \DateTime('+10 days 09:00'))->build();
+        static::persist($free->getJob(), $free);
+        foreach ([$held, $free] as $shift) {
+            $shift->setCreatedBy($second->getUser());
+        }
+        static::entityManager()->flush();
+
+        static::logIn($client, $this->anAdmin());
+        $this->deleteBeneficiary($client, $secondId);
+
+        $this->assertSame(302, $client->getResponse()->getStatusCode());
+        $this->assertNull(static::entityManager()->find(Beneficiary::class, $secondId));
+        foreach ([$held, $free] as $shift) {
+            $shift = static::reloaded($shift);
+            $this->assertNotNull($shift);
+            $this->assertNull($shift->getCreatedBy());
+        }
+    }
+
     public function testABeneficiaryHoldingAFixedPostIsNotDeleted(): void
     {
         $client = static::createClient();

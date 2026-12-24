@@ -61,6 +61,9 @@ class BeneficiaryRemovalListener
         foreach ($em->getRepository(Shift::class)->findBy(['booker' => $user]) as $shift) {
             $shift->setBooker(null);
         }
+        foreach ($em->getRepository(Shift::class)->findBy(['createdBy' => $user]) as $shift) {
+            $shift->setCreatedBy(null);
+        }
         foreach ($em->getRepository(PeriodPosition::class)->findBy(['booker' => $user]) as $position) {
             $position->setBooker(null);
         }
