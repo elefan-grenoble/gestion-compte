@@ -145,6 +145,18 @@ class Formation
     }
 
     /**
+     * Set roles: permission codes (App\Security\Permission\PermissionCatalog), or former roles (ROLE_ADMIN…).
+     *
+     * @param string[] $roles
+     */
+    public function setRoles(array $roles): Formation
+    {
+        $this->roles = array_values(array_unique($roles));
+
+        return $this;
+    }
+
+    /**
      * Get description.
      */
     public function getDescription(): string
