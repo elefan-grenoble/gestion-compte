@@ -257,6 +257,10 @@ class BeneficiaryControllerDeleteTest extends FunctionalTestCase
         $this->assertNull($em->find(Note::class, $noteId));
     }
 
+    /**
+     * The shifts belong to the store and stay. The time logs are the lines of
+     * the time account of the membership: they are deleted with it.
+     */
     public function testDeletingAMembershipKeepsThePastShiftsOfItsBeneficiaries(): void
     {
         $client = static::createClient();
@@ -264,7 +268,7 @@ class BeneficiaryControllerDeleteTest extends FunctionalTestCase
         $membershipId = $membership->getId();
         $past = $this->aShiftHeldBy($membership->getMainBeneficiary(), new \DateTime('-10 days 09:00'), true);
         $otherPast = $this->aShiftHeldBy($this->secondBeneficiaryOf($membership), new \DateTime('-12 days 09:00'), true);
-        $this->aTimeLogFor($past, $membership);
+        $logId = $this->aTimeLogFor($past, $membership)->getId();
 
         static::logIn($client, $this->aUserWithRoles('ROLE_SUPER_ADMIN'));
         $this->deleteMembership($client, $membershipId);
@@ -279,6 +283,7 @@ class BeneficiaryControllerDeleteTest extends FunctionalTestCase
             $this->assertNotNull($shift);
             $this->assertNull($shift->getShifter());
         }
+        $this->assertNull($em->find(TimeLog::class, $logId), 'The time log goes with the time account of the membership.');
     }
 
     /**

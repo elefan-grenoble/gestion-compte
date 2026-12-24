@@ -44,8 +44,10 @@ class BeneficiaryRemovalListener
             if (!$shift->getIsPast()) {
                 throw new \LogicException(sprintf('Beneficiary %d still holds shift %d, which has not ended: free it before removing the beneficiary.', $beneficiary->getId(), $shift->getId()));
             }
-            // The shift took place: it stays in the history with what was
-            // recorded (carried out or not, time logs), without its holder.
+            // The shift took place: it stays in the history, carried out or
+            // not, without its holder. Its time logs are lines of the time
+            // account of the membership: they stay as long as the membership
+            // does, and go with it when the whole membership is deleted.
             $shift->setShifter(null);
         }
 
