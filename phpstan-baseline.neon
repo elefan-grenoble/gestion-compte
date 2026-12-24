@@ -9108,17 +9108,7 @@ parameters:
 			count: 1
 			path: src/Service/SearchUserFormHelper.php
 
-		-
-			message: '#^Method App\\Service\\SearchUserFormHelper\:\:createMemberFilterForm\(\) has parameter \$defaults with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Service/SearchUserFormHelper.php
 
-		-
-			message: '#^Method App\\Service\\SearchUserFormHelper\:\:createMemberFilterForm\(\) has parameter \$formBuilder with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Service/SearchUserFormHelper.php
 
 		-
 			message: '#^Method App\\Service\\SearchUserFormHelper\:\:createMemberLateRegistrationFilterForm\(\) has no return type specified\.$#'

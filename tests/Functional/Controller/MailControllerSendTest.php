@@ -106,7 +106,7 @@ class MailControllerSendTest extends FunctionalTestCase
             );
         }
 
-        $crawler = $client->request('GET', '/admin/mail/');
+        $crawler = $client->request('GET', '/admin/mail/ecrire');
         $token = $crawler->filterXPath('//input[@name="form[_token]"]')->attr('value');
         $from = $crawler->filterXPath('//select[@name="form[from]"]/option[normalize-space(@value) != ""]')->first()->attr('value');
 
