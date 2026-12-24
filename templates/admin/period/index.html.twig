@@ -116,7 +116,7 @@
                             </a>
                         </div>
 
-                        {% if is_granted("ROLE_ADMIN") %}
+                        {% if is_granted('period.generate') %}
                             <div class="row">
                                 <a href="{{ path("admin_period_copy") }}"
                                    class="btn col m4 waves-effect waves-light tooltipped"

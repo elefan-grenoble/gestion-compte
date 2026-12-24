@@ -21,7 +21,7 @@ class PeriodController extends AbstractController
      *
      * @Route("/", name="period_index", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER')")
+     * @Security("is_granted('period.view')")
      */
     public function indexAction(Request $request, PeriodFormHelper $formHelper)
     {

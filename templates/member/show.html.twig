@@ -126,7 +126,7 @@
         {% endif %}
 
         <!-- Badges -->
-        {% if is_granted("ROLE_USER_MANAGER") %}
+        {% if is_granted("member.badge.edit") %}
             <li id="badges">
                 <div class="collapsible-header {% if frontend_cookie and frontend_cookie.user_show is defined and frontend_cookie.user_show.badges_open is defined and frontend_cookie.user_show.badges_open %}active{% endif %}">
                     <i class="material-icons">credit_card</i>Badges
@@ -141,7 +141,7 @@
     <!-- Collapsible "actions" -->
     <ul class="collapsible collapsible-expandable">
         <!-- Passer fixe ou volant -->
-        {% if use_fly_and_fixed and fly_and_fixed_entity_flying == 'Membership' and is_granted("ROLE_USER_MANAGER") and is_granted("flying",member) %}
+        {% if use_fly_and_fixed and fly_and_fixed_entity_flying == 'Membership' and is_granted("member.status.edit") and is_granted("flying",member) %}
             <li id="flying">
                 <div class="collapsible-header {% if frontend_cookie and frontend_cookie.user_show is defined and frontend_cookie.user_show.flying_open is defined and frontend_cookie.user_show.flying_open %}active{% endif %}">
                     <i class="material-icons">{{ member_flying_material_icon }}</i>Passer en {% if member.flying %}fixe{% else %}volant{% endif %}
@@ -178,7 +178,7 @@
         {% endif %}
 
         <!-- Geler/Dégeler le compte -->
-        {% if is_granted("ROLE_USER_MANAGER") %}
+        {% if is_granted("member.status.edit") %}
             <li id="freeze" data-cy="freeze">
                 <div class="collapsible-header {% if frontend_cookie and frontend_cookie.user_show is defined and frontend_cookie.user_show.freeze_open is defined and frontend_cookie.user_show.freeze_open %}active{% endif %}">
                     <i class="material-icons">{{ member_frozen_material_icon }}</i>{% if member.frozen %}Dégeler le compte{% else %}Geler le compte{% endif %}
@@ -265,7 +265,7 @@
         {% endif %}
 
         <!-- Fermer le compte -->
-        {% if is_granted("ROLE_USER_MANAGER") and ((member.withdrawn and is_granted("open",member)) or (not member.withdrawn and is_granted("close",member))) %}
+        {% if is_granted("member.status.edit") and ((member.withdrawn and is_granted("open",member)) or (not member.withdrawn and is_granted("close",member))) %}
             <li id="close">
                 <div class="collapsible-header {% if frontend_cookie and frontend_cookie.user_show is defined and frontend_cookie.user_show.close_open is defined and frontend_cookie.user_show.close_open %}active{% endif %}">
                     <i class="material-icons">{{ member_withdrawn_material_icon }}</i>{% if member.withdrawn %}Ré-ouvrir le compte{% else %}Fermer le compte{% endif %}
@@ -366,7 +366,7 @@
         {% endif %}
 
         <!-- Informations sur le membre -->
-        {% if is_granted("ROLE_USER_MANAGER") %}
+        {% if is_granted("member.edit") %}
             <li id="super">
                 <div class="collapsible-header {% if frontend_cookie and frontend_cookie.user_show is defined and frontend_cookie.user_show.admin_open is defined and frontend_cookie.user_show.info_open %}active{% endif %}">
                     <i class="material-icons">info_outline</i>Informations diverses
