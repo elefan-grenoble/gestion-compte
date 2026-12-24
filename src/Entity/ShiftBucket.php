@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Helper\FrenchDate;
 use Doctrine\Common\Collections\ArrayCollection;
 
 /**
@@ -278,6 +279,6 @@ class ShiftBucket
      */
     public function getDisplayDateLongWithTime()
     {
-        return strftime('%A %e %B', $this->getStart()->getTimestamp()) . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
+        return FrenchDate::format($this->getStart(), 'EEEE d MMMM') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
     }
 }
