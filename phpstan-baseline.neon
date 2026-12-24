@@ -3061,12 +3061,6 @@ parameters:
 			path: src/Entity/Beneficiary.php
 
 		-
-			message: '#^Property App\\Entity\\Beneficiary\:\:\$periodPositions is never written, only read\.$#'
-			identifier: property.onlyRead
-			count: 1
-			path: src/Entity/Beneficiary.php
-
-		-
 			message: '#^Property App\\Entity\\Beneficiary\:\:\$received_proxies has no type specified\.$#'
 			identifier: missingType.property
 			count: 1
