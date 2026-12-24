@@ -22,7 +22,7 @@ class AdminOpeningHourKindController extends AbstractController
      *
      * @Route("/", name="admin_openinghour_kind_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('opening_hours.kind.edit')")
      */
     public function listAction()
     {
@@ -40,7 +40,7 @@ class AdminOpeningHourKindController extends AbstractController
      *
      * @Route("/new", name="admin_openinghour_kind_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('opening_hours.kind.edit')")
      */
     public function newAction(Request $request)
     {
@@ -71,7 +71,7 @@ class AdminOpeningHourKindController extends AbstractController
      *
      * @Route("/{id}/edit", name="admin_openinghour_kind_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('opening_hours.kind.edit')")
      */
     public function editAction(Request $request, OpeningHourKind $openingHourKind)
     {
@@ -103,7 +103,7 @@ class AdminOpeningHourKindController extends AbstractController
      *
      * @Route("/{id}", name="admin_openinghour_kind_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function deleteAction(Request $request, OpeningHourKind $openingHourKind)
     {

@@ -45,6 +45,6 @@ class ProcessUpdateVoter extends Voter
             return false;
         }
 
-        return $this->decisionManager->decide($token, ['ROLE_PROCESS_MANAGER']);
+        return $this->decisionManager->decide($token, ['process_update.edit']);
     }
 }

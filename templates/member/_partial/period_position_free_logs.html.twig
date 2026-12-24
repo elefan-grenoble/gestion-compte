@@ -11,7 +11,7 @@
                 <th>Réservé depuis le</th>
                 {% if from_admin %}
                     <th>Auteur</th>
-                    {% if is_granted("ROLE_ADMIN") %}
+                    {% if is_granted('member.history.view') %}
                         <th>Route</th>
                     {% endif %}
                 {% endif %}
@@ -48,7 +48,7 @@
                     <td>
                         {% include "admin/member/_partial/member_or_user_link.html.twig" with { user: periodPositionFreeLog.createdBy, target_blank: true } %}
                     </td>
-                    {% if is_granted("ROLE_ADMIN") %}
+                    {% if is_granted('member.history.view') %}
                         <td>{{ periodPositionFreeLog.requestRoute }}</td>
                     {% endif %}
                 {% endif %}
