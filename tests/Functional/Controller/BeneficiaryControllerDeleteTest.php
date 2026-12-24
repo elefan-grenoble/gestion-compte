@@ -240,6 +240,38 @@ class BeneficiaryControllerDeleteTest extends FunctionalTestCase
         }
     }
 
+    /**
+     * A past shift kept without its holder looks free, but its time is still
+     * counted: booking it again would count it twice.
+     */
+    public function testAKeptShiftWhoseTimeIsStillCountedCannotBeBookedAgain(): void
+    {
+        $client = static::createClient();
+        $membership = $this->aMembershipOfTwo();
+        $second = $this->secondBeneficiaryOf($membership);
+        $past = $this->aShiftHeldBy($second, new \DateTime('-10 days 09:00'), true);
+        $this->aTimeLogFor($past, $membership);
+
+        static::logIn($client, $this->anAdmin());
+        $this->deleteBeneficiary($client, $second->getId());
+        $this->assertSame([], static::flashes($client)['error'] ?? []);
+
+        $main = static::reloaded($membership)->getMainBeneficiary();
+        $form = 'shift_book_forms_' . $past->getId();
+        $client->request('POST', sprintf('/shift/%d/book_admin', $past->getId()), [$form => [
+            'shifter' => sprintf('#%d %s %s', $main->getMemberNumber(), $main->getFirstname(), $main->getLastname()),
+            'fixe' => 0,
+            '_token' => static::csrfToken($client, $form),
+        ]]);
+
+        $this->assertSame(
+            ['Désolé, ce créneau a déjà été réalisé et son temps est compté : il ne peut pas être réservé de nouveau'],
+            static::flashes($client)['error'] ?? []
+        );
+        $this->assertNull(static::reloaded($past)->getShifter());
+        $this->assertSame(180, static::reloaded($membership)->getShiftTimeCount(), 'The time of the shift is counted once.');
+    }
+
     public function testABeneficiaryHoldingAFixedPostIsNotDeleted(): void
     {
         $client = static::createClient();
