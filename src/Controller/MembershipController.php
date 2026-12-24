@@ -22,6 +22,7 @@ use App\Form\TimeLogType;
 use App\Helper\SwipeCard as SwipeCardHelper;
 use App\Security\MembershipEditToken;
 use App\Security\MembershipVoter;
+use App\Service\BeneficiaryRemovalChecker;
 use App\Service\MailerService;
 use App\Service\MembershipService;
 use App\Validator\Constraints\BeneficiaryCanHost;
@@ -708,13 +709,25 @@ class MembershipController extends AbstractController
      *
      * @return RedirectResponse
      */
-    public function deleteAction(Request $request, Membership $member)
+    public function deleteAction(Request $request, Membership $member, BeneficiaryRemovalChecker $removalChecker)
     {
 
         $form = $this->createDeleteForm($member);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $reasons = [];
+            foreach ($member->getBeneficiaries() as $beneficiary) {
+                $reasons = array_merge($reasons, $removalChecker->reasonsNotToRemove($beneficiary));
+            }
+            if ([] !== $reasons) {
+                foreach ($reasons as $reason) {
+                    $this->addFlash('error', $reason);
+                }
+
+                return $this->redirectToShow($member);
+            }
+
             $em = $this->getDoctrine()->getManager();
             $em->remove($member);
             $em->flush();

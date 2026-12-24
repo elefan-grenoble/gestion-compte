@@ -456,6 +456,10 @@ services:
       - { name: doctrine.event_listener, event: prePersist }
       - { name: kernel.event_listener, event: kernel.request, method: forcePasswordChange }
       - { name: kernel.event_listener, event: fos_user.user.password_changed, method: onPasswordChanged }
+  beneficiary_removal_listener:
+    class: App\EventListener\BeneficiaryRemovalListener
+    tags:
+      - { name: doctrine.event_listener, event: preRemove }
 
   # subscribers
   beneficiary_initialization_subscriber:
