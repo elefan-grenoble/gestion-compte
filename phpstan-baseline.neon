@@ -3751,18 +3751,6 @@ parameters:
 			path: src/Entity/Membership.php
 
 		-
-			message: '#^Method App\\Entity\\Membership\:\:getTmpToken\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Entity/Membership.php
-
-		-
-			message: '#^Method App\\Entity\\Membership\:\:getTmpToken\(\) has parameter \$key with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Entity/Membership.php
-
-		-
 			message: '#^Method App\\Entity\\Membership\:\:getWithdrawn\(\) should return bool but returns DateTime\.$#'
 			identifier: return.type
 			count: 1

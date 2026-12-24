@@ -284,6 +284,10 @@ services:
     arguments:
       - "%forbid_own_timelog_new_admin%"
 
+  App\Security\MembershipEditToken:
+    arguments:
+      $secret: '%kernel.secret%'
+
   App\Providers\ClientCredentialOauthAuthenticator: ~
   App\Providers\CacheOauthAuthenticatorDecorator:
     decorates: App\Providers\ClientCredentialOauthAuthenticator
