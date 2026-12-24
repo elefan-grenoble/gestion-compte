@@ -116,8 +116,8 @@ La liste exacte se trouve en tête de `src/Twig/EditableText.php`. S'il manque �
 1. Ouvrez les pages « Contenus dynamiques » et « Modèles d'emails » de l'administration : les textes à corriger y sont signalés, avec la raison. Le même message s'affiche à l'enregistrement d'un texte.
 2. Essayez chaque texte personnalisé, car certaines informations ne sont contrôlées qu'à l'envoi :
     - **Mails aux membres** : envoyez-vous un mail avec chaque modèle.
-    - **Alertes de créneaux** : `php bin/console app:shift:send_alerts AAAA-MM-JJ 1,2 --emails=vous@example.org`, pour un jour où il manque du monde (`1,2` : identifiants des postes). Pour Mattermost, remplacez `--emails` par `--mattermostUrl`.
-    - **Alertes de retard** : `php bin/console app:shift:send_late_shifters --emails=vous@example.org`.
+    - **Alertes de créneaux** : `php bin/console app:shift:send_alerts AAAA-MM-JJ 1,2 --emails=vous@example.org`, pour un jour où il manque du monde (`1,2` : identifiants des postes). Pour Mattermost, remplacez `--emails=…` par l'adresse d'un webhook de test : `--mattermostUrl=https://mattermost.example.org/hooks/…`.
+    - **Alertes de retard** : `php bin/console app:shift:send_late_shifters --emails=vous@example.org`. Il faut au moins un membre en retard, sinon rien n'est envoyé.
     - **Rappel de créneau** : `php bin/console app:shift:reminder AAAA-MM-JJ`. Attention, cette commande écrit aux membres inscrits ce jour-là : ne la lancez que si l'instance de test n'envoie pas de vrais mails.
     - **Message de ré-adhésion** : ouvrez la page d'accueil avec le compte d'un membre dont l'adhésion expire bientôt.
 
