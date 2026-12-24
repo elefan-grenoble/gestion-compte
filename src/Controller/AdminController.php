@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Helper\SwipeCard;
 use App\Service\SearchUserFormHelper;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -36,9 +37,11 @@ class AdminController extends AbstractController
      *
      * @Security("is_granted('ROLE_ADMIN_PANEL')")
      */
-    public function indexAction(Request $request)
+    public function indexAction(Request $request, SwipeCard $swipeCardHelper)
     {
-        return $this->render('admin/index.html.twig');
+        return $this->render('admin/index.html.twig', [
+            'has_example_swipe_card_secret' => $swipeCardHelper->hasExampleSecret(),
+        ]);
     }
 
     /**
@@ -68,18 +71,15 @@ class AdminController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $formHelper->processSearchFormData($form, $qb);
-            $sort = $form->get('sort')->getData();
-            $order = $form->get('dir')->getData();
+            $qb = $formHelper->applySort($form, $qb, SearchUserFormHelper::MEMBER_SORT_COLUMNS, $defaults);
             $currentPage = $form->get('page')->getData();
         } else {
-            $sort = $defaults['sort'];
-            $order = $defaults['dir'];
             $currentPage = 1;
             $qb = $qb->andWhere('m.withdrawn = :withdrawn')
                 ->setParameter('withdrawn', $defaults['withdrawn'] - 1)
+                ->orderBy($defaults['sort'], $defaults['dir'])
             ;
         }
-        $qb = $qb->orderBy($sort, $order);
 
         // Export CSV
         if ($action == 'csv') {

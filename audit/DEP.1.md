@@ -23,7 +23,7 @@ JS : `npm audit` sur le host.
 | `twig/twig` | v2.16.1 | CVE-2026-46633 | Injection de code PHP via nom de template contrôlé dans `{% use %}` |
 | `twig/twig` | v2.16.1 | CVE-2026-46628 | Le filtre `spaceless` marque sa sortie comme sûre implicitement → XSS potentiel |
 
-**Note sandbox Twig** : les CVE CVE-2024-51754/55, CVE-2026-24425, CVE-2026-46627/35/36/38, CVE-2026-47732, CVE-2026-48805/06/07/08 **ne s'appliquent pas** — la sandbox Twig n'est pas activée dans ce projet.
+**Note sandbox Twig** : la sandbox ne sert que dans `App\Twig\EditableText` (textes saisis dans l'administration), sur un environnement Twig à part où elle est toujours active. Ces textes n'utilisent qu'une liste fermée de balises, filtres, fonctions et propriétés, et leurs balises sont contrôlées avant la compilation.
 
 #### 🟠 Important — redirections, DoS, désérialisation
 

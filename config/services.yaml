@@ -252,6 +252,10 @@ services:
     # but if a service is unused, it's removed anyway
     exclude: '../src/{DependencyInjection,Entity,Migrations,Tests,Kernel.php,Event,Repository,Validator,Datatables,Monolog}'
 
+  # public: the event listeners get it from the container
+  App\Twig\EditableText:
+    public: true
+
   # controllers are imported separately to make sure they're public
   # and have a tag that allows actions to type-hint services
   App\Controller\:

@@ -16,6 +16,12 @@ use Doctrine\ORM\Mapping as ORM;
 class DynamicContent
 {
     /**
+     * Shown as they are written. The others are written in Twig (see App\Twig\EditableText):
+     * the shift alerts can use any code, given to their command.
+     */
+    private const CODES_WITHOUT_TWIG = ['CARD_READER', 'HOME_BOTTOM', 'HOME_TOP', 'PRE_MEMBERSHIP_EMAIL', 'WELCOME_EMAIL'];
+
+    /**
      * @var int
      *
      * @ORM\Column(name="id", type="integer")
@@ -195,6 +201,11 @@ class DynamicContent
     public function getContent()
     {
         return $this->content;
+    }
+
+    public function isWrittenInTwig(): bool
+    {
+        return !in_array($this->code, self::CODES_WITHOUT_TWIG, true);
     }
 
     public function setContent(?string $content): void

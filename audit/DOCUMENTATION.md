@@ -130,7 +130,7 @@ Référentiel complet en SPEC.10. Termes indispensables à l'onboarding :
 | **Period / PeriodPosition** | `Period`, `PeriodPosition` | Modèle récurrent de créneaux ; `ShiftGenerateCommand` matérialise les `Shift` depuis les `Period`. |
 | **TimeLog** | `TimeLog` | Mouvement du compteur de temps de bénévolat d'un membre. |
 | **Code** | `Code` | Code d'accès physique au local (porte). |
-| **DynamicContent** | `DynamicContent` | Fragment HTML/Twig éditable en base, injecté dans certains emails (rendu via `twig::createTemplate`). |
+| **DynamicContent** | `DynamicContent` | Fragment HTML/Twig éditable en base, injecté dans certains emails (rendu par `App\Twig\EditableText`). |
 | **Client** (OAuth) | `Client` | Application tierce enregistrée pouvant s'authentifier via gestion-compte (rôle Identity Provider). |
 | **Event / Proxy** | `Event`, `Proxy` | Assemblée générale et procuration d'un membre à un autre (domaine H). |
 
@@ -445,12 +445,12 @@ La commande « cycle_start » dispatche un event « cycle.END ». C'est intentio
 
 ### 9.2 DynamicContent vs EmailTemplate
 
-- **`DynamicContent`** : fragments injectés dans des emails par code (`WELCOME_EMAIL`, `SHIFT_REMINDER_EMAIL`, `SHIFT_ALERT_*`, `PRE_MEMBERSHIP_EMAIL`…), rendus via `twig::createTemplate()`.
+- **`DynamicContent`** : fragments injectés dans des emails par code (`WELCOME_EMAIL`, `SHIFT_REMINDER_EMAIL`, `SHIFT_ALERT_*`, `PRE_MEMBERSHIP_EMAIL`…). Ceux qui contiennent des balises Twig (`DynamicContent::isWrittenInTwig()`) sont rendus par `App\Twig\EditableText`.
 - **`EmailTemplate`** : modèles nommés gérés en CRUD admin, utilisés **uniquement** par `MailController` pour envelopper un message Markdown. Aucun envoi automatique ne s'en sert.
 
 > ⚠️ **DynamicContent absent → crash.** `onAnonymousBeneficiaryCreated`, `onAnonymousBeneficiaryRecall`, `onShiftReminder` et `MailerService::sendConfirmationEmailMessage` appellent `->findOneByCode(...)->getContent()` **sans null-guard**. Si le code attendu manque en base (ex. fixtures partielles), l'envoi lève une exception fatale.
 
-> ⚠️ **SSTI potentielle.** `twig::createTemplate($dynamicContent->getContent())` exécute du Twig arbitraire stocké en base. Acceptable seulement si l'édition de `DynamicContent` est strictement réservée à des admins de confiance (ROLE_PROCESS_MANAGER).
+> **Liste fermée.** Les textes saisis dans l'administration (`DynamicContent`, `EmailTemplate`, mail aux membres) sont rendus par `App\Twig\EditableText`, qui n'accepte que les balises, filtres, fonctions, variables et propriétés de sa liste. Un texte refusé est signalé à son auteur ; un envoi automatique utilise alors le texte par défaut. Ne pas appeler `twig::createTemplate()` sur un contenu saisi. Pour offrir une information de plus, l'ajouter à la liste.
 
 ### 9.3 Points d'attention
 

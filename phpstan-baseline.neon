@@ -43,12 +43,6 @@ parameters:
 			path: src/Command/AmbassadorShiftTimeLogCommand.php
 
 		-
-			message: '#^Property App\\Command\\AmbassadorShiftTimeLogCommand\:\:\$twig has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: src/Command/AmbassadorShiftTimeLogCommand.php
-
-		-
 			message: '#^Method App\\Command\\CloseMembershipCommand\:\:configure\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -7581,18 +7575,6 @@ parameters:
 		-
 			message: '#^Class App\\Repository\\BeneficiaryRepository extends generic class Doctrine\\ORM\\EntityRepository but does not specify its types\: TEntityClass$#'
 			identifier: missingType.generics
-			count: 1
-			path: src/Repository/BeneficiaryRepository.php
-
-		-
-			message: '#^Method App\\Repository\\BeneficiaryRepository\:\:findActiveFromFirstname\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Repository/BeneficiaryRepository.php
-
-		-
-			message: '#^Method App\\Repository\\BeneficiaryRepository\:\:findActiveFromFirstname\(\) has parameter \$firstname with no type specified\.$#'
-			identifier: missingType.parameter
 			count: 1
 			path: src/Repository/BeneficiaryRepository.php
 

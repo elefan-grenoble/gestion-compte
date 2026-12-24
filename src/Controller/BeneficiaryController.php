@@ -14,6 +14,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Regex;
 
 /**
  * Beneficiary controller.
@@ -22,6 +24,11 @@ use Symfony\Component\Security\Core\User\UserInterface;
  */
 class BeneficiaryController extends AbstractController
 {
+    /** How many members the public search by first name shows at most. */
+    public const MAX_FOUND_MEMBERS = 20;
+
+    private const FIRSTNAME_TOO_SHORT = 'Indique au moins 2 lettres du prénom.';
+
     private $_current_app_user;
 
     /**
@@ -209,35 +216,42 @@ class BeneficiaryController extends AbstractController
      */
     public function findMemberNumberAction(Request $request): Response
     {
-        $securityContext = $this->container->get('security.authorization_checker');
         $em = $this->getDoctrine()->getManager();
+        $loggedIn = $this->isGranted('IS_AUTHENTICATED_REMEMBERED');
 
-        if ($securityContext->isGranted('IS_AUTHENTICATED_REMEMBERED')) {
-            $form = $this->createFormBuilder()
-                ->add('firstname', TextType::class, ['label' => 'Le prénom', 'attr' => [
-                    'placeholder' => 'babar',
-                ]])
-                ->add('find', SubmitType::class, ['label' => 'Trouver le numéro'])
-                ->getForm()
-            ;
-        } else {
-            $form = $this->createFormBuilder()
-                ->add('firstname', TextType::class, ['label' => 'Mon prénom', 'attr' => [
-                    'placeholder' => 'babar',
-                ]])
-                ->add('find', SubmitType::class, ['label' => 'Trouver mon numéro'])
-                ->getForm()
-            ;
-        }
+        $form = $this->createFormBuilder()
+            ->add('firstname', TextType::class, [
+                'label' => $loggedIn ? 'Le prénom' : 'Mon prénom',
+                'attr' => ['placeholder' => 'babar'],
+                'constraints' => [
+                    new NotBlank(['message' => self::FIRSTNAME_TOO_SHORT]),
+                    new Regex(['pattern' => '/\pL.*\pL/us', 'message' => self::FIRSTNAME_TOO_SHORT]),
+                ],
+            ])
+            // The results already show this letter: it only tells namesakes apart.
+            ->add('lastname_initial', TextType::class, [
+                'label' => $loggedIn ? "L'initiale du nom (facultatif)" : "L'initiale de mon nom (facultatif)",
+                'required' => false,
+                'attr' => ['maxlength' => 1],
+                'constraints' => [new Regex(['pattern' => '/^\pL$/u', 'message' => 'Indique une seule lettre.'])],
+            ])
+            ->add('find', SubmitType::class, ['label' => $loggedIn ? 'Trouver le numéro' : 'Trouver mon numéro'])
+            ->getForm()
+        ;
 
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
-            $firstname = $form->get('firstname')->getData();
-            $beneficiaries = $em->getRepository(Beneficiary::class)->findActiveFromFirstname($firstname);
+            // One more than shown, to know whether some are left out.
+            $beneficiaries = $em->getRepository(Beneficiary::class)->findActiveFromFirstname(
+                $form->get('firstname')->getData(),
+                $form->get('lastname_initial')->getData(),
+                self::MAX_FOUND_MEMBERS + 1
+            );
 
             return $this->render('beneficiary/find_member_number.html.twig', [
                 'form' => null,
-                'beneficiaries' => $beneficiaries,
+                'beneficiaries' => array_slice($beneficiaries, 0, self::MAX_FOUND_MEMBERS),
+                'truncated' => count($beneficiaries) > self::MAX_FOUND_MEMBERS,
                 'return_path' => 'confirm',
                 'routeParam' => 'id',
                 'params' => [],

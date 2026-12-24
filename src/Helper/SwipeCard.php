@@ -6,11 +6,24 @@ class SwipeCard
 {
     public const PADLENGTH = 8;
 
+    /** Values found in .env.dist, now or in the past, and in the parameters.yml.dist of 1.47. */
+    private const EXAMPLE_SECRETS = ['', '<change-me>', 'SwipeSecretToEncryptNumberInUrl', 'ThisTokenIsNotSoSecretChangeIt'];
+
     private string $swipeCardSecret;
 
     public function __construct(string $swipeCardSecret)
     {
         $this->swipeCardSecret = $swipeCardSecret;
+    }
+
+    /**
+     * Whether SWIPE_CARD_SECRET is still an example value. The application
+     * works with it all the same: another key would make the QR codes already
+     * printed on the badges unusable, so changing it is up to the cooperative.
+     */
+    public function hasExampleSecret(): bool
+    {
+        return in_array(trim($this->swipeCardSecret), self::EXAMPLE_SECRETS, true);
     }
 
     private function getKey($length)

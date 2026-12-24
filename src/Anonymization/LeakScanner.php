@@ -63,10 +63,6 @@ final class LeakScanner
             }
         }
 
-        foreach ($this->emails($text) as $email) {
-            $findings[] = sprintf('%s: e-mail address "%s" is not on %s', $label, $email, RuleRegistry::EMAIL_DOMAIN);
-        }
-
         foreach ($this->passwordHashes($text) as $hash) {
             $findings[] = sprintf(
                 '%s: password hash "%s..." does not match the anonymized password, so it is somebody\'s real credential',
@@ -79,6 +75,16 @@ final class LeakScanner
             $findings[] = sprintf('%s: phone number "%s" is not one of the placeholders', $label, $phone);
         }
 
+        // Last: the only check that reads the text as UTF-8, so the only one
+        // a badly encoded text stops.
+        try {
+            foreach ($this->emails($text) as $email) {
+                $findings[] = sprintf('%s: e-mail address "%s" is not on %s', $label, $email, RuleRegistry::EMAIL_DOMAIN);
+            }
+        } catch (\UnexpectedValueException $e) {
+            $findings[] = sprintf('%s: could not be checked for e-mail addresses, %s', $label, $e->getMessage());
+        }
+
         return $findings;
     }
 
@@ -87,13 +93,11 @@ final class LeakScanner
      */
     private function emails(string $text): array
     {
-        if (!preg_match_all('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u', $text, $matches)) {
-            return [];
-        }
+        $found = $this->matches('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u', $text);
 
         $suffix = '@' . RuleRegistry::EMAIL_DOMAIN;
 
-        return array_values(array_unique(array_filter($matches[0], function (string $email) use ($suffix): bool {
+        return array_values(array_unique(array_filter($found, function (string $email) use ($suffix): bool {
             if ($this->isAllowed($email)) {
                 return false;
             }
@@ -119,11 +123,9 @@ final class LeakScanner
             return [];
         }
 
-        if (!preg_match_all('/\$2[aby]?\$\d{2}\$[.\/A-Za-z0-9]{53}/', $text, $matches)) {
-            return [];
-        }
+        $found = $this->matches('/\$2[aby]?\$\d{2}\$[.\/A-Za-z0-9]{53}/', $text);
 
-        return array_values(array_unique(array_filter($matches[0], function (string $hash): bool {
+        return array_values(array_unique(array_filter($found, function (string $hash): bool {
             return !password_verify($this->expectedPassword, $hash);
         })));
     }
@@ -136,7 +138,8 @@ final class LeakScanner
      */
     private function phoneNumbers(string $text): array
     {
-        if (!preg_match_all('/(?<![\d.])(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}(?![\d.])/', $text, $matches)) {
+        $found = $this->matches('/(?<![\d.])(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}(?![\d.])/', $text);
+        if ([] === $found) {
             return [];
         }
 
@@ -147,11 +150,26 @@ final class LeakScanner
         }
         $known = array_unique(array_filter($known));
 
-        return array_values(array_unique(array_filter($matches[0], function (string $phone) use ($known): bool {
+        return array_values(array_unique(array_filter($found, function (string $phone) use ($known): bool {
             $normalized = preg_replace('/[ .-]/', '', $phone);
 
             return !in_array($normalized, $known, true) && !$this->isAllowed($phone);
         })));
+    }
+
+    /**
+     * Everything the pattern matches. A text the pattern could not be run on
+     * is an error, never a text without any match.
+     *
+     * @return string[]
+     */
+    private function matches(string $pattern, string $text): array
+    {
+        if (false === preg_match_all($pattern, $text, $matches)) {
+            throw new \UnexpectedValueException(PREG_BAD_UTF8_ERROR === preg_last_error() ? 'it is not valid UTF-8' : sprintf('PCRE error %d', preg_last_error()));
+        }
+
+        return $matches[0];
     }
 
     private function isAllowed(string $value): bool
