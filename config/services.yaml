@@ -535,6 +535,13 @@ services:
     arguments:
       $connection: '@doctrine.dbal.default_connection'
       $enabled: '%mail_queue_enabled%'
+  # Admin page "Mails automatiques": preview of each mail with made-up data
+  App\Mail\AutomaticMailPreview:
+    arguments:
+      $projectName: '%project_name%'
+      $wikiKeysUrl: '%wiki_keys_url%'
+      $reserveDelay: '%reserve_new_shift_to_prior_shifter_delay%'
+      $locale: '%locale%'
   mailer_service:
     class: App\Service\MailerService
     public: true
