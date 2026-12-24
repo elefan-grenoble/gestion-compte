@@ -111,12 +111,23 @@ Les mails aux membres, les modèles d'emails et certains contenus dynamiques peu
 
 La liste exacte se trouve en tête de `src/Twig/EditableText.php`. S'il manque à votre coopérative une information utile, ouvrez une issue.
 
-**Avant la mise en production**, ouvrez les pages « Contenus dynamiques » et « Modèles d'emails » de l'administration : chaque texte à corriger y est signalé, avec la raison. Le même message s'affiche à l'enregistrement d'un texte.
+**Avant la mise en production**, sur une instance de test :
+
+1. Ouvrez les pages « Contenus dynamiques » et « Modèles d'emails » de l'administration : les textes à corriger y sont signalés, avec la raison. Le même message s'affiche à l'enregistrement d'un texte.
+2. Essayez chaque texte personnalisé, car certaines informations ne sont contrôlées qu'à l'envoi :
+    - **Mails aux membres** : envoyez-vous un mail avec chaque modèle.
+    - **Alertes de créneaux** : `php bin/console app:shift:send_alerts AAAA-MM-JJ 1,2 --emails=vous@example.org`, pour un jour où il manque du monde (`1,2` : identifiants des postes). Pour Mattermost, remplacez `--emails` par `--mattermostUrl`.
+    - **Alertes de retard** : `php bin/console app:shift:send_late_shifters --emails=vous@example.org`.
+    - **Rappel de créneau** : `php bin/console app:shift:reminder AAAA-MM-JJ`. Attention, cette commande écrit aux membres inscrits ce jour-là : ne la lancez que si l'instance de test n'envoie pas de vrais mails.
+    - **Message de ré-adhésion** : ouvrez la page d'accueil avec le compte d'un membre dont l'adhésion expire bientôt.
+
+    Si vos tâches planifiées utilisent `--emailTemplate` ou `--mattermostTemplate`, reprenez la même option.
+3. Vérifiez que c'est bien votre texte qui s'affiche, et non le texte par défaut.
 
 Tant qu'un texte n'est pas corrigé :
 
 - le mail aux membres n'est envoyé à personne, et le texte reste à l'écran pour être corrigé ;
-- les alertes de créneaux et de retard, et le message de ré-adhésion, utilisent le texte par défaut ;
+- les alertes de créneaux et de retard, et le message de ré-adhésion, utilisent le texte par défaut. Celui des alertes de retard contient le nom, le numéro et le compteur de chaque membre en retard : vérifiez qui reçoit ces alertes ;
 - le rappel de créneau part sans le texte de la coopérative.
 
 Pour les envois automatiques, la raison est aussi écrite dans le journal de l'application.
