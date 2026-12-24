@@ -29,6 +29,28 @@ class MembershipVoter extends Voter
     public const ANNOTATE = 'annotate';
     public const BENEFICIARY_ADD = 'beneficiary_add';
 
+    /**
+     * The permission that lets act on any membership, by attribute
+     * (each one given by the same former roles as ROLE_USER_MANAGER, or ROLE_USER_VIEWER for view and annotate).
+     */
+    private const PERMISSIONS = [
+        self::VIEW => 'member.view',
+        self::ANNOTATE => 'member.notes.edit',
+        self::EDIT => 'member.edit',
+        self::BENEFICIARY_ADD => 'member.edit',
+        self::OPEN => 'member.status.edit',
+        self::CLOSE => 'member.status.edit',
+        self::FREEZE => 'member.status.edit',
+        self::FREEZE_CHANGE => 'member.status.edit',
+        self::FLYING => 'member.status.edit',
+        self::CREATE => 'member.registration.edit',
+        self::ACCESS_TOOLS => 'member.registration.edit',
+        // to change with the shifts and the roles
+        self::BOOK => 'ROLE_USER_MANAGER',
+        self::ROLE_ADD => 'ROLE_USER_MANAGER',
+        self::ROLE_REMOVE => 'ROLE_USER_MANAGER',
+    ];
+
     private $decisionManager;
     private $container;
 
@@ -79,17 +101,15 @@ class MembershipVoter extends Voter
             return false;
         }
 
+        $permission = self::PERMISSIONS[$attribute];
+
         if (!$this->container->getParameter('oidc_enable')) {
             // ROLE_SUPER_ADMIN can do anything! The power!
             if ($this->decisionManager->decide($token, ['ROLE_SUPER_ADMIN'])) {
                 return true;
             }
-            // on user ROLE_ADMIN can do anything! The power!
-            if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
-                return true;
-            }
-            // on user ROLE_USER_MANAGER can do anything! The power!
-            if ($this->decisionManager->decide($token, ['ROLE_USER_MANAGER'])) {
+            // the permission to do it on any membership
+            if ($this->decisionManager->decide($token, [$permission])) {
                 return true;
             }
         }
@@ -103,7 +123,7 @@ class MembershipVoter extends Voter
 
             case self::VIEW:
             case self::ANNOTATE:
-                return $this->canView($subject, $token);
+                return $this->canView($subject, $token, $permission);
 
             case self::BOOK:
             case self::FREEZE_CHANGE:
@@ -118,30 +138,30 @@ class MembershipVoter extends Voter
             case self::ROLE_ADD:
             case self::ROLE_REMOVE:
             case self::EDIT:
-                return $this->canEdit($subject, $token);
+                return $this->canEdit($subject, $token, $permission);
 
             case self::FLYING:
-                return $this->canEdit($subject, $token);
+                return $this->canEdit($subject, $token, $permission);
         }
 
         throw new \LogicException('This code should not be reached!');
     }
 
-    private function canView(Membership $subject, TokenInterface $token)
+    private function canView(Membership $subject, TokenInterface $token, string $permission)
     {
         // if they can edit, they can view
-        if ($this->canEdit($subject, $token)) {
+        if ($this->canEdit($subject, $token, 'member.edit')) {
             return true;
         }
 
-        if ($this->decisionManager->decide($token, ['ROLE_USER_VIEWER'])) {
+        if ($this->decisionManager->decide($token, [$permission])) {
             return true;
         }
 
         return false;
     }
 
-    private function canEdit(Membership $subject, TokenInterface $token)
+    private function canEdit(Membership $subject, TokenInterface $token, string $permission)
     {
         if ($this->container->getParameter('oidc_enable')) {
             return false;
@@ -153,7 +173,7 @@ class MembershipVoter extends Voter
             return true;
         }
 
-        if ($this->decisionManager->decide($token, ['ROLE_USER_MANAGER'])) {
+        if ($this->decisionManager->decide($token, [$permission])) {
             return true;
         }
 

@@ -27,7 +27,7 @@ class CommissionController extends AbstractController
      *
      * @Route("/", name="admin_commissions", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('commission.view')")
      */
     public function indexAction(Request $request)
     {
@@ -73,7 +73,7 @@ class CommissionController extends AbstractController
      *
      * @Route("/{id}/edit", name="commission_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('commission.edit')")
      */
     public function editAction(Request $request, Commission $commission)
     {
@@ -81,7 +81,7 @@ class CommissionController extends AbstractController
         $beneficiary = $current_app_user->getBeneficiary();
 
         // only super admin, admin, or commission owner can edit commission
-        if (! $current_app_user->hasRole('ROLE_SUPER_ADMIN') && !$current_app_user->hasRole('ROLE_ADMIN') && !$beneficiary->getOwnedCommissions()->contains($commission)) {
+        if (!$this->isGranted('commission.edit') && !$beneficiary->getOwnedCommissions()->contains($commission)) {
             throw $this->createAccessDeniedException();
         }
 
@@ -251,11 +251,11 @@ class CommissionController extends AbstractController
     }
 
     /**
-     * The super admin, or an owner of the commission, adds and removes its members.
+     * Who manages the members of any commission, or an owner of the commission, adds and removes its members.
      */
     private function canManageMembersOf(Commission $commission): bool
     {
-        if ($this->isGranted('ROLE_SUPER_ADMIN')) {
+        if ($this->isGranted('commission.members.edit')) {
             return true;
         }
         $beneficiary = $this->getUser()->getBeneficiary();

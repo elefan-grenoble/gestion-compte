@@ -96,7 +96,7 @@ class AdminShiftFreeLogController extends AbstractController
      *
      * @Route("/", name="admin_shiftfreelog_index", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.freelog.view')")
      */
     public function indexAction(Request $request)
     {

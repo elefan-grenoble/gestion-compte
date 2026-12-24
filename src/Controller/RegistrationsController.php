@@ -23,7 +23,7 @@ class RegistrationsController extends AbstractController
      *
      * @Route("/", name="registrations", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_FINANCE_MANAGER')")
+     * @Security("is_granted('registration.view')")
      */
     public function registrationsAction(Request $request)
     {
@@ -168,7 +168,7 @@ WHERE date >= :from ' . (($to) ? 'AND date <= :to' : '') . ';');
      *
      * @Route("/{id}/edit", name="registration_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_FINANCE_MANAGER')")
+     * @Security("is_granted('registration.edit')")
      */
     public function editRegistrationAction(Request $request, Registration $registration)
     {

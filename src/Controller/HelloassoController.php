@@ -30,7 +30,7 @@ class HelloassoController extends AbstractController
      *
      * @Route("/payments", name="helloasso_payments", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_FINANCE_MANAGER')")
+     * @Security("is_granted('helloasso.view')")
      */
     public function helloassoPaymentsAction(Request $request)
     {
@@ -81,7 +81,7 @@ class HelloassoController extends AbstractController
      *
      * @Route("/browser", name="helloasso_browser", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_FINANCE_MANAGER')")
+     * @Security("is_granted('helloasso.view')")
      */
     public function helloassoBrowserAction(HelloassoClient $helloassoClient)
     {
@@ -99,7 +99,7 @@ class HelloassoController extends AbstractController
     /**
      * @Route("/browser/{formType}/{slug}", name="helloasso_campaign_details", methods={"GET"})
      *
-     * @Security("has_role('ROLE_FINANCE_MANAGER')")
+     * @Security("is_granted('helloasso.view')")
      */
     public function helloassoCampaignDetailsAction(Request $request, HelloassoClient $helloassoClient, string $formType, string $slug): Response
     {
@@ -127,7 +127,7 @@ class HelloassoController extends AbstractController
      *
      * @Route("/manualPaimentAdd/{paymentId}", name="helloasso_manual_paiement_add", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_FINANCE_MANAGER')")
+     * @Security("is_granted('helloasso.edit')")
      */
     public function helloassoManualPaimentAddAction(Request $request, HelloassoClient $helloassoClient, HelloassoPaymentHandler $paymentHandler, string $paymentId)
     {
@@ -189,7 +189,7 @@ class HelloassoController extends AbstractController
      *
      * @Route("/payment/{id}/edit", name="helloasso_payment_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_FINANCE_MANAGER')")
+     * @Security("is_granted('helloasso.edit')")
      */
     public function editPaymentAction(Request $request, HelloassoPayment $payment, EventDispatcherInterface $event_dispatcher)
     {

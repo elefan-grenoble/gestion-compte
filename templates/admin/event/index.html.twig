@@ -37,7 +37,7 @@
     {% include "admin/event/_partial/table.html.twig" with { events: eventsPast, from_admin: true } %}
 {% endif %}
 
-{% if is_granted("ROLE_ADMIN") %}
+{% if is_granted('event.view') %}
     <br />
     <a href="{{ path("admin_event_list") }}" class="btn">
         <i class="material-icons left">list</i>Tous les événements

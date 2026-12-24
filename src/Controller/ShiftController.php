@@ -69,7 +69,7 @@ class ShiftController extends AbstractController
     /**
      * @Route("/new", name="shift_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.edit')")
      */
     public function newAction(Request $request, ShiftService $shift_service)
     {
@@ -201,7 +201,7 @@ class ShiftController extends AbstractController
      *
      * @Route("/{id}/book_admin", name="shift_book_admin", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.book.edit')")
      */
     public function bookShiftAdminAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher, BeneficiaryService $beneficiary_service)
     {
@@ -341,7 +341,7 @@ class ShiftController extends AbstractController
      *
      * @Route("/{id}/free_admin", name="shift_free_admin", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.book.edit')")
      */
     public function freeShiftAdminAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher)
     {
@@ -432,7 +432,7 @@ class ShiftController extends AbstractController
      *
      * @Route("/{id}/validate_admin", name="shift_validate_admin", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.book.edit')")
      */
     public function validateShiftAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher)
     {
@@ -592,7 +592,7 @@ class ShiftController extends AbstractController
      *
      * @Route("/{id}", name="shift_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('shift.delete')")
      */
     public function deleteShiftAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher)
     {
