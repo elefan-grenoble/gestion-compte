@@ -5,6 +5,7 @@ namespace App\Tests\Functional\Controller;
 use App\Tests\Functional\FunctionalTestCase;
 use App\Tests\Support\Security\ChecksRoleAccess;
 use App\Tests\Support\ShiftScenarios;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Dotenv\Dotenv;
 
 /**
@@ -37,6 +38,16 @@ class SwipeCardSecretWarningTest extends FunctionalTestCase
             'current .env.dist' => [self::secretOfEnvDist()],
             'empty' => [''],
         ];
+    }
+
+    public function testTheWarningLinksToTheUpgradeGuide(): void
+    {
+        $page = new Crawler($this->administrationPage('ROLE_ADMIN', ''), 'https://example.org/admin/');
+
+        $this->assertStringStartsWith(
+            'https://github.com/elefan-grenoble/gestion-compte/blob/main/doc/maj-v2.0.md#',
+            $page->selectLink('la marche à suivre')->link()->getUri()
+        );
     }
 
     public function testNothingIsSaidAboutAKeyOfTheirOwn(): void
