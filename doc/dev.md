@@ -47,6 +47,10 @@ Voir le [guide d'installation](install.local.md).
 Voir la page
 wiki [Organisation de la base de donnée](https://github.com/elefan-grenoble/gestion-compte/wiki/Organisation-de-la-base-de-donn%C3%A9e).
 
+## API
+
+Les outils externes peuvent lire les données via une API JSON : voir [api.md](api.md).
+
 ## Stack technique
 
 ### Symfony

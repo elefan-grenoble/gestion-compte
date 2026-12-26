@@ -346,6 +346,22 @@ services:
     tags:
       - { name: kernel.event_listener, event: security.interactive_login, method: onSecurityInteractiveLogin }
 
+  # The storage of the OAuth2 server, with the scopes of each client: same
+  # arguments as the storage of the bundle.
+  App\Security\ScopedOAuthStorage:
+    autowire: false
+    arguments:
+      - "@fos_oauth_server.client_manager"
+      - "@fos_oauth_server.access_token_manager"
+      - "@fos_oauth_server.refresh_token_manager"
+      - "@fos_oauth_server.auth_code_manager"
+      - "@?fos_oauth_server.user_provider"
+      - "@security.encoder_factory"
+
+  App\Form\ClientType:
+    arguments:
+      $supportedScopes: "@=parameter('fos_oauth_server.server.options')['supported_scopes']"
+
   # listeners
   oauth_event_listener:
     class: App\EventListener\OAuthEventListener

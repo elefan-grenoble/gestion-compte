@@ -250,7 +250,7 @@ class Shift
     /**
      * Get bookedTime.
      *
-     * @return \DateTime
+     * @return null|\DateTime null when nobody booked the shift
      */
     public function getBookedTime()
     {
