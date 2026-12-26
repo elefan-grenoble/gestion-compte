@@ -1,16 +1,17 @@
 {% extends 'layout.html.twig' %}
 
-{% block title %}Editer une formation - {{ site_name }}{% endblock %}
+{% block title %}Modifier une formation - {{ site_name }}{% endblock %}
 
 {% block breadcrumbs %}
 <a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
 <a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
 <a href="{{ path('formation_list') }}"><i class="material-icons">list</i>&nbsp;Liste des formations</a><i class="material-icons">chevron_right</i>
-<i class="material-icons">edit</i>&nbsp;Editer
+<a href="{{ path('formation_show', { 'id': formation.id }) }}">{{ formation.name }}</a><i class="material-icons">chevron_right</i>
+<i class="material-icons">edit</i>&nbsp;Modifier
 {% endblock %}
 
 {% block content %}
-    <h4>Editer une formation</h4>
+    <h4>Modifier une formation</h4>
 
     {% include "admin/formation/_form.html.twig" with { form: form } %}
 

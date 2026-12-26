@@ -74,7 +74,12 @@
         <div class="col s12">
             <i class="material-icons tiny">assignment_ind</i>
             {% for formation in beneficiary.formations %}
-                <div class="chip red-text">{{ formation.name }}</div>
+                {% set href = formation_path(formation) %}
+                {% if href %}
+                    <a href="{{ href }}" class="chip red-text">{{ formation.name }}</a>
+                {% else %}
+                    <div class="chip red-text">{{ formation.name }}</div>
+                {% endif %}
             {% endfor %}
         </div>
     {% endif %}
@@ -86,10 +91,10 @@
             {% endfor %}
         </div>
     {% endif %}
-    {% if beneficiary.user and beneficiary.user.roles | length %}
+    {% if beneficiary.user and beneficiary.user.accountRoles | length %}
         <div class="col s12" data-cy="user_roles_container">
             <i class="material-icons tiny">settings</i>
-            {% for role in beneficiary.user.roles %}
+            {% for role in beneficiary.user.accountRoles %}
                 <div class="chip purple-text">{{ role }}</div>
             {% endfor %}
         </div>
