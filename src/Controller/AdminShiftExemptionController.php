@@ -21,7 +21,7 @@ class AdminShiftExemptionController extends AbstractController
      *
      * @Route("/", name="admin_shiftexemption_index", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('exemption_reason.edit')")
      */
     public function indexAction(Request $request)
     {
@@ -39,7 +39,7 @@ class AdminShiftExemptionController extends AbstractController
      *
      * @Route("/new", name="admin_shiftexemption_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('exemption_reason.edit')")
      */
     public function newAction(Request $request)
     {
@@ -69,7 +69,7 @@ class AdminShiftExemptionController extends AbstractController
      *
      * @Route("/{id}/edit", name="admin_shiftexemption_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('exemption_reason.edit')")
      */
     public function editAction(Request $request, ShiftExemption $shiftExemption)
     {

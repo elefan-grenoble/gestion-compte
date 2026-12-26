@@ -131,7 +131,7 @@ class UserController extends AbstractController
      *
      * @Route("/quick_new", name="user_quick_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.create')")
      */
     public function quickNewAction(Request $request, MailerInterface $mailer, EventDispatcherInterface $event_dispatcher)
     {
@@ -333,7 +333,7 @@ class UserController extends AbstractController
      *
      * @Route("/pre_users", name="pre_user_index", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.create')")
      */
     public function preUsersAction()
     {
@@ -353,7 +353,7 @@ class UserController extends AbstractController
      *
      * @Route("/pre_users/{id}/recall", name="pre_user_recall", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.create')")
      */
     public function quickNewRecallAction(Request $request, AnonymousBeneficiary $anonymousBeneficiary, EventDispatcherInterface $event_dispatcher)
     {
@@ -376,7 +376,7 @@ class UserController extends AbstractController
      *
      * @Route("/pre_users/{id}/delete", name="pre_user_delete", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.edit')")
      */
     public function preUsersDeleteAction(AnonymousBeneficiary $anonymousBeneficiary, SessionInterface $session)
     {
