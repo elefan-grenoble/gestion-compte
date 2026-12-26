@@ -5,15 +5,9 @@ namespace App\Form;
 use App\Entity\User;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
-use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 class UserWithBeneficiaryType extends UserType
 {
-    public function __construct(TokenStorageInterface $tokenStorage)
-    {
-        parent::__construct($tokenStorage);
-    }
-
     public function buildForm(FormBuilderInterface $builder, array $options)
     {
         parent::buildForm($builder, $options);
