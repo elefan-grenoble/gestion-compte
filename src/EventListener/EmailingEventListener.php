@@ -279,8 +279,8 @@ class EmailingEventListener
         $emailTo = $beneficiary->getEmail();
 
         $router = $this->container->get('router');
-        $accept_url = $router->generate('shift_accept_reserved', ['id' => $shift->getId(), 'token' => $shift->getTmpToken($beneficiary->getId())], UrlGeneratorInterface::ABSOLUTE_URL);
-        $reject_url = $router->generate('shift_reject_reserved', ['id' => $shift->getId(), 'token' => $shift->getTmpToken($beneficiary->getId())], UrlGeneratorInterface::ABSOLUTE_URL);
+        $accept_url = $router->generate('shift_accept_reserved', ['id' => $shift->getId()], UrlGeneratorInterface::ABSOLUTE_URL);
+        $reject_url = $router->generate('shift_reject_reserved', ['id' => $shift->getId()], UrlGeneratorInterface::ABSOLUTE_URL);
 
         $email = (new Email())
             ->subject($emailObject)
