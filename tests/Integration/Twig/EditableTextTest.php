@@ -242,6 +242,23 @@ class EditableTextTest extends KernelTestCase
         $this->editableText()->render('{{ beneficiary.address|join(", ") }}', ['beneficiary' => $beneficiary]);
     }
 
+    /**
+     * The shifts of a bucket are a collection built in memory, which has a
+     * "__toString": the sandbox asks for it before applying a filter.
+     */
+    public function testAFilterAppliesToTheShiftsOfABucket(): void
+    {
+        $bucket = new ShiftBucket();
+        $bucket->addShift(ShiftBuilder::aShift()->startingAt(new \DateTime('2030-03-04 09:00'))->build());
+
+        $rendered = $this->editableText()->render(
+            '{% for alert in alerts %}{{ alert.bucket.shifts|length }} {{ alert.bucket.sortedShifts|length }}{% endfor %}',
+            ['alerts' => [new ShiftAlert($bucket, 'Il manque 1 personne')]]
+        );
+
+        $this->assertSame('1 1', $rendered);
+    }
+
     public function testAFailureWhileRenderingIsExplainedToo(): void
     {
         $this->expectException(EditableTextException::class);

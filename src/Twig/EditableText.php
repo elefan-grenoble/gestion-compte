@@ -17,6 +17,7 @@ use App\Entity\Shift;
 use App\Entity\ShiftAlert;
 use App\Entity\ShiftBucket;
 use App\Entity\User;
+use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Psr\Log\LoggerInterface;
 use Twig\Environment;
@@ -130,6 +131,9 @@ class EditableText
         Period::class => ['__toString', 'getDayOfWeek', 'getDayOfWeekString', 'getEnd', 'getId', 'getJob', 'getStart'],
         PeriodPosition::class => ['__toString', 'getFormation', 'getId', 'getPeriod', 'getShifter', 'getWeekCycle'],
         Collection::class => ['count', 'first', 'isEmpty', 'last'],
+        // A collection built in memory has a "__toString" (class and hash), which
+        // the sandbox asks for before applying a filter to it.
+        ArrayCollection::class => ['__toString'],
         \DateTimeInterface::class => ['format', 'getTimestamp'],
         \DateInterval::class => ['format'],
     ];
