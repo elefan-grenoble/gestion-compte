@@ -2,6 +2,7 @@
 
 namespace App\Tests\Integration\Twig;
 
+use App\Entity\Address;
 use App\Entity\DynamicContent;
 use App\Entity\ShiftAlert;
 use App\Entity\ShiftBucket;
@@ -123,6 +124,12 @@ class EditableTextTest extends KernelTestCase
         yield 'function of the application' => ["{{ path('homepage') }}", '/'];
 
         yield 'unknown member of the object' => ['{{ beneficiary.surnom|default("-") }}', '-'];
+
+        yield 'filter applied to a block' => ['{% apply spaceless %}<p> </p> <b>x</b>{% endapply %}', '<p></p><b>x</b>'];
+
+        yield 'joined list' => ["{{ ['a', 'b', 'c']|join(', ', ' et ') }}", 'a, b et c'];
+
+        yield 'joined collection' => ['{{ beneficiary.membership.beneficiaries|join(", ") }}', '#987001 Alice MARTIN'];
     }
 
     /**
@@ -217,6 +224,22 @@ class EditableTextTest extends KernelTestCase
         $this->expectException(EditableTextException::class);
         $this->expectExceptionMessage('« roles » n\'est pas disponible dans ce texte.');
         $this->editableText()->render("{{ attribute(beneficiary.user, 'ro' ~ 'les')|join }}", $variables);
+    }
+
+    /**
+     * The "join" of Twig casts an object that is not a list to an array, and
+     * would print its private properties.
+     */
+    public function testJoinDoesNotOpenAnObject(): void
+    {
+        $address = new Address();
+        $address->setStreet1('1 rue des Tests');
+        $beneficiary = BeneficiaryBuilder::aBeneficiary()->build();
+        $beneficiary->setAddress($address);
+
+        $this->expectException(EditableTextException::class);
+        $this->expectExceptionMessage('le filtre « join » ne s\'applique qu\'à une liste');
+        $this->editableText()->render('{{ beneficiary.address|join(", ") }}', ['beneficiary' => $beneficiary]);
     }
 
     public function testAFailureWhileRenderingIsExplainedToo(): void

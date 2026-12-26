@@ -21,6 +21,7 @@ use Doctrine\Common\Collections\Collection;
 use Psr\Log\LoggerInterface;
 use Twig\Environment;
 use Twig\Error\Error as TwigError;
+use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
 use Twig\Extension\SandboxExtension;
 use Twig\Loader\ArrayLoader;
@@ -59,7 +60,7 @@ class EditableText
     private const CORE_FILTERS = [
         'abs', 'batch', 'capitalize', 'date', 'date_modify', 'default', 'e', 'escape', 'filter', 'first', 'format',
         'join', 'keys', 'last', 'length', 'lower', 'map', 'merge', 'nl2br', 'number_format', 'raw', 'reduce', 'replace',
-        'reverse', 'round', 'slice', 'sort', 'split', 'striptags', 'title', 'trim', 'upper', 'url_encode',
+        'reverse', 'round', 'slice', 'sort', 'spaceless', 'split', 'striptags', 'title', 'trim', 'upper', 'url_encode',
     ];
 
     /** Filters of the application. */
@@ -246,6 +247,7 @@ class EditableText
                 self::PROPERTIES,
                 array_merge(self::CORE_FUNCTIONS, self::APP_FUNCTIONS)
             ), true));
+            $environment->addFilter($this->joinOfLists());
             foreach (self::APP_FILTERS as $name) {
                 if ($filter = $this->twig->getFilter($name)) {
                     $environment->addFilter(new TwigFilter($name, $this->detached($filter->getCallable())));
@@ -267,6 +269,22 @@ class EditableText
         }
 
         return $this->environment;
+    }
+
+    /**
+     * The "join" of Twig casts an object that is not a list to an array, and so
+     * reads its private properties, whatever the lists say. It takes lists only
+     * here.
+     */
+    private function joinOfLists(): TwigFilter
+    {
+        return new TwigFilter('join', static function ($value, $glue = '', $and = null) {
+            if (is_object($value) && !$value instanceof \Traversable) {
+                throw new RuntimeError('le filtre « join » ne s\'applique qu\'à une liste.');
+            }
+
+            return \twig_join_filter($value, $glue, $and);
+        });
     }
 
     /**
