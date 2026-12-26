@@ -4591,12 +4591,6 @@ parameters:
 			path: src/Entity/Shift.php
 
 		-
-			message: '#^Method App\\Entity\\Shift\:\:getTmpToken\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Entity/Shift.php
-
-		-
 			message: '#^Method App\\Entity\\Shift\:\:invalidateShiftParticipation\(\) should return App\\Entity\\BookedShift but returns \$this\(App\\Entity\\Shift\)\.$#'
 			identifier: return.type
 			count: 1
@@ -8487,12 +8481,6 @@ parameters:
 		-
 			message: '#^Method App\\Security\\ShiftVoter\:\:isShifter\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: src/Security/ShiftVoter.php
-
-		-
-			message: '#^Property App\\Security\\ShiftVoter\:\:\$container has no type specified\.$#'
-			identifier: missingType.property
 			count: 1
 			path: src/Security/ShiftVoter.php
 
