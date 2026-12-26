@@ -120,6 +120,12 @@ class Version20211223205749Test extends DatabasePrimer implements SkipDatabaseRo
             $this->connection->executeStatement($query->getStatement(), $query->getParameters(), $query->getTypes());
         }
         $migration->postUp($schema);
+
+        // Two later migrations (20221029090425 and 20230823170329) changed the table this one creates. Without
+        // them the test database would keep an old schema for the tests, and the runs, that come next.
+        $this->connection->executeStatement('ALTER TABLE period_position DROP FOREIGN KEY FK_2367D4968B7E4006');
+        $this->connection->executeStatement('ALTER TABLE period_position ADD CONSTRAINT FK_2367D4968B7E4006 FOREIGN KEY (booker_id) REFERENCES fos_user (id)');
+        $this->connection->executeStatement('ALTER TABLE period_position CHANGE week_cycle week_cycle VARCHAR(1) DEFAULT NULL');
     }
 
     /**

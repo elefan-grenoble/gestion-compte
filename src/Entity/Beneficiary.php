@@ -112,14 +112,14 @@ class Beneficiary
     protected $openid_member_number;
 
     /**
-     * @ORM\OneToMany(targetEntity="Shift", mappedBy="shifter", cascade={"remove"})
+     * @ORM\OneToMany(targetEntity="Shift", mappedBy="shifter")
      *
      * @OrderBy({"start" = "DESC"})
      */
     private $shifts;
 
     /**
-     * @ORM\OneToMany(targetEntity="Shift", mappedBy="lastShifter", cascade={"remove"})
+     * @ORM\OneToMany(targetEntity="Shift", mappedBy="lastShifter")
      */
     private $reservedShifts;
 
@@ -187,6 +187,7 @@ class Beneficiary
         $this->commissions = new ArrayCollection();
         $this->formations = new ArrayCollection();
         $this->shifts = new ArrayCollection();
+        $this->periodPositions = new ArrayCollection();
     }
 
     public function __toString()

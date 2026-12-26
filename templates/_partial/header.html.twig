@@ -40,7 +40,9 @@
                     </li>
                 {% endif %}
                 {% if is_granted("IS_AUTHENTICATED_REMEMBERED") %}
-                    {{ render(controller('App\\Controller\\ServiceController::navlistAction')) }}
+                    {% if render_fragments %}{# see layout.html.twig #}
+                        {{ render(controller('App\\Controller\\ServiceController::navlistAction')) }}
+                    {% endif %}
 
                     {% if app.user.beneficiary %}
                         <li>
@@ -105,7 +107,9 @@
                             </a>
                         </li>
                     {% endif %}
-                    {{ render(controller('App\\Controller\\ServiceController::navlistAction')) }}
+                    {% if render_fragments %}{# see layout.html.twig #}
+                        {{ render(controller('App\\Controller\\ServiceController::navlistAction')) }}
+                    {% endif %}
 
                     <li>
                         <a href="{{ path('fos_user_security_logout') }}">

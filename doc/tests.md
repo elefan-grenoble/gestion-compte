@@ -175,6 +175,11 @@ est désactivée à dessein (voir §5, `@coversNothing`). Les classes de test po
   premier démarrage du noyau du test, avec `withEnv()` (`ShiftScenarios::withEnv([...], $callable)`
   pour les tests HTTP, `CommandTestCase::withEnv($nom, $valeur)` pour les commandes), qui
   restaurent la valeur d'origine. Un `putenv()` isolé n'est pas relu par le conteneur.
+- **Valeurs de référence** : `DataWrittenBeforePhp8Test`, `SwipeCardTest`, `QrCodePngTest` et
+  `QueuedMessageTest` relisent des valeurs figées, écrites par PHP 7.4 (mots de passe, sessions, badges, liens, mails
+  en attente). Si l'un d'eux échoue, ne pas recalculer la valeur : c'est ce que les membres ont déjà en main.
+- **Mise à jour depuis la 1.47** : `UpgradeFrom147Test` crée sa propre base (`<base>_from_147`), y rejoue la mise à jour
+  puis la supprime. Il est ignoré si l'utilisateur MySQL n'a pas le droit de créer une base.
 - **Cypress** : les specs qui écrivent en base sont rejouées sur des fixtures rechargées
   (une exécution de Cypress par fichier, voir §7) ; ne jamais dépendre de l'état laissé
   par un autre fichier.
@@ -237,8 +242,10 @@ de `TODO-PRIORISEE.md`. Ajouter l'entrée au TODO fait partie du même commit qu
 request, les images `prod` et `web` sont construites pour amd64 et arm64 (runners
 natifs), puis `tests/docker/prod-stack-smoke.sh` les teste ; rien n'est publié. Sur
 `main` (tag `edge`) et sur les tags de release `vX.Y.Z` (tags `X.Y.Z`, `X.Y`, `latest`),
-les images testées sont publiées sur `ghcr.io/elefan-grenoble/gestion-compte{,-web}`
-avec une attestation de provenance.
+les images sont ensuite publiées sur `ghcr.io/elefan-grenoble/gestion-compte{,-web}`
+avec une attestation de provenance. L'étape de publication les reconstruit depuis le
+cache du job qui vient de les tester : ce sont normalement les mêmes couches, mais rien
+ne le vérifie si ce cache manque (une couche `apt` ou `npm` pourrait alors différer).
 
 **Couverture.** La branche 8.1 publie la couverture par namespace dans le résumé du job
 et l'artefact `coverage-report` (HTML, Clover, Cobertura, texte). La couverture globale
