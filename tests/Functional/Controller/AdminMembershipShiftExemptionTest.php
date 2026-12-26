@@ -11,6 +11,7 @@ use App\Tests\Support\Builder\BeneficiaryBuilder;
 use App\Tests\Support\Builder\MembershipBuilder;
 use App\Tests\Support\Builder\ShiftBuilder;
 use App\Tests\Support\Builder\UserBuilder;
+use App\Tests\Support\CycleScenarios;
 use App\Tests\Support\ShiftScenarios;
 
 /**
@@ -22,6 +23,7 @@ use App\Tests\Support\ShiftScenarios;
  */
 class AdminMembershipShiftExemptionTest extends FunctionalTestCase
 {
+    use CycleScenarios;
     use ShiftScenarios;
 
     // --- creation ------------------------------------------------------------
@@ -33,8 +35,9 @@ class AdminMembershipShiftExemptionTest extends FunctionalTestCase
         $member = static::aMembership();
         $reason = $this->aReason('Maternity');
         static::logIn($client, $manager);
+        [$start, $end] = static::aCycle($client);
 
-        $this->postNew($client, $member, $reason, '+5 days', '+40 days');
+        $this->postNew($client, $member, $reason, $start, $end);
 
         $this->assertTrue($client->getResponse()->isRedirect('/admin/membershipshiftexemption/'), 'Answered ' . $client->getResponse()->getStatusCode());
         $this->assertSame(["L'exemption de créneau a bien été crée !"], static::flashes($client)['success'] ?? []);
@@ -42,8 +45,8 @@ class AdminMembershipShiftExemptionTest extends FunctionalTestCase
         $this->assertCount(1, $exemptions);
         $this->assertSame($member->getId(), $exemptions[0]->getMembership()->getId());
         $this->assertSame($reason->getId(), $exemptions[0]->getShiftExemption()->getId());
-        $this->assertEquals(new \DateTime('+5 days midnight'), $exemptions[0]->getStart());
-        $this->assertEquals(new \DateTime('+40 days midnight'), $exemptions[0]->getEnd());
+        $this->assertEquals(new \DateTime($start), $exemptions[0]->getStart());
+        $this->assertEquals(new \DateTime($end), $exemptions[0]->getEnd());
         $this->assertSame($manager->getId(), $exemptions[0]->getCreatedBy()->getId());
     }
 
@@ -51,11 +54,12 @@ class AdminMembershipShiftExemptionTest extends FunctionalTestCase
     {
         $client = static::createClient();
         $member = static::aMembership();
-        $this->aShiftBookedBy($member, '+10 days 09:00');
+        [$start, $end] = static::aCycle($client);
+        $this->aShiftBookedBy($member, $start . ' +5 days 09:00');
         $reason = $this->aReason('Travel');
         static::logIn($client, $this->aUserWithRoles('ROLE_USER_MANAGER'));
 
-        $this->postNew($client, $member, $reason, '+5 days', '+40 days');
+        $this->postNew($client, $member, $reason, $start, $end);
 
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         $this->assertStringContainsString('le membre a déjà des créneaux planifiés', $client->getResponse()->getContent());
@@ -66,11 +70,12 @@ class AdminMembershipShiftExemptionTest extends FunctionalTestCase
     {
         $client = static::createClient();
         $member = static::aMembership();
-        $this->aShiftBookedBy($member, '+60 days 09:00');
+        [$start, $end] = static::aCycle($client);
+        $this->aShiftBookedBy($member, $end . ' +5 days 09:00');
         $reason = $this->aReason('Travel');
         static::logIn($client, $this->aUserWithRoles('ROLE_USER_MANAGER'));
 
-        $this->postNew($client, $member, $reason, '+5 days', '+40 days');
+        $this->postNew($client, $member, $reason, $start, $end);
 
         $this->assertTrue($client->getResponse()->isRedirect('/admin/membershipshiftexemption/'));
         $this->assertCount(1, static::entityManager()->getRepository(MembershipShiftExemption::class)->findAll());
