@@ -49,6 +49,7 @@ class EmailTemplateVoter extends Voter
             return true;
         }
 
-        return $this->decisionManager->decide($token, ['ROLE_ADMIN']);
+        // VIEW asked for ROLE_ADMIN too: the same permission keeps the same rights
+        return $this->decisionManager->decide($token, ['mail.template.edit']);
     }
 }

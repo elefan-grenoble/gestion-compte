@@ -24,13 +24,17 @@
                             <i>Dernière modification le {{ emailTemplate.updatedAt | date_fr_full_with_time }} par {{ emailTemplate.updatedBy }}</i>
                         {% endif %}
                     </div>
+                    {% if is_granted('mail.template.edit') %}
                     <div class="card-action">
                         <a href="{{ path("email_template_edit", {'id': emailTemplate.id}) }}"><i class="material-icons left">edit</i>Editer</a>
                     </div>
+                    {% endif %}
                 </div>
             </div>
         {% endfor %}
     </div>
 
+    {% if is_granted('mail.template.create') %}
     <a href="{{ path('email_template_new') }}" class="btn"><i class="material-icons left">add</i>Ajouter un modèle d'email</a>
+    {% endif %}
 {% endblock %}

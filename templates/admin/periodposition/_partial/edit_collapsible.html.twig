@@ -63,7 +63,7 @@
             {% endif %}
         {% endif %}
         {% if not position.shifter %}
-            {% if is_granted("ROLE_ADMIN") %}
+            {% if is_granted('period.delete') %}
                 <div class="row">
                     {{ form_start(position_delete_form) }}
                     {{ form_widget(position_delete_form) }}

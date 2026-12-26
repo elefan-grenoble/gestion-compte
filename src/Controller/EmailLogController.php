@@ -30,7 +30,7 @@ class EmailLogController extends AbstractController
      *
      * @Route("/", name="admin_email_log_index", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('mail.history.view')")
      */
     public function indexAction(Request $request): Response
     {
@@ -75,7 +75,7 @@ class EmailLogController extends AbstractController
      *
      * @Route("/groupe/{batchId}", name="admin_email_log_batch", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('mail.history.view')")
      */
     public function batchAction(Request $request, string $batchId): Response
     {
@@ -108,7 +108,7 @@ class EmailLogController extends AbstractController
      *
      * @Route("/{id}", name="admin_email_log_show", methods={"GET"}, requirements={"id"="\d+"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('mail.history.view')")
      */
     public function showAction(EmailLog $emailLog): Response
     {

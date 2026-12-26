@@ -114,10 +114,12 @@
                 <a href="{{ path("schedule") }}" class="waves-effect waves-light btn teal">
                     <i class="material-icons left">schedule</i>Planning
                 </a>
+                {% if is_granted('period.view') %}
                 <br />
                 <a href="{{ path("period_index") }}" class="waves-effect waves-light btn teal">
                     <i class="material-icons left">date_range</i>Semaine type
                 </a>
+                {% endif %}
                 <br />
                 {% if profile_display_task_list %}
                     <a href="{{ path("tasks_list") }}" class="waves-effect waves-light btn blue-grey">

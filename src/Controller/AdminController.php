@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Entity\Formation;
 use App\Entity\User;
 use App\Service\SearchUserFormHelper;
 use Doctrine\ORM\Tools\Pagination\Paginator;
@@ -25,7 +26,7 @@ use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
  *
  * @Route("admin")
  *
- * @Security("is_granted('ROLE_ADMIN_PANEL')")
+ * @Security("is_granted('admin.access')")
  */
 class AdminController extends AbstractController
 {
@@ -34,7 +35,7 @@ class AdminController extends AbstractController
      *
      * @Route("/", name="admin", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN_PANEL')")
+     * @Security("is_granted('admin.access')")
      */
     public function indexAction(Request $request)
     {
@@ -50,7 +51,7 @@ class AdminController extends AbstractController
      *
      * @Route("/users", name="user_index", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.list')")
      */
     public function usersAction(Request $request, SearchUserFormHelper $formHelper)
     {
@@ -75,14 +76,29 @@ class AdminController extends AbstractController
             $sort = $defaults['sort'];
             $order = $defaults['dir'];
             $currentPage = 1;
-            $qb = $qb->andWhere('m.withdrawn = :withdrawn')
-                ->setParameter('withdrawn', $defaults['withdrawn'] - 1)
-            ;
+            // ?formation=3, or ?formation[]=3&formation[]=5 from the list of permissions
+            $formationIds = array_filter(array_map('intval', (array) ($request->query->all()['formation'] ?? [])));
+            $formations = $formationIds
+                ? $this->getDoctrine()->getManager()->getRepository(Formation::class)->findBy(['id' => $formationIds])
+                : [];
+            if ($formations) {
+                // link from the list of formations: every member with one of these formations, open or closed,
+                // set as if the filters were submitted (the field "withdrawn" has a locked default)
+                $form->submit(['withdrawn' => '', 'formations' => array_map(static function (Formation $formation): string {
+                    return (string) $formation->getId();
+                }, $formations)], false);
+                $formHelper->processSearchFormData($form, $qb);
+            } else {
+                $qb = $qb->andWhere('m.withdrawn = :withdrawn')
+                    ->setParameter('withdrawn', $defaults['withdrawn'] - 1)
+                ;
+            }
         }
         $qb = $qb->orderBy($sort, $order);
 
         // Export CSV
         if ($action == 'csv') {
+            $this->denyAccessUnlessGranted('member.export');
             /* NOTE: Ici on devrait utiliser $qb->getQuery()->iterate() pour réellement streamer les résultats de la requête un par un.
              * Appeler ->getResult() agrège tous les résultats dans la variable $members, qui consomme beaucoup de mémoire (~80Mo pour 400 lignes de CSV)
              * Mais Doctrine n'est pas content avec ->iterate() du fait de la requête, qu'il faudrait retravailler.
