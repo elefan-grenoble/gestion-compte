@@ -32,10 +32,14 @@ class MembershipVoter extends Voter
     private $decisionManager;
     private $container;
 
-    public function __construct(ContainerInterface $container, AccessDecisionManagerInterface $decisionManager)
+    /** @var MembershipEditToken */
+    private $editToken;
+
+    public function __construct(ContainerInterface $container, AccessDecisionManagerInterface $decisionManager, MembershipEditToken $editToken)
     {
         $this->container = $container;
         $this->decisionManager = $decisionManager;
+        $this->editToken = $editToken;
     }
 
     protected function supports($attribute, $subject)
@@ -157,9 +161,9 @@ class MembershipVoter extends Voter
             return true;
         }
 
-        $session = $this->container->get('request_stack')->getCurrentRequest()->getSession();
-        $token = $this->container->get('request_stack')->getCurrentRequest()->get('token');
-        if ($token && $token == $subject->getTmpToken($session->get('token_key') . $user->getUsername())) {
+        // a membership opened through /member/edit: the token is only valid in the session that opened it
+        $request = $this->container->get('request_stack')->getCurrentRequest();
+        if (null !== $request && $user instanceof User && $this->editToken->isValid($subject, $user, $request->get('token'))) {
             return true;
         }
 

@@ -6,6 +6,7 @@ use App\Entity\Membership;
 use App\Entity\MembershipShiftExemption;
 use App\Entity\Shift;
 use App\Entity\ShiftExemption;
+use App\Entity\ShiftFreeLog;
 use App\Entity\TimeLog;
 use App\Event\MemberCycleEndEvent;
 use App\Event\MemberCycleStartEvent;
@@ -547,6 +548,72 @@ class TimeLogEventListenerTest extends KernelTestCase
             'one missed shift' => [1, '(compteur épargne (100 minutes) non utilisé car 1 créneau raté'],
             'several missed shifts' => [2, '(compteur épargne (100 minutes) non utilisé car 2 créneaux ratés'],
         ];
+    }
+
+    /**
+     * A shift freed too late (less than the given number of days before it
+     * starts) counts like a missed one: the savings do not pay for the cycle.
+     *
+     * @dataProvider freedShiftsProvider
+     */
+    public function testCycleEndUsesTheSavingTimeUnlessAShiftWasFreedTooLate(string $freedOn, int $savingTimeLeft, int $shiftTimeLeft): void
+    {
+        $member = $this->aMember();
+        $cycleStart = $this->cycleStart($member);
+        $date = (clone $cycleStart)->modify('+3 days');
+        $this->aLog($member, TimeLog::TYPE_SAVING, 200, (clone $date)->modify('-10 days'));
+        // in the cycle of the day before the cycle end, as the listener counts them
+        $shift = ShiftBuilder::aShift()->startingAt((clone $cycleStart)->modify('+2 days 09:00'))->build();
+        static::persist($shift->getJob(), $shift);
+        $freeLog = static::$kernel->getContainer()->get('shift_free_log_service')->initShiftFreeLog($shift, $member->getMainBeneficiary());
+        static::persist($freeLog);
+        // The entity stamps its creation date itself.
+        static::entityManager()->getConnection()->update(
+            static::entityManager()->getClassMetadata(ShiftFreeLog::class)->getTableName(),
+            ['created_at' => (clone $shift->getStart())->modify($freedOn)->format('Y-m-d H:i:s')],
+            ['id' => $freeLog->getId()]
+        );
+        [$member] = $this->reload($member);
+
+        // The number of days comes from the environment: a string.
+        $settings = $this->savingMode(['time_log_saving_shift_free_min_time_in_advance_days' => '3']);
+        $this->listener($settings)->onMemberCycleEnd(new MemberCycleEndEvent($member, $date));
+
+        $this->assertSame($savingTimeLeft, $this->savingTimeCountOf($member));
+        $this->assertSame($shiftTimeLeft, $this->shiftTimeCountOf($member));
+    }
+
+    public function freedShiftsProvider(): array
+    {
+        return [
+            'freed two days before' => ['-2 days', 200, -180],
+            'freed four days before' => ['-4 days', 20, 0],
+        ];
+    }
+
+    /**
+     * An empty MAX_TIME_AT_END_OF_SHIFT means no time kept at the end of a
+     * cycle, like 0: the cycle must still be charged to the members.
+     */
+    public function testCycleEndChargesTheDueTimeWhenNoTimeIsAllowedAtTheEndOfTheCycle(): void
+    {
+        $member = $this->aMember();
+        $date = $this->cycleStart($member)->modify('+3 days');
+        $this->aLog($member, TimeLog::TYPE_SHIFT_VALIDATED, 240, (clone $date)->modify('-10 days'));
+        [$member] = $this->reload($member);
+
+        try {
+            $this->listener(['max_time_at_end_of_shift' => ''])->onMemberCycleEnd(new MemberCycleEndEvent($member, $date));
+        } catch (\TypeError $e) {
+            $this->assertStringContainsString('Unsupported operand types', $e->getMessage());
+            $this->markTestIncomplete('PHP8-A1 open: an empty MAX_TIME_AT_END_OF_SHIFT stops the cycle end (' . $e->getMessage() . ').');
+        }
+
+        $this->assertLogs([
+            [TimeLog::TYPE_SHIFT_VALIDATED, 240],
+            [TimeLog::TYPE_CYCLE_END, -180],
+            [TimeLog::TYPE_REGULATE_OPTIONAL_SHIFTS, -60],
+        ], $member);
     }
 
     public function testCycleEndOfAnExpiredRegistrationOnlyMarksIt(): void

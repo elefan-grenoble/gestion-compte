@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libfreetype6-dev \
     libjpeg-dev \
+    libicu-dev \
     netcat
 
 RUN curl -1sLf 'https://dl.cloudsmith.io/public/symfony/stable/setup.deb.sh' | bash
@@ -36,7 +37,7 @@ COPY --from=composer:2.2 /usr/bin/composer /usr/bin/composer
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg
 
 # Installation des extensions nécessaires
-RUN docker-php-ext-install -j$(nproc) pdo_mysql pcntl gd
+RUN docker-php-ext-install -j$(nproc) pdo_mysql pcntl gd intl
 
 # install xdebug
 RUN pecl install xdebug-3.1.5 \

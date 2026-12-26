@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\Membership;
 use App\Entity\TimeLog;
 use App\Form\TimeLogType;
+use App\Security\MembershipEditToken;
 use App\Service\TimeLogService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,8 +22,12 @@ class TimeLogController extends AbstractController
 {
     private $forbid_own_timelog_new_admin;
 
-    public function __construct(bool $forbid_own_timelog_new_admin)
+    /** @var MembershipEditToken */
+    private $editToken;
+
+    public function __construct(bool $forbid_own_timelog_new_admin, MembershipEditToken $editToken)
     {
+        $this->editToken = $editToken;
         $this->forbid_own_timelog_new_admin = $forbid_own_timelog_new_admin;
     }
 
@@ -103,6 +108,13 @@ class TimeLogController extends AbstractController
             return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber()]);
         }
 
-        return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber(), 'token' => $member->getTmpToken($this->get('request_stack')->getCurrentRequest()->getSession()->get('token_key') . $this->getUser()->getUsername())]);
+        $token = $this->editToken->generate($member, $this->getUser());
+        if (null === $token && !$this->isGranted('view', $member)) {
+            // no token without a session key: ROLE_SHIFT_MANAGER records a time log without the right
+            // to view the membership, and goes where the flash messages can be read
+            return $this->redirectToRoute('homepage');
+        }
+
+        return $this->redirectToRoute('member_show', ['member_number' => $member->getMemberNumber(), 'token' => $token]);
     }
 }

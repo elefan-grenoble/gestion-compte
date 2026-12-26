@@ -2,6 +2,7 @@
 
 namespace App\EventListener;
 
+use App\Helper\FrenchDate;
 use App\Event\AnonymousBeneficiaryCreatedEvent;
 use App\Event\AnonymousBeneficiaryRecallEvent;
 use App\Event\BeneficiaryAddEvent;
@@ -274,7 +275,7 @@ class EmailingEventListener
 
         $d = date_diff(new \DateTime('now'), $shift->getStart())->format('%a');
 
-        $emailObject = '[ESPACE MEMBRES] Reprends ton créneau du ' . strftime('%e %B', $formerShift->getStart()->getTimestamp()) . ' dans ' . $d . ' jours';
+        $emailObject = '[ESPACE MEMBRES] Reprends ton créneau du ' . FrenchDate::format($formerShift->getStart(), 'd MMMM') . ' dans ' . $d . ' jours';
         $emailTo = $beneficiary->getEmail();
 
         $router = $this->container->get('router');
@@ -483,7 +484,7 @@ class EmailingEventListener
         $recipients = $event->getRecipients();
 
         if ($alerts && $recipients) {
-            $emailObject = '[ALERTE CRENEAUX] ' . strftime('%A %e %B', $date->getTimestamp());
+            $emailObject = '[ALERTE CRENEAUX] ' . FrenchDate::format($date, 'EEEE d MMMM');
             $emailTo = $recipients;
 
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($event->getTemplate());

@@ -3061,12 +3061,6 @@ parameters:
 			path: src/Entity/Beneficiary.php
 
 		-
-			message: '#^Property App\\Entity\\Beneficiary\:\:\$periodPositions is never written, only read\.$#'
-			identifier: property.onlyRead
-			count: 1
-			path: src/Entity/Beneficiary.php
-
-		-
 			message: '#^Property App\\Entity\\Beneficiary\:\:\$received_proxies has no type specified\.$#'
 			identifier: missingType.property
 			count: 1
@@ -3751,18 +3745,6 @@ parameters:
 			path: src/Entity/Membership.php
 
 		-
-			message: '#^Method App\\Entity\\Membership\:\:getTmpToken\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Entity/Membership.php
-
-		-
-			message: '#^Method App\\Entity\\Membership\:\:getTmpToken\(\) has parameter \$key with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Entity/Membership.php
-
-		-
 			message: '#^Method App\\Entity\\Membership\:\:getWithdrawn\(\) should return bool but returns DateTime\.$#'
 			identifier: return.type
 			count: 1
@@ -4009,12 +3991,6 @@ parameters:
 			path: src/Entity/Note.php
 
 		-
-			message: '#^Method App\\Entity\\OpeningHour\:\:getDayOfWeekString\(\) should return int but returns string\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Entity/OpeningHour.php
-
-		-
 			message: '#^Method App\\Entity\\OpeningHour\:\:isStartBeforeEnd\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -4129,12 +4105,6 @@ parameters:
 			path: src/Entity/OpeningHourKind.php
 
 		-
-			message: '#^Method App\\Entity\\Period\:\:getDayOfWeekString\(\) should return int but returns string\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Entity/Period.php
-
-		-
 			message: '#^Method App\\Entity\\Period\:\:getGroupedPositionsPerWeekCycle\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -4196,12 +4166,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$p of method Doctrine\\Common\\Collections\\Collection\<\(int\|string\),mixed\>\:\:filter\(\) expects Closure\(mixed, int\|string\)\: bool, Closure\(App\\Entity\\PeriodPosition\)\: App\\Entity\\Beneficiary given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Entity/Period.php
-
-		-
-			message: '#^Parameter \#1 \$str of function ucfirst expects string, int given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Entity/Period.php

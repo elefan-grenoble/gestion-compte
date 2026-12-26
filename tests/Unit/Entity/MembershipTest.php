@@ -475,40 +475,6 @@ class MembershipTest extends TestCase
         $this->assertSame($first, $membership->getCreatedAt());
     }
 
-    // ── TmpToken ─────────────────────────────────────────────────────
-
-    public function testGetTmpTokenIsDeterministic(): void
-    {
-        $membership = $this->createMembership();
-
-        // Use reflection to set the id
-        $reflection = new \ReflectionClass($membership);
-        $idProperty = $reflection->getProperty('id');
-        $idProperty->setAccessible(true);
-        $idProperty->setValue($membership, 1);
-
-        $token1 = $membership->getTmpToken('secret');
-        $token2 = $membership->getTmpToken('secret');
-
-        $this->assertSame($token1, $token2);
-        $this->assertSame(32, strlen($token1)); // md5 hash length
-    }
-
-    public function testGetTmpTokenDifferentKeysProduceDifferentTokens(): void
-    {
-        $membership = $this->createMembership();
-
-        $reflection = new \ReflectionClass($membership);
-        $idProperty = $reflection->getProperty('id');
-        $idProperty->setAccessible(true);
-        $idProperty->setValue($membership, 1);
-
-        $token1 = $membership->getTmpToken('key1');
-        $token2 = $membership->getTmpToken('key2');
-
-        $this->assertNotSame($token1, $token2);
-    }
-
     // ── Shift exemptions ─────────────────────────────────────────────
 
     public function testIsCurrentlyExemptedFromShiftsTrue(): void

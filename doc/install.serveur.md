@@ -11,6 +11,7 @@
 * php-mysql (ou php-pdo_mysql)
 * php-xml
 * php-gd
+* php-intl (dates en français)
 
 ## Installation
 
@@ -85,6 +86,8 @@ location ^~ /uploads/ {
 }
 ```
 
+Le `server` de l'application ne doit répondre qu'à son domaine (`server_name membres.macoop.fr;`). S'il est le serveur par défaut de son port (le seul, ou le premier déclaré), nginx lui transmet aussi les requêtes adressées à n'importe quel autre nom. L'application les refuse (`400`) quand `TRUSTED_HOSTS` est réglé dans `.env`, ou quand le nom est mal formé. Pour qu'elles n'atteignent même pas PHP, ajouter un `server` par défaut qui ferme la connexion, en suivant les précautions de [Derrière un proxy existant](install.serveur.docker.md#derrière-un-proxy-existant) (guide Docker, mais la configuration nginx est la même).
+
 ### Sécurité PHP (CVE-2026-109618 / CVE-2026-109619)
 
 Ces deux failles permettent une exécution de code à distance sans authentification, avant même que l'application ne s'exécute. Versions corrigées : 8.2.35, 8.3.36, 8.4.27 et 8.5.12. Les branches en fin de vie (8.1 et antérieures, dont 7.4) ne recevront pas de version corrigée : l'équipe sécurité PHP n'a publié pour 7.4, 8.0 et 8.1 qu'un correctif source à recompiler.
@@ -132,23 +135,23 @@ Références : [GHSA-w8hw-w9fx-j79w](https://github.com/php/php-src/security/adv
 55 5 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:generate $(date -d "+27 days" +\%Y-\%m-\%d)
 
 # free pre-booked shifts
-55 5 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:shift:free $(date -d "+21 days" +\%Y-\%m-\%d)
+55 5 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:free $(date -d "+21 days" +\%Y-\%m-\%d)
 
 # send reminder 2 days before shift
-0 6 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:shift:reminder $(date -d "+2 days" +\%Y-\%m-\%d)
+0 6 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:reminder $(date -d "+2 days" +\%Y-\%m-\%d)
 
 # execute routine for cycle_end/cycle_start, everyday
-5 6 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:user:cycle_start
+5 6 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:user:cycle_start
 
 # send alert on shifts booking (low)
-0 10 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:shift:send_alerts $(date -d "+2 days" +\%Y-\%m-\%d) 1
+0 10 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:shift:send_alerts $(date -d "+2 days" +\%Y-\%m-\%d) 1
 
 # send a reminder mail to the user who generate the last code but did not validate the change.
-45 21 * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:code:verify_change --last_run 24
+45 21 * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:code:verify_change --last_run 24
 
 # send the mails written by an admin in the background (page "Envoyer un mail")
 # until this line runs, those mails are sent during the request, as before
-* * * * * php YOUR_INSTALL_DIR_ABSOLUT_PATH/bin/console app:mail:send-pending
+* * * * * php YOUR_INSTALL_DIR_ABSOLUTE_PATH/bin/console app:mail:send-pending
 ```
 
 ## Mise en route
