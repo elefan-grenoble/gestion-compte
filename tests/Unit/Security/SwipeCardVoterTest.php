@@ -30,8 +30,10 @@ class SwipeCardVoterTest extends TestCase
     public function testAMemberMayPairABadgeOnlyWhenHeHasNoActiveBadge(array $badges, bool $mayPair): void
     {
         $member = $this->aMemberWithBadges($badges);
+        $card = new SwipeCard();
+        $card->setBeneficiary($member->getBeneficiary());
 
-        $vote = $this->vote($member, SwipeCardVoter::PAIR, new SwipeCard());
+        $vote = $this->vote($member, SwipeCardVoter::PAIR, $card);
 
         $this->assertSame($mayPair ? VoterInterface::ACCESS_GRANTED : VoterInterface::ACCESS_DENIED, $vote);
     }
