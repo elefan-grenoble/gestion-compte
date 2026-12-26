@@ -113,6 +113,12 @@ class SwipeCardVoter extends Voter
 
     private function canPair(SwipeCard $swipeCard, User $user)
     {
+        // a member pairs a badge with their own account only: the badge logs
+        // its holder in, with the holder's roles
+        if (null === $swipeCard->getBeneficiary() || !$this->own($swipeCard, $user)) {
+            return false;
+        }
+
         if ($user->getBeneficiary()->getSwipeCards()->count() === 0) {
             return true;
         }

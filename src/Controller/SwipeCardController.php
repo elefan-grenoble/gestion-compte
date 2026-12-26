@@ -92,12 +92,24 @@ class SwipeCardController extends AbstractController
             return $this->redirectToRoute('homepage');
         }
         $em = $this->getDoctrine()->getManager();
-        $this->denyAccessUnlessGranted(SwipeCardVoter::PAIR, new SwipeCardEntity());
         $current_user = $this->get('security.token_storage')->getToken()->getUser();
 
         $referer = $request->headers->get('referer');
         $code = $request->get('code');
         $beneficiaryId = $request->get('beneficiary');
+
+        // get beneficiary
+        /** @var null|Beneficiary $beneficiary */
+        $beneficiary = $beneficiaryId ? $em->getRepository(Beneficiary::class)->find($beneficiaryId) : null;
+        if (!$beneficiary) {
+            throw $this->createNotFoundException('Bénéficiaire introuvable');
+        }
+
+        // the badge logs its holder in (swipe_in): the voter is asked about
+        // the beneficiary the form names, not about a blank card
+        $requestedCard = new SwipeCardEntity();
+        $requestedCard->setBeneficiary($beneficiary);
+        $this->denyAccessUnlessGranted(SwipeCardVoter::PAIR, $requestedCard);
 
         // verify code
         if (!SwipeCardEntity::checkEAN13($code)) {
@@ -111,10 +123,6 @@ class SwipeCardController extends AbstractController
 
             return new RedirectResponse($referer);
         }
-
-        // get beneficiary
-        /** @var null|Beneficiary $beneficiary */
-        $beneficiary = $em->getRepository(Beneficiary::class)->find($beneficiaryId);
 
         // beneficiary should have 0 enabled cards
         $beneficiaryCards = $beneficiary->getEnabledSwipeCards();
