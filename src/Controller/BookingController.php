@@ -375,7 +375,7 @@ class BookingController extends AbstractController
      *
      * @Route("/admin", name="booking_admin", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.admin.view')")
      */
     public function adminAction(Request $request, ShiftService $shift_service): Response
     {
@@ -397,7 +397,7 @@ class BookingController extends AbstractController
     /**
      * @Route("/admin/bucket/{id}/show", name="admin_bucket_show", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.admin.view')")
      */
     public function showBucketForAdminAction(Request $request, Shift $bucket): Response
     {
@@ -435,7 +435,7 @@ class BookingController extends AbstractController
      *
      * @Route("/bucket/{id}/edit", name="bucket_edit", methods={"GET", "POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.edit')")
      */
     public function editBucketAction(Request $request, Shift $shift)
     {
@@ -477,7 +477,7 @@ class BookingController extends AbstractController
      *
      * @Route("/bucket/{id}/lock", name="bucket_lock_unlock", methods={"POST"})
      *
-     * @Security("is_granted('ROLE_SHIFT_MANAGER')")
+     * @Security("is_granted('shift.edit')")
      */
     public function lockUnlockBucketAction(Request $request, Shift $shift, ShiftService $shift_service)
     {
@@ -537,7 +537,7 @@ class BookingController extends AbstractController
      *
      * @Route("/bucket/{id}", name="bucket_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('shift.delete')")
      */
     public function deleteBucketAction(Request $request, Shift $bucket, EventDispatcherInterface $event_dispatcher)
     {

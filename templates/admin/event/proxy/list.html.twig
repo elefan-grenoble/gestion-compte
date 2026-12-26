@@ -39,7 +39,7 @@
                 <th>De</th>
                 <th>Porté par</th>
                 <th>Date</th>
-                {% if is_granted("ROLE_SUPER_ADMIN") %}
+                {% if is_granted('event.proxy.edit') %}
                     <th>Actions</th>
                 {% endif %}
             </tr>
@@ -72,7 +72,7 @@
                     <td title="{{ proxy.createdAt | date_fr_with_time }}">
                         {{ proxy.createdAt | date_fr }}
                     </td>
-                    {% if is_granted("ROLE_SUPER_ADMIN") %}
+                    {% if is_granted('event.proxy.edit') %}
                         <td>
                             <a href="{{ path("admin_event_proxy_edit",{'id':proxy.event.id, 'proxy':proxy.id}) }}"><i class="material-icons">edit</i>Editer</a>
                         </td>

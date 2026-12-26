@@ -38,7 +38,7 @@ class AmbassadorController extends AbstractController
      *
      * @Route("/noregistration", name="ambassador_noregistration_list", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.lateness.view')")
      *
      * @param Request $request , searchuserformhelper $formhelper
      *
@@ -93,7 +93,7 @@ class AmbassadorController extends AbstractController
      *
      * @Route("/lateregistration", name="ambassador_lateregistration_list", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_VIEWER')")
+     * @Security("is_granted('member.lateness.view')")
      *
      * @param Request $request , searchuserformhelper $formhelper
      *
@@ -158,7 +158,7 @@ class AmbassadorController extends AbstractController
      *
      * @Route("/shifttimelog", name="ambassador_shifttimelog_list", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.followup.view')")
      *
      * @param Request $request , searchuserformhelper $formhelper
      *
@@ -255,7 +255,7 @@ class AmbassadorController extends AbstractController
      *
      * @Route("/beneficiary_fixe_without_periodposition", name="ambassador_beneficiary_fixe_without_periodposition_list", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.followup.view')")
      *
      * @param Request $request , searchuserformhelper $formhelper
      *

@@ -71,7 +71,7 @@ class CodeVoter extends Voter
         switch ($attribute) {
             case self::VIEW:
             case self::CLOSE:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+                if ($this->decisionManager->decide($token, ['code.edit'])) {
                     return true;
                 }
 
@@ -81,7 +81,7 @@ class CodeVoter extends Voter
                 if (!$this->container->getParameter('code_generation_enabled')) {
                     return false;
                 }
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+                if ($this->decisionManager->decide($token, ['code.edit'])) {
                     return true;
                 }
 
@@ -89,7 +89,7 @@ class CodeVoter extends Voter
 
             case self::OPEN:
             case self::EDIT:
-                if ($this->decisionManager->decide($token, ['ROLE_ADMIN'])) {
+                if ($this->decisionManager->decide($token, ['code.edit'])) {
                     return true;
                 }
 

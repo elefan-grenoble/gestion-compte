@@ -14,7 +14,7 @@
                 {% endif %}
                 {% if from_admin %}
                     <th>Auteur</th>
-                    {% if is_granted("ROLE_ADMIN") %}
+                    {% if is_granted('member.history.view') %}
                         <th>Route</th>
                     {% endif %}
                 {% endif %}
@@ -52,7 +52,7 @@
                                 {{ shiftFreeLog.createdBy }}
                             {% endif %}
                         </td>
-                        {% if is_granted("ROLE_ADMIN") %}
+                        {% if is_granted('member.history.view') %}
                             <td>{{ shiftFreeLog.requestRoute }}</td>
                         {% endif %}
                     {% endif %}

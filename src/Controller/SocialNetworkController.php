@@ -22,7 +22,7 @@ class SocialNetworkController extends AbstractController
      *
      * @Route("/", name="admin_socialnetwork_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('social_network.edit')")
      */
     public function listAction(Request $request)
     {
@@ -39,7 +39,7 @@ class SocialNetworkController extends AbstractController
      *
      * @Route("/new", name="admin_socialnetwork_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('social_network.edit')")
      */
     public function newAction(Request $request)
     {
@@ -69,7 +69,7 @@ class SocialNetworkController extends AbstractController
      *
      * @Route("/edit/{id}", name="admin_socialnetwork_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('social_network.edit')")
      */
     public function editAction(Request $request, SocialNetwork $socialNetwork)
     {

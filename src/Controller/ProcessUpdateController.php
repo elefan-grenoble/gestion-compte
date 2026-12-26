@@ -86,7 +86,7 @@ class ProcessUpdateController extends AbstractController
      *
      * @Route("/new", name="process_update_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('process_update.edit')")
      */
     public function newAction(Request $request)
     {
@@ -118,7 +118,7 @@ class ProcessUpdateController extends AbstractController
      *
      * @Route("/{id}/edit", name="process_update_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('process_update.edit')")
      */
     public function editAction(Request $request, ProcessUpdate $processUpdate)
     {

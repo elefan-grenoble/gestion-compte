@@ -19,7 +19,7 @@
 </button>
 {{ form_end(form) }}
 
-{% if is_granted("ROLE_ADMIN") %}
+{% if is_granted('opening_hours.edit') %}
     {{ form_start(delete_form) }}
     {{ form_widget(delete_form) }}
     <button type="submit" class="btn waves-effect waves-light red" onclick="return confirm('Etes-vous sûr ?!');">
