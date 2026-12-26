@@ -2,10 +2,10 @@
 
 namespace App\Tests\Unit\Service;
 
+use App\Mail\AutomaticMailer;
 use App\Service\MailerService;
 use Doctrine\ORM\EntityManager;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Routing\Router;
 
 /**
@@ -16,14 +16,13 @@ class MailerServiceTest extends TestCase
     private function createService(string $baseDomain = 'yourcoop.local', array $sendableEmails = []): MailerService
     {
         return new MailerService(
-            $this->createMock(MailerInterface::class),
+            $this->createMock(AutomaticMailer::class),
             $baseDomain,
             ['address' => 'membres@yourcoop.local', 'from_name' => 'Membres'],
             'My Coop',
             $sendableEmails,
             $this->createMock(EntityManager::class),
-            $this->createMock(Router::class),
-            new \stdClass()
+            $this->createMock(Router::class)
         );
     }
 

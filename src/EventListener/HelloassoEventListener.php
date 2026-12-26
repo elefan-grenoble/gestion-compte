@@ -7,9 +7,9 @@ use App\Entity\Registration;
 use App\Entity\User;
 use App\Event\HelloassoEvent;
 use App\Helper\SwipeCard;
+use App\Mail\AutomaticMailer;
 use Doctrine\ORM\EntityManager;
 use Symfony\Component\DependencyInjection\Container;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -18,16 +18,18 @@ class HelloassoEventListener
 {
     protected $em;
     protected $container;
-    protected $mailer;
+
+    /** @var AutomaticMailer */
+    protected $automaticMailer;
     protected $member_email;
     private SwipeCard $swipeCardHelper;
 
-    public function __construct(EntityManager $entityManager, Container $container, MailerInterface $mailer, SwipeCard $swipeCardHelper)
+    public function __construct(EntityManager $entityManager, Container $container, AutomaticMailer $automaticMailer, SwipeCard $swipeCardHelper)
     {
         $this->swipeCardHelper = $swipeCardHelper;
         $this->em = $entityManager;
         $this->container = $container;
-        $this->mailer = $mailer;
+        $this->automaticMailer = $automaticMailer;
         $this->member_email = $this->container->getParameter('emails.member');
     }
 
@@ -47,19 +49,14 @@ class HelloassoEventListener
                 ->subject('Merci ' . $payment->getPayerFirstName() . ', mais qui es-tu ?')
                 ->from(new Address($this->member_email['address'], $this->member_email['from_name']))
                 ->to($payment->getEmail())
-                ->html(
-                    $this->renderView(
-                        'emails/helloasso_wrong_email.html.twig',
-                        [
-                            'firstname' => $payment->getPayerFirstName(),
-                            'email' => $payment->getEmail(),
-                            'project_name' => $this->container->getParameter('project_name'),
-                            'url' => $url,
-                        ]
-                    )
-                )
             ;
-            $this->mailer->send($needInfo);
+
+            $this->automaticMailer->send('helloasso-unknown-payer', $needInfo, [
+                'firstname' => $payment->getPayerFirstName(),
+                'email' => $payment->getEmail(),
+                'project_name' => $this->container->getParameter('project_name'),
+                'url' => $url,
+            ]);
             // throw new \LogicException('user not found');
         }
     }
@@ -71,29 +68,6 @@ class HelloassoEventListener
         if ($user) {
             $this->linkPaymentToUser($user, $payment);
         }
-    }
-
-    /**
-     * Returns a rendered view.
-     *
-     * @param string $view       The view name
-     * @param array  $parameters An array of parameters to pass to the view
-     *
-     * @return string The rendered view
-     *
-     * @throws \Exception
-     */
-    protected function renderView($view, array $parameters = [])
-    {
-        if ($this->container->has('templating')) {
-            return $this->container->get('templating')->render($view, $parameters);
-        }
-
-        if (!$this->container->has('twig')) {
-            throw new \LogicException('You can not use the "renderView" method if the Templating Component or the Twig Bundle are not available.');
-        }
-
-        return $this->container->get('twig')->render($view, $parameters);
     }
 
     protected function linkPaymentToUser(User $user, HelloassoPayment $payment)

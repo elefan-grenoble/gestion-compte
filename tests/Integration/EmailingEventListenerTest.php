@@ -3,6 +3,7 @@
 namespace App\Tests\Integration;
 
 use App\Entity\AnonymousBeneficiary;
+use App\Entity\AutomaticMailSetting;
 use App\Entity\Beneficiary;
 use App\Entity\Code;
 use App\Entity\DynamicContent;
@@ -27,6 +28,7 @@ use App\Event\ShiftReminderEvent;
 use App\Event\ShiftReservedEvent;
 use App\EventListener\EmailingEventListener;
 use App\Helper\SwipeCard;
+use App\Mail\AutomaticMailer;
 use App\Tests\Support\Builder\BeneficiaryBuilder;
 use App\Tests\Support\Builder\MembershipBuilder;
 use App\Tests\Support\Builder\ShiftBuilder;
@@ -554,6 +556,18 @@ class EmailingEventListenerTest extends KernelTestCase
         $this->assertEmailHtmlBodyContains($this->theOnlyEmail(), '/member/new?code=');
     }
 
+    /**
+     * The settings of the admin apply to the mails of the listener.
+     */
+    public function testAMailDisabledInTheAdminDoesNotLeave(): void
+    {
+        $this->persist((new AutomaticMailSetting('pre-membership-invite'))->setEnabled(false));
+
+        $this->listener()->onAnonymousBeneficiaryCreated(new AnonymousBeneficiaryCreatedEvent($this->anAnonymousBeneficiary('newcomer@example.org')));
+
+        $this->assertEmailCount(0);
+    }
+
     // ---------------------------------------------------------------------
     // helpers
     // ---------------------------------------------------------------------
@@ -564,7 +578,7 @@ class EmailingEventListenerTest extends KernelTestCase
             static::entityManager(),
             new Logger('test', [new NullHandler()]),
             static::$kernel->getContainer(),
-            static::$container->get('mailer.mailer'),
+            static::$container->get(AutomaticMailer::class),
             $copyToAdmin,
             static::$container->get(SwipeCard::class)
         );

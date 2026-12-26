@@ -4,6 +4,7 @@
 
 namespace App\Command;
 
+use App\Mail\AutomaticMailer;
 use App\Helper\SwipeCard;
 use App\Security\CodeVoter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -12,7 +13,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -21,14 +21,14 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use App\Entity\Code;
-use Twig\Environment;
 
 class VerifyCodeChangeCommand extends Command
 {
     private $em;
     private $params;
-    private $twig;
-    private $mailer;
+
+    /** @var AutomaticMailer */
+    private $automaticMailer;
     private $token_storage;
     private $authorization_checker;
     private $router;
@@ -37,8 +37,7 @@ class VerifyCodeChangeCommand extends Command
     public function __construct(
         EntityManagerInterface $em,
         ContainerBagInterface $params,
-        Environment $twig,
-        MailerInterface $mailer,
+        AutomaticMailer $automaticMailer,
         TokenStorageInterface $token_storage,
         AuthorizationCheckerInterface $authorization_checker,
         RouterInterface $router,
@@ -46,8 +45,7 @@ class VerifyCodeChangeCommand extends Command
     ) {
         $this->em = $em;
         $this->params = $params;
-        $this->twig = $twig;
-        $this->mailer = $mailer;
+        $this->automaticMailer = $automaticMailer;
         $this->token_storage = $token_storage;
         $this->authorization_checker = $authorization_checker;
         $this->router = $router;
@@ -109,15 +107,9 @@ class VerifyCodeChangeCommand extends Command
                         ->subject('[ESPACE MEMBRES] As tu réussi à changer le code du boîtier ?')
                         ->from(new Address($shiftEmail['address'], $shiftEmail['from_name']))
                         ->to($last->getRegistrar()->getEmail())
-                        ->html(
-                            $this->twig->render(
-                                'emails/code_need_change_confirmation.html.twig',
-                                ['code' => $last, 'changeCodeUrl' => $code_change_done_url]
-                            )
-                        )
                     ;
-                    $this->mailer->send($reminder);
-                    $message = 'email envoyé';
+                    $sent = $this->automaticMailer->send('code-change-check', $reminder, ['code' => $last, 'changeCodeUrl' => $code_change_done_url]);
+                    $message = $sent ? 'email envoyé' : 'mail désactivé dans l\'administration, non envoyé';
                     $output->writeln('<fg=cyan;>>>></><fg=green;> ' . $message . ' </>');
                 } else {
                     $output->writeln('<fg=magenta;>codes that are still open are not visible for this user</>');

@@ -4,13 +4,13 @@
 
 namespace App\Command;
 
+use App\Mail\AutomaticMailer;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use App\Entity\DynamicContent;
@@ -22,18 +22,20 @@ class AmbassadorShiftTimeLogCommand extends Command
     private $em;
     private $params;
     private $twig;
-    private $mailer;
+
+    /** @var AutomaticMailer */
+    private $automaticMailer;
 
     public function __construct(
         EntityManagerInterface $em,
         ContainerBagInterface $params,
         Environment $twig,
-        MailerInterface $mailer
+        AutomaticMailer $automaticMailer
     ) {
         $this->em = $em;
         $this->params = $params;
         $this->twig = $twig;
-        $this->mailer = $mailer;
+        $this->automaticMailer = $automaticMailer;
 
         parent::__construct();
     }
@@ -80,25 +82,19 @@ class AmbassadorShiftTimeLogCommand extends Command
 
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($template);
 
-            if ($dynamicContent) {
-                $template = $this->twig->createTemplate($dynamicContent->getContent());
-            } else {
-                $template = 'emails/shift_late_alerts_default.html.twig';
-            }
+            // the editable text (Contenus) of the alert, if the coop wrote one
+            $template = $dynamicContent ? $this->twig->createTemplate($dynamicContent->getContent()) : null;
 
             $email = (new Email())
                 ->subject($subject)
                 ->from(new Address($shiftEmail['address'], $shiftEmail['from_name']))
                 ->to(...$recipients)
-                ->html(
-                    $this->twig->render(
-                        $template,
-                        ['membership_late_alerts' => $alerts]
-                    )
-                )
             ;
-            $this->mailer->send($email);
-            $output->writeln('<fg=cyan;>Email(s) sent</>');
+            if ($this->automaticMailer->send('shift-late-alerts', $email, ['membership_late_alerts' => $alerts], $template)) {
+                $output->writeln('<fg=cyan;>Email(s) sent</>');
+            } else {
+                $output->writeln('<fg=yellow;>Mail disabled in the admin, not sent</>');
+            }
         }
     }
 }

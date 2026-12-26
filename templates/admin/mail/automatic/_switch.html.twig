@@ -1,0 +1,17 @@
+{# The switch that sends a mail or not; "back" is the page to come back to (index or show). #}
+{% if mail.mandatory %}
+    <i class="material-icons grey-text text-darken-1" style="vertical-align: middle;" title="Toujours envoyé : sans lui, un membre resterait bloqué." aria-label="Toujours envoyé">lock</i>
+{% else %}
+    <form action="{{ path('admin_automatic_mail_toggle', {code: mail.code}) }}" method="post" class="automatic-mail-switch" style="display: inline-block;">
+        <input type="hidden" name="_token" value="{{ csrf_token('automatic_mail_toggle') }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        <input type="hidden" name="enabled" value="{{ enabled ? 0 : 1 }}">
+        <div class="switch" style="white-space: nowrap;">
+            <label title="{{ enabled ? 'Envoyé' : 'Désactivé' }}">
+                <input type="checkbox" {% if enabled %}checked="checked"{% endif %} onchange="this.form.submit();" aria-label="Envoyer le mail « {{ mail.label }} »">
+                <span class="lever" style="margin: 0;"></span>
+            </label>
+        </div>
+        <noscript><button type="submit" class="btn-flat btn-small">{{ enabled ? 'Désactiver' : 'Activer' }}</button></noscript>
+    </form>
+{% endif %}

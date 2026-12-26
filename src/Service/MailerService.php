@@ -2,12 +2,12 @@
 
 namespace App\Service;
 
+use App\Mail\AutomaticMailer;
 use Doctrine\ORM\EntityManager;
 use FOS\UserBundle\Mailer\MailerInterface as FOSMailerInterface;
 use FOS\UserBundle\Model\UserInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Router;
 use App\Entity\DynamicContent;
@@ -19,28 +19,27 @@ class MailerService implements FOSMailerInterface
     private $project_name;
     private $sendableEmails;
     private $entity_manager;
-    private $mailer;
+
+    /** @var AutomaticMailer */
+    private $automaticMailer;
     private $router;
-    private $templating;
 
     public function __construct(
-        MailerInterface $mailer,
+        AutomaticMailer $automaticMailer,
         string $baseDomain,
         array $memberEmail,
         string $project_name,
         array $sendableEmails,
         EntityManager $entity_manager,
-        Router $router,
-        $templating
+        Router $router
     ) {
-        $this->mailer = $mailer;
+        $this->automaticMailer = $automaticMailer;
         $this->baseDomain = $baseDomain;
         $this->memberEmail = $memberEmail;
         $this->project_name = $project_name;
         $this->sendableEmails = $sendableEmails;
         $this->entity_manager = $entity_manager;
         $this->router = $router;
-        $this->templating = $templating;
     }
 
     /**
@@ -86,18 +85,13 @@ class MailerService implements FOSMailerInterface
             ->subject($emailObject)
             ->from(new Address($this->memberEmail['address'], $this->memberEmail['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/welcome.html.twig',
-                    [
-                        'user' => $user,
-                        'dynamicContent' => $dynamicContent,
-                        'login_url' => $login_url,
-                    ]
-                )
-            )
         ;
-        $this->mailer->send($welcome);
+
+        $this->automaticMailer->send('welcome', $welcome, [
+            'user' => $user,
+            'dynamicContent' => $dynamicContent,
+            'login_url' => $login_url,
+        ]);
     }
 
     /**
@@ -114,31 +108,11 @@ class MailerService implements FOSMailerInterface
             ->subject($emailObject)
             ->from(new Address($this->memberEmail['address'], $this->memberEmail['from_name']))
             ->to($emailTo)
-            ->html(
-                $this->renderView(
-                    'emails/forgot.html.twig',
-                    [
-                        'user' => $user,
-                        'confirmationUrl' => $confirmationUrl,
-                    ]
-                )
-            )
         ;
-        $this->mailer->send($forgot);
-    }
 
-    /**
-     * Returns a rendered view.
-     *
-     * @param string $view       The view name
-     * @param array  $parameters An array of parameters to pass to the view
-     *
-     * @return string The rendered view
-     *
-     * @throws \Exception
-     */
-    protected function renderView($view, array $parameters = [])
-    {
-        return $this->templating->render($view, $parameters);
+        $this->automaticMailer->send('password-reset', $forgot, [
+            'user' => $user,
+            'confirmationUrl' => $confirmationUrl,
+        ]);
     }
 }
