@@ -74,7 +74,7 @@ class AdminMembershipShiftExemptionController extends AbstractController
      *
      * @Route("/", name="admin_membershipshiftexemption_index", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.exemption.edit')")
      */
     public function indexAction(Request $request)
     {
@@ -126,7 +126,7 @@ class AdminMembershipShiftExemptionController extends AbstractController
      *
      * @Route("/new", name="admin_membershipshiftexemption_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.exemption.edit')")
      */
     public function newAction(Request $request, MembershipService $membership_service)
     {
@@ -165,7 +165,7 @@ class AdminMembershipShiftExemptionController extends AbstractController
      *
      * @Route("/{id}/edit", name="admin_membershipshiftexemption_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.exemption.edit')")
      */
     public function editAction(Request $request, MembershipShiftExemption $membershipShiftExemption, MembershipService $membership_service)
     {
@@ -197,7 +197,7 @@ class AdminMembershipShiftExemptionController extends AbstractController
      *
      * @Route("/{id}", name="admin_membershipshiftexemption_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_USER_MANAGER')")
+     * @Security("is_granted('member.exemption.edit')")
      */
     public function deleteAction(Request $request, MembershipShiftExemption $membershipShiftExemption)
     {

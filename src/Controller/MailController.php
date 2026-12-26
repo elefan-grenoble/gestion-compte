@@ -32,7 +32,7 @@ use Symfony\Component\Routing\Annotation\Route;
  *
  * @Route("admin/mail")
  *
- * @Security("is_granted('ROLE_USER_MANAGER')")
+ * @Security("is_granted('mail.send')")
  */
 class MailController extends AbstractController
 {

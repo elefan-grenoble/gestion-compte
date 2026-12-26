@@ -31,7 +31,7 @@
                     </form>
                 </div>
             {% endif %}
-            {% if app.user.hasRole('ROLE_USER_MANAGER') %}
+            {% if is_granted('mail.send') %}
                 {% if not isTemporaryEmail(beneficiary.user.email) %}
                     <div class="card-btn">
                         <a href="{{ path('mail_edit_one_beneficiary', { 'id': beneficiary.id }) }}"
@@ -40,6 +40,8 @@
                         </a>
                     </div>
                 {% endif %}
+            {% endif %}
+            {% if is_granted('member.edit') %}
                 {% if not beneficiary.isMain %}{# implies that maximum_nb_of_beneficiaries_in_membership > 1 #}
                     <div class="card-btn">
                         <a href="{{ path('beneficiary_set_main', { 'id': beneficiary.id }) }}" class="modal-trigger btn btn-floating waves-effect waves-light purple" title="mettre en bénéficiaire principal">
@@ -48,7 +50,7 @@
                     </div>
                 {% endif %}
             {% endif %}
-            {% if is_granted("ROLE_ADMIN") %}
+            {% if beneficiary.user and is_granted('IMPERSONATE', beneficiary.user) %}
                 <div class="card-btn">
                     <a href="{{ path('homepage', { '_login_as':  beneficiary.user.username }) }}"
                     class="btn btn-floating waves-effect waves-light grey" style="padding-top: 6px"

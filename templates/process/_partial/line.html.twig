@@ -5,7 +5,7 @@
     <td>
         {{ processUpdate.title }}
     </td>
-    {% if is_granted("ROLE_PROCESS_MANAGER") %}
+    {% if is_granted('process_update.edit') %}
     <td>
         {% if processUpdate.author.beneficiary %}
             <a href="{{ path("member_show",{"member_number":processUpdate.author.beneficiary.membership.memberNumber}) }}">{{ processUpdate.author }}</a>
@@ -33,7 +33,7 @@
                 <a href="#!" class="modal-action modal-close waves-effect waves-green btn-flat red-text">Fermer</a>
             </div>
         </div>
-        {% if is_granted("ROLE_PROCESS_MANAGER") %}
+        {% if is_granted('process_update.edit') %}
         <a href="{{ path("process_update_edit",{'id':processUpdate.id}) }}" title="Editer" class="orange-text"><i class="material-icons left">edit</i></a>
         <a href="#delete_{{ processUpdate.id }}" class="modal-trigger red-text" title="Supprimer"><i class="material-icons left">delete</i></a>
         <div id="delete_{{ processUpdate.id }}" class="modal">

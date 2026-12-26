@@ -12,7 +12,7 @@
             </div>
         </div>
     {% else %}
-        <h4>Liste des codes {% if not is_granted("ROLE_ADMIN") %}en cours{% endif %}</h4>
+        <h4>Liste des codes {% if not is_granted('code.edit') %}en cours{% endif %}</h4>
         <table>
             <thead>
                 <tr>

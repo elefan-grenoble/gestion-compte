@@ -41,7 +41,8 @@ security:
         lifetime: '%env(int:REMEMBER_ME_LIFETIME)%'
         path: /
       switch_user:
-        role: ROLE_ADMIN
+        # App\Security\EscalationVoter: member.impersonate, and every permission of the member
+        role: IMPERSONATE
         parameter: _login_as
       guard:
         authenticators:
@@ -68,7 +69,7 @@ security:
     - { path: ^/login$, role: IS_AUTHENTICATED_ANONYMOUSLY }
     - { path: ^/register, role: IS_AUTHENTICATED_ANONYMOUSLY }
     - { path: ^/resetting, role: IS_AUTHENTICATED_ANONYMOUSLY }
-    - { path: ^/admin/, role: ROLE_ADMIN_PANEL }
+    - { path: ^/admin/, role: admin.access }
     - { path: ^/api/oauth/, role: ROLE_OAUTH_LOGIN }
     - { path: ^/api, role: IS_AUTHENTICATED_FULLY }
     # --- Public routes (anonymous access required by design) ---

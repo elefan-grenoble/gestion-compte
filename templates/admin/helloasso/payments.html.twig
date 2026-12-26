@@ -41,7 +41,7 @@
                         {% endif %}
                     </td>
                     <td>
-                        {% if not payment.registration %}
+                        {% if not payment.registration and is_granted('helloasso.edit') %}
                             <a class="btn-floating waves-effect waves-light modal-trigger" href="#modal-bucket" title="Edit" data-source="{{ path("helloasso_payment_edit", {'id':payment.id}) }}">
                                 <i class="material-icons">edit</i>
                             </a>

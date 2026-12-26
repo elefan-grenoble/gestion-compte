@@ -36,24 +36,28 @@
                             <a href="{{ formation.url }}" target="_blank">lien</a>
                         {% endif %}
                     </td>
-                    <td>{{ formation.beneficiaries | length }}</td>
+                    <td><a href="{{ path('user_index', { 'formation': formation.id }) }}">{{ formation.beneficiaries | length }}</a></td>
                     <td>
                         {% for role in formation.roles %}
                             <div class="chip purple-text">{{ role }}</div>
                         {% endfor %}
                     </td>
                     <td>
-                        <a href="{{ path("formation_edit", { 'id': formation.id }) }}">
-                            <i class="material-icons">edit</i>Editer
-                        </a>
+                        {% if is_granted('formation.edit') %}
+                            <a href="{{ path("formation_edit", { 'id': formation.id }) }}">
+                                <i class="material-icons">edit</i>Editer
+                            </a>
+                        {% endif %}
                     </td>
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 
-    <br />
-    <a href="{{ path('formation_new') }}" class="btn">
-        <i class="material-icons left">add</i>Ajouter une formation
-    </a>
+    {% if is_granted('formation.edit') %}
+        <br />
+        <a href="{{ path('formation_new') }}" class="btn">
+            <i class="material-icons left">add</i>Ajouter une formation
+        </a>
+    {% endif %}
 {% endblock %}

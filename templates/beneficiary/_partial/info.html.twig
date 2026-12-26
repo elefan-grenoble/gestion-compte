@@ -61,7 +61,7 @@
     {% endif %}
     <div class="col s12">
         <i class="material-icons tiny">person</i>&nbsp;{{ beneficiary.user.username }}
-        {% if is_granted("ROLE_ADMIN") %}
+        {% if is_granted('member.history.view') %}
             (<i class="material-icons tiny" title="dernière connexion">exit_to_app</i>
             {% if beneficiary.user.lastlogin %}
                 {{ beneficiary.user.lastlogin | date_fr_full_with_time }}

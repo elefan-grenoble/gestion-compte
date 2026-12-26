@@ -15,7 +15,7 @@ use Symfony\Component\Form\FormInterface;
  *
  * @Route("admin/formations")
  *
- * @Security("is_granted('ROLE_ADMIN')")
+ * @Security("is_granted('formation.view')")
  */
 class FormationController extends AbstractController
 {
@@ -24,7 +24,7 @@ class FormationController extends AbstractController
      *
      * @Route("/", name="formation_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('formation.view')")
      */
     public function indexAction(Request $request)
     {
@@ -40,7 +40,7 @@ class FormationController extends AbstractController
      *
      * @Route("/new", name="formation_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('formation.edit')")
      */
     public function newAction(Request $request)
     {
@@ -74,7 +74,7 @@ class FormationController extends AbstractController
      *
      * @Route("/{id}/edit", name="formation_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('formation.edit')")
      */
     public function editAction(Request $request, Formation $formation)
     {

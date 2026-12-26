@@ -61,7 +61,7 @@ class CodeController extends AbstractController
 
         $this->logger->info('CODE : codes_list', ['username' => $this->getUser()->getUsername()]);
 
-        if ($this->getUser()->hasRole('ROLE_ADMIN')) {
+        if ($this->isGranted('code.edit')) {
             $codes = $em->getRepository(Code::class)->findBy([], ['createdAt' => 'DESC'], 100);
             $old_codes =  null;
         } else {

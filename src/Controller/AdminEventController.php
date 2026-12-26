@@ -82,7 +82,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/", name="admin_event_index", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.view')")
      */
     public function indexAction(Request $request)
     {
@@ -104,7 +104,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/list", name="admin_event_list", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.view')")
      */
     public function listAction(Request $request)
     {
@@ -151,7 +151,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/new", name="admin_event_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.edit')")
      */
     public function newAction(Request $request)
     {
@@ -182,7 +182,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/{id}/edit", name="admin_event_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.edit')")
      */
     public function editAction(Request $request, Event $event)
     {
@@ -214,7 +214,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/{id}", name="admin_event_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('event.delete')")
      */
     public function deleteAction(Request $request, Event $event)
     {
@@ -238,7 +238,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/proxies", name="admin_proxies_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.view')")
      */
     public function listProxiesAction()
     {
@@ -258,7 +258,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/{id}/proxies", name="admin_event_proxies_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.view')")
      */
     public function listEventProxiesAction(Event $event, Request $request)
     {
@@ -275,7 +275,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/{id}/proxies/{proxy}", name="admin_event_proxy_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_SUPER_ADMIN')")
+     * @Security("is_granted('event.proxy.edit')")
      */
     public function editEventProxyAction(Event $event, Proxy $proxy, Request $request, EventDispatcherInterface $event_dispatcher)
     {
@@ -375,7 +375,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/{id}/proxies/{proxy}", name="admin_event_proxy_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_SUPER_ADMIN')")
+     * @Security("is_granted('event.proxy.edit')")
      */
     public function deleteEventProxyAction(Event $event, Proxy $proxy, Request $request)
     {
@@ -401,7 +401,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/{id}/signatures/", name="admin_event_signatures", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.view')")
      */
     public function signaturesListAction(Request $request, Event $event): Response
     {
@@ -443,7 +443,7 @@ class AdminEventController extends AbstractController
      *
      * @Route("/widget_generator", name="admin_event_widget_generator", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.view')")
      */
     public function widgetGeneratorAction(Request $request)
     {
