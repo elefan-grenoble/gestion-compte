@@ -252,6 +252,9 @@ class EditableText
                 array_merge(self::CORE_FUNCTIONS, self::APP_FUNCTIONS)
             ), true));
             $environment->addFilter($this->joinOfLists());
+            // The "spaceless" of Twig 2 marks its result as safe without escaping
+            // what it receives: "{{ name|spaceless }}" would print the HTML of a name.
+            $environment->addFilter(new TwigFilter('spaceless', 'twig_spaceless', ['pre_escape' => 'html', 'is_safe' => ['html']]));
             foreach (self::APP_FILTERS as $name) {
                 if ($filter = $this->twig->getFilter($name)) {
                     $environment->addFilter(new TwigFilter($name, $this->detached($filter->getCallable())));

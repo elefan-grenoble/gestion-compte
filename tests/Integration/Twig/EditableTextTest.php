@@ -127,6 +127,10 @@ class EditableTextTest extends KernelTestCase
 
         yield 'filter applied to a block' => ['{% apply spaceless %}<p> </p> <b>x</b>{% endapply %}', '<p></p><b>x</b>'];
 
+        yield 'spaceless value, still escaped' => ["{{ ('<b>' ~ beneficiary.firstname)|spaceless }}", '&lt;b&gt;Alice'];
+
+        yield 'spaceless block, value inside escaped' => ["{% apply spaceless %}<p> {{ '<i>' ~ beneficiary.firstname }} </p> <br>{% endapply %}", '<p> &lt;i&gt;Alice </p><br>'];
+
         yield 'joined list' => ["{{ ['a', 'b', 'c']|join(', ', ' et ') }}", 'a, b et c'];
 
         yield 'joined collection' => ['{{ beneficiary.membership.beneficiaries|join(", ") }}', '#987001 Alice MARTIN'];
