@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Tests\Unit\Security\Permission;
+
+use App\Security\Permission\PermissionCatalog;
+use App\Security\Permission\PermissionResolver;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Security\Core\Role\RoleHierarchy;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * A check on a former role, replaced by a check on a permission, keeps the same
+ * rights: the permission is given by exactly the former roles that reach the
+ * role it replaces, and by no pseudo-formation.
+ *
+ * @internal
+ */
+class ReplacedRolesTest extends TestCase
+{
+    /**
+     * Permission => the former role whose checks it replaces.
+     */
+    private const REPLACED = [
+        'admin.access' => 'ROLE_ADMIN_PANEL',
+        'member.view' => 'ROLE_USER_VIEWER',
+        'member.notes.edit' => 'ROLE_USER_VIEWER',
+        'member.create' => 'ROLE_USER_VIEWER',
+        'member.lateness.view' => 'ROLE_USER_VIEWER',
+        'member.list' => 'ROLE_USER_MANAGER',
+        'member.edit' => 'ROLE_USER_MANAGER',
+        'member.status.edit' => 'ROLE_USER_MANAGER',
+        'member.exemption.edit' => 'ROLE_USER_MANAGER',
+        'member.badge.edit' => 'ROLE_USER_MANAGER',
+        'member.registration.edit' => 'ROLE_USER_MANAGER',
+        'member.followup.view' => 'ROLE_USER_MANAGER',
+        'mail.send' => 'ROLE_USER_MANAGER',
+        'member.timelog.edit' => 'ROLE_SHIFT_MANAGER',
+    ];
+
+    private RoleHierarchy $hierarchy;
+    private PermissionResolver $resolver;
+
+    protected function setUp(): void
+    {
+        $hierarchy = Yaml::parseFile(dirname(__DIR__, 4) . '/config/packages/security.yaml')['security']['role_hierarchy'];
+        $this->hierarchy = new RoleHierarchy(array_map(static function ($roles): array {
+            return (array) $roles;
+        }, $hierarchy));
+        $this->resolver = new PermissionResolver($this->hierarchy);
+    }
+
+    /**
+     * @dataProvider replacedRoles
+     */
+    public function testThePermissionIsGivenByTheSameFormerRoles(string $permission, string $replaced): void
+    {
+        foreach ($this->formerRoles() as $role) {
+            $this->assertSame(
+                in_array($replaced, $this->hierarchy->getReachableRoleNames([$role]), true),
+                $this->resolver->grants([$role], $permission),
+                $role
+            );
+        }
+        foreach (PermissionCatalog::PSEUDO_FORMATIONS as $pseudoFormation => $definition) {
+            $this->assertNotContains($permission, $this->resolver->pseudoFormation($pseudoFormation), $definition['label']);
+        }
+    }
+
+    public function replacedRoles(): array
+    {
+        $cases = [];
+        foreach (self::REPLACED as $permission => $replaced) {
+            $cases[$permission] = [$permission, $replaced];
+        }
+
+        return $cases;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function formerRoles(): array
+    {
+        $roles = ['ROLE_USER'];
+        foreach (Yaml::parseFile(dirname(__DIR__, 4) . '/config/packages/security.yaml')['security']['role_hierarchy'] as $role => $reached) {
+            $roles[] = $role;
+        }
+
+        return $roles;
+    }
+}

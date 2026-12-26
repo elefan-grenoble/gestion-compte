@@ -17,6 +17,7 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -28,10 +29,11 @@ class BeneficiaryType extends AbstractType
     private bool $display_address_field;
     private bool $phone_required_for_membership;
     private $tokenStorage;
+    private AuthorizationCheckerInterface $authorizationChecker;
     private $validator;
     private $beneficiaryInitializationSubscriber;
 
-    public function __construct(bool $use_fly_and_fixed, string $fly_and_fixed_entity_flying, bool $address_required_for_membership, bool $display_address_field, bool $phone_required_for_membership, TokenStorageInterface $tokenStorage, ValidatorInterface $validator, BeneficiaryInitializationSubscriber $beneficiaryInitializationSubscriber)
+    public function __construct(bool $use_fly_and_fixed, string $fly_and_fixed_entity_flying, bool $address_required_for_membership, bool $display_address_field, bool $phone_required_for_membership, TokenStorageInterface $tokenStorage, ValidatorInterface $validator, BeneficiaryInitializationSubscriber $beneficiaryInitializationSubscriber, AuthorizationCheckerInterface $authorizationChecker)
     {
         $this->use_fly_and_fixed = $use_fly_and_fixed;
         $this->fly_and_fixed_entity_flying = $fly_and_fixed_entity_flying;
@@ -41,6 +43,7 @@ class BeneficiaryType extends AbstractType
         $this->tokenStorage = $tokenStorage;
         $this->validator = $validator;
         $this->beneficiaryInitializationSubscriber = $beneficiaryInitializationSubscriber;
+        $this->authorizationChecker = $authorizationChecker;
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options)
@@ -65,7 +68,9 @@ class BeneficiaryType extends AbstractType
             $builder->add('address', AddressType::class, ['label' => false, 'required' => $this->address_required_for_membership]);
         }
 
-        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($user): void {
+        $canChangeStatus = $this->authorizationChecker->isGranted('member.status.edit');
+
+        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($user, $canChangeStatus): void {
             $form = $event->getForm();
             // The phone is only mandatory when registering a new beneficiary: existing ones can still be edited without it
             $beneficiary = $event->getData();
@@ -76,7 +81,7 @@ class BeneficiaryType extends AbstractType
                     'constraints' => [new NotBlank(['message' => 'Le téléphone du bénéficiaire est requis'])],
                 ]);
             }
-            if (is_object($user) && ($user->hasRole('ROLE_USER_MANAGER') || $user->hasRole('ROLE_ADMIN') || $user->hasRole('ROLE_SUPER_ADMIN'))) {
+            if ($canChangeStatus) {
                 if ($this->use_fly_and_fixed && $this->fly_and_fixed_entity_flying == 'Beneficiary') {
                     $form->add('flying', ChoiceType::class, [
                         'choices'  => [
@@ -92,6 +97,8 @@ class BeneficiaryType extends AbstractType
                         'label' => false,
                     ]);
                 }
+            }
+            if (is_object($user) && ($user->hasRole('ROLE_USER_MANAGER') || $user->hasRole('ROLE_ADMIN') || $user->hasRole('ROLE_SUPER_ADMIN'))) {
                 $form->add('commissions', EntityType::class, [
                     'class' => 'App:Commission',
                     'choice_label' => 'name',

@@ -68,7 +68,7 @@ security:
     - { path: ^/login$, role: IS_AUTHENTICATED_ANONYMOUSLY }
     - { path: ^/register, role: IS_AUTHENTICATED_ANONYMOUSLY }
     - { path: ^/resetting, role: IS_AUTHENTICATED_ANONYMOUSLY }
-    - { path: ^/admin/, role: ROLE_ADMIN_PANEL }
+    - { path: ^/admin/, role: admin.access }
     - { path: ^/api/oauth/, role: ROLE_OAUTH_LOGIN }
     - { path: ^/api, role: IS_AUTHENTICATED_FULLY }
     # --- Public routes (anonymous access required by design) ---
