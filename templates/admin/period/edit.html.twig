@@ -108,7 +108,7 @@
                 </button>
                 {{ form_end(form) }}
 
-                {% if is_granted("ROLE_ADMIN") %}
+                {% if is_granted('period.delete') %}
                     <a href="#remove-period-confirmation-modal" class="btn red modal-trigger" title="Supprimer le créneau type" {% if use_fly_and_fixed and not period.isEmpty %}disabled{% endif %}>
                         <i class="material-icons left">delete</i>Supprimer
                     </a>

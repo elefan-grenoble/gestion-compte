@@ -28,7 +28,7 @@
             <th>Mode de paiement</th>
             <th>Type d'inscription</th>
             <th>Relance</th>
-            {% if is_granted("ROLE_USER_MANAGER") %}
+            {% if is_granted("member.edit") %}
                 <th style="width: 200px">Action</th>
             {% endif %}
         </tr>
@@ -72,12 +72,12 @@
                     {% endif %}&nbsp;
                 </td>
                 <td>
-                    {% if is_granted("ROLE_USER_VIEWER") %}
+                    {% if is_granted("member.create") %}
                         <a href="{{ path('pre_user_recall', { 'id' : anonymousBeneficiary.id }) }}" class="btn waves-effect waves-light green darken-2">
                             <i class="material-icons left">redo</i>Relancer
                         </a>
                     {% endif %}
-                    {% if is_granted("ROLE_ADMIN") %}
+                    {% if is_granted("member.edit") %}
                         <br />
                         <a href="{{ path('pre_user_delete', { 'id': anonymousBeneficiary.id }) }}" class="btn red">
                             <i class="material-icons left">delete</i>Supprimer
