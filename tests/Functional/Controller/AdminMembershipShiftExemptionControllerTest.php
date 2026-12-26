@@ -6,10 +6,10 @@ use App\Entity\Membership;
 use App\Entity\MembershipShiftExemption;
 use App\Entity\ShiftExemption;
 use App\Entity\User;
-use App\Service\WeekCycleService;
 use App\Tests\Functional\FunctionalTestCase;
 use App\Tests\Support\Builder\MembershipBuilder;
 use App\Tests\Support\Builder\UserBuilder;
+use App\Tests\Support\CycleScenarios;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DomCrawler\Crawler;
 
@@ -22,13 +22,15 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 class AdminMembershipShiftExemptionControllerTest extends FunctionalTestCase
 {
+    use CycleScenarios;
+
     private const PATH = '/admin/membershipshiftexemption/new';
 
     public function testAnExemptionOverWholeCyclesIsCreated(): void
     {
         $client = static::createAuthenticatedClient($this->aUserManager());
         $membership = $this->aMembership();
-        [$start, $end] = $this->aCycle($client);
+        [$start, $end] = static::aCycle($client);
 
         $this->submit($client, $membership, $start, $end);
 
@@ -43,7 +45,7 @@ class AdminMembershipShiftExemptionControllerTest extends FunctionalTestCase
     {
         $client = static::createAuthenticatedClient($this->aUserManager());
         $membership = $this->aMembership();
-        [$start, $end] = $this->aCycle($client);
+        [$start, $end] = static::aCycle($client);
         $tuesday = (new \DateTimeImmutable($start))->modify('+1 day')->format('Y-m-d');
 
         $crawler = $this->submit($client, $membership, $tuesday, $end);
@@ -57,7 +59,7 @@ class AdminMembershipShiftExemptionControllerTest extends FunctionalTestCase
     {
         $client = static::createAuthenticatedClient($this->aUserManager());
         $membership = $this->aMembership();
-        [$start, $end] = $this->aCycle($client);
+        [$start, $end] = static::aCycle($client);
         $saturday = (new \DateTimeImmutable($end))->modify('-1 day')->format('Y-m-d');
 
         $crawler = $this->submit($client, $membership, $start, $saturday);
@@ -73,7 +75,7 @@ class AdminMembershipShiftExemptionControllerTest extends FunctionalTestCase
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         // the calendar of the start is told which days can be picked, the one given here among them
         $allowedDays = $crawler->filterXPath('//input[@id="app_membershipshiftexemption_start"]')->attr('data-allowed-days');
-        $this->assertContains($this->aCycle($client)[0], json_decode($allowedDays));
+        $this->assertContains(static::aCycle($client)[0], json_decode($allowedDays));
 
         $form = $crawler->filterXPath('//form[@name="app_membershipshiftexemption"]')->form();
         $options = $crawler->filterXPath('//select[@name="app_membershipshiftexemption[shiftExemption]"]/option')->extract(['value']);
@@ -85,28 +87,6 @@ class AdminMembershipShiftExemptionControllerTest extends FunctionalTestCase
             'app_membershipshiftexemption[start]' => $start,
             'app_membershipshiftexemption[end]' => $end,
         ]);
-    }
-
-    /**
-     * The first and the last day of a coming cycle, as the application counts
-     * the weeks (the test does not depend on the day it runs).
-     *
-     * @return array{string, string} Y-m-d
-     */
-    private function aCycle(KernelBrowser $client): array
-    {
-        /** @var WeekCycleService $weekCycle */
-        $weekCycle = $client->getContainer()->get('week_cycle_service');
-        $from = new \DateTimeImmutable('+8 days');
-
-        $start = $weekCycle->getDaysOfCycleWeek(0, 1, $from, 12)[1];
-        foreach ($weekCycle->getDaysOfCycleWeek(3, 7, $from, 16) as $end) {
-            if ($end > $start) {
-                return [$start, $end];
-            }
-        }
-
-        throw new \LogicException('No end of cycle after ' . $start);
     }
 
     private function aUserManager(): User
