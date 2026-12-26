@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Helper\FrenchDate;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\Common\Collections\Collection;
 
@@ -161,7 +162,7 @@ class Shift
      */
     public function __toString()
     {
-        return strftime('%A %e %B', $this->getStart()->getTimestamp()) . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi') . ' [' . $this->getShifter() . ']';
+        return FrenchDate::format($this->getStart(), 'EEEE d MMMM') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi') . ' [' . $this->getShifter() . ']';
     }
 
     /**
@@ -547,6 +548,25 @@ class Shift
     }
 
     /**
+     * Whether nobody holds the shift while its time is still counted for a
+     * membership: the shift took place and its holder was removed since.
+     * A shift freed the usual way has no time left on it (its logs are
+     * deleted or cancel each other).
+     */
+    public function isCountedWithoutShifter(): bool
+    {
+        if (null !== $this->shifter) {
+            return false;
+        }
+        $time = 0;
+        foreach ($this->timeLogs as $log) {
+            $time += $log->getTime();
+        }
+
+        return $time > 0;
+    }
+
+    /**
      * Remove timeLog.
      */
     public function removeTimeLog(TimeLog $timeLog)
@@ -654,16 +674,6 @@ class Shift
     }
 
     /**
-     * Generate token from key.
-     *
-     * @param mixed $key
-     */
-    public function getTmpToken($key = '')
-    {
-        return md5($this->getId() . $this->getStart()->format('d/m/Y') . $this->getEnd()->format('d/m/Y') . $key);
-    }
-
-    /**
      * Example: "22/07/2022 - 9h30 à 12h30".
      */
     public function getDisplayDateSeperateTime()
@@ -684,7 +694,7 @@ class Shift
      */
     public function getDisplayDateLongWithTime()
     {
-        return strftime('%A %e %B', $this->getStart()->getTimestamp()) . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
+        return FrenchDate::format($this->getStart(), 'EEEE d MMMM') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
     }
 
     /**
@@ -692,6 +702,6 @@ class Shift
      */
     public function getDisplayDateFullWithTime()
     {
-        return strftime('%A %e %B %Y', $this->getStart()->getTimestamp()) . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
+        return FrenchDate::format($this->getStart(), 'EEEE d MMMM y') . ' de ' . $this->getStart()->format('G\hi') . ' à ' . $this->getEnd()->format('G\hi');
     }
 }

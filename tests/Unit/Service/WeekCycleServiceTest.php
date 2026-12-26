@@ -218,4 +218,44 @@ class WeekCycleServiceTest extends TestCase
 
         $this->assertSame('2026-12-28', $service->getReferenceMonday()->format('Y-m-d'));
     }
+
+    /**
+     * A shift exemption covers whole cycles: it starts on the Monday of a
+     * week A and ends on the Sunday of a week D.
+     *
+     * @dataProvider daysOfCycleWeekProvider
+     *
+     * @param string[] $firstDays
+     * @param string[] $lastDays
+     */
+    public function testTheFirstAndTheLastDaysOfTheComingCyclesAreListed(string $reference, array $firstDays, array $lastDays): void
+    {
+        $service = new WeekCycleService($reference);
+        // A Wednesday: the days of its own week are listed too.
+        $from = new \DateTimeImmutable('2026-12-23');
+
+        $this->assertSame($firstDays, $service->getDaysOfCycleWeek(0, 1, $from, 12));
+        $this->assertSame($lastDays, $service->getDaysOfCycleWeek(3, 7, $from, 12));
+    }
+
+    public function daysOfCycleWeekProvider(): array
+    {
+        return [
+            'without reference, weeks 53 and 1 both start a cycle' => [
+                '',
+                ['2026-12-28', '2027-01-04', '2027-02-01', '2027-03-01'],
+                ['2026-12-27', '2027-01-31', '2027-02-28'],
+            ],
+            'reference 2026-12-28, a cycle every four weeks' => [
+                '2026-12-28',
+                ['2026-12-28', '2027-01-25', '2027-02-22'],
+                ['2026-12-27', '2027-01-24', '2027-02-21'],
+            ],
+        ];
+    }
+
+    public function testNoWeekLookedAtListsNoDay(): void
+    {
+        $this->assertSame([], (new WeekCycleService())->getDaysOfCycleWeek(0, 1, new \DateTimeImmutable('2026-12-23'), 0));
+    }
 }

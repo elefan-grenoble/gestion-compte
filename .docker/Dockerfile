@@ -77,6 +77,7 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libfreetype6-dev \
     libjpeg-dev \
+    libicu-dev \
     netcat
 
 # Paramétrage de locale pour le Français
@@ -91,7 +92,7 @@ COPY php.ini usr/local/etc/php/php.ini
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg
 
 # Installation des extensions nécessaires
-RUN docker-php-ext-install -j$(nproc) pdo_mysql pcntl gd opcache
+RUN docker-php-ext-install -j$(nproc) pdo_mysql pcntl gd intl opcache
 
 WORKDIR /var/www/app/
 

@@ -11,6 +11,33 @@
     * quand la PR est acceptée le contributeur est libre de merger
     * un *squash* est effectué au moment du merge, pour garder un historique facilement lisible
 
+## Vérifications avant commit (prek)
+
+Le projet utilise [prek](https://github.com/j178/prek) (réécriture de [pre-commit](https://pre-commit.com/), même fichier
+`.pre-commit-config.yaml`) pour contrôler les commits en local :
+
+* [gitleaks](https://github.com/gitleaks/gitleaks) : refuse un commit qui contient un secret (mot de passe, clé d'API...)
+* quelques contrôles de base (espaces en fin de ligne, YAML/JSON valides, fichiers volumineux, clés privées...)
+
+Prérequis : [uv](https://docs.astral.sh/uv/getting-started/installation/) sur la machine hôte (il fournit la commande `uvx`).
+Il ne fait pas partie des prérequis Docker du [guide d'installation](install.local.md), il faut donc l'installer à part :
+
+```shell
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+D'autres méthodes (gestionnaire de paquets, Windows...) sont décrites dans la documentation de uv.
+
+Installation des hooks (une seule fois par clone) :
+
+```shell
+uvx prek install
+```
+
+Pour lancer les contrôles sur tous les fichiers : `uvx prek run --all-files`. `pre-commit` fonctionne aussi avec la même configuration.
+
+La CI relance gitleaks sur les commits de chaque PR (job `gitleaks` de `.github/workflows/ci.yaml`).
+
 ## Installation
 
 Voir le [guide d'installation](install.local.md).

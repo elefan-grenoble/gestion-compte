@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\Beneficiary;
 use App\Entity\Membership;
 use App\Form\BeneficiaryType;
+use App\Service\BeneficiaryRemovalChecker;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Form;
@@ -166,7 +167,7 @@ class BeneficiaryController extends AbstractController
      *
      * @Route("/{id}", name="beneficiary_delete", methods={"DELETE"})
      */
-    public function deleteBeneficiaryAction(Request $request, Beneficiary $beneficiary): RedirectResponse
+    public function deleteBeneficiaryAction(Request $request, Beneficiary $beneficiary, BeneficiaryRemovalChecker $removalChecker): RedirectResponse
     {
         $member = $beneficiary->getMembership();
 
@@ -180,6 +181,15 @@ class BeneficiaryController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $reasons = $removalChecker->reasonsNotToRemove($beneficiary);
+            if ([] !== $reasons) {
+                foreach ($reasons as $reason) {
+                    $this->addFlash('error', $reason);
+                }
+
+                return $this->redirectToShow($member);
+            }
+
             $em = $this->getDoctrine()->getManager();
             $em->remove($beneficiary);
             $em->flush();

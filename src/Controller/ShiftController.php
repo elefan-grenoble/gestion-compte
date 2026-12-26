@@ -219,6 +219,9 @@ class ShiftController extends AbstractController
             if ($shift->getShifter()) {
                 $success = false;
                 $message = 'Désolé, ce créneau est déjà réservé';
+            } elseif ($shift->isCountedWithoutShifter()) {
+                $success = false;
+                $message = 'Désolé, ce créneau a déjà été réalisé et son temps est compté : il ne peut pas être réservé de nouveau';
             } elseif ($shift->getFormation() && !$beneficiary->getFormations()->contains($shift->getFormation())) {
                 $success = false;
                 $message = "Désolé, ce bénévole n'a pas la qualification necessaire (" . $shift->getFormation()->getName() . ')';

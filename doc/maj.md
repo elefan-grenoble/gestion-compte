@@ -65,6 +65,27 @@ php bin/console cache:clear --env=prod
 
 ## Rétro-compatibilité et nouveautés
 
+### Décembre 2026 : l'extension PHP `intl` devient obligatoire
+
+Les dates en français sont maintenant écrites avec l'extension PHP `intl`, déclarée dans `composer.json`. **Sans elle, `composer install` s'arrête en erreur** (`ext-intl is missing from your system`) : installez-la avant de mettre à jour.
+
+Pour savoir si elle est déjà là (la commande n'affiche rien quand elle manque) :
+
+```shell
+php -m | grep intl
+```
+
+Pour l'installer sur Debian ou Ubuntu, avec la version de PHP du serveur, puis relancer PHP :
+
+```shell
+sudo apt install php7.4-intl
+sudo systemctl restart php7.4-fpm
+```
+
+Vérifiez aussi le PHP qui sert le site, qui peut être différent de celui de la ligne de commande. Sur un hébergement mutualisé, l'extension s'active dans l'interface de l'hébergeur.
+
+Avec l'installation Docker, rien à faire : l'image contient déjà l'extension.
+
 ### Décembre 2026 : envoi des mails en arrière-plan
 
 Pour ne plus faire attendre le navigateur lors d'un envoi à beaucoup de membres, les mails écrits depuis la page d'envoi peuvent partir en arrière-plan (migration à jouer). Il suffit d'ajouter une ligne au crontab du serveur (voir [install.serveur.md](install.serveur.md#crontab)) :
