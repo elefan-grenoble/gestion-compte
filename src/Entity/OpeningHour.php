@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Helper\FrenchDate;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -116,11 +117,11 @@ class OpeningHour
     /**
      * Get dayOfWeekString.
      *
-     * @return int
+     * @return string
      */
     public function getDayOfWeekString()
     {
-        return strftime('%A', strtotime("Monday + {$this->dayOfWeek} days"));
+        return FrenchDate::dayName((int) $this->dayOfWeek);
     }
 
     /**

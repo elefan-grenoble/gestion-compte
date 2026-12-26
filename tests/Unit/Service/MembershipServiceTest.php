@@ -130,6 +130,29 @@ class MembershipServiceTest extends TestCase
         $this->assertEquals('2025-12-31', $expire->format('Y-m-d'));
     }
 
+    /**
+     * @dataProvider registrationsOnTheLastDaysOfAMonthProvider
+     */
+    public function testARegistrationTakenAtTheEndOfAMonthExpires(string $registration, string $duration, string $lastDay): void
+    {
+        $service = $this->createService(['registration_every_civil_year' => false, 'registration_duration' => $duration]);
+
+        $expire = $service->getExpire($this->createMembershipWithRegistration(new \DateTime($registration)));
+
+        $this->assertSame($lastDay . ' 23:59:59', $expire->format('Y-m-d H:i:s'));
+    }
+
+    public function registrationsOnTheLastDaysOfAMonthProvider(): array
+    {
+        return [
+            'on February 29th, for a year' => ['2028-02-29 10:00', '1 year', '2029-02-28'],
+            'on February 28th before a leap year' => ['2027-02-28 10:00', '1 year', '2028-02-27'],
+            'on December 31st' => ['2026-12-31 10:00', '1 year', '2027-12-30'],
+            // August 31st + 6 months = "February 31st" = March 3rd
+            'on August 31st, for six months' => ['2026-08-31 10:00', '6 months', '2027-03-02'],
+        ];
+    }
+
     public function testGetExpireFixedDurationWithoutRegistration(): void
     {
         $service = $this->createService([
@@ -361,6 +384,38 @@ class MembershipServiceTest extends TestCase
         $this->assertSame((new \DateTime('today +7 days'))->format('Y-m-d') . ' 23:59:59', $service->getEndOfCycle($membership)->format('Y-m-d H:i:s'));
         $this->assertSame((new \DateTime('today +8 days'))->format('Y-m-d'), $service->getStartOfCycle($membership, 1)->format('Y-m-d'));
         $this->assertSame(14, $service->getCycleDurationInDays());
+    }
+
+    /**
+     * The cycles are counted in calendar days: the hour gained or lost at a
+     * change of time neither delays nor brings forward the next cycle.
+     *
+     * @dataProvider cyclesAcrossAChangeOfTimeProvider
+     */
+    public function testACycleStartsAtMidnightAcrossAChangeOfTime(string $firstShiftDate, string $now, int $offset, string $start): void
+    {
+        $timezone = new \DateTimeZone('Europe/Paris');
+        $service = $this->createService(['cycle_type' => 'custom']);
+        $membership = $this->createMembershipWithRegistration(new \DateTime('now'));
+        $membership->setFirstShiftDate(new \DateTime($firstShiftDate, $timezone));
+
+        $this->assertSame($start, $service->getStartOfCycle($membership, $offset, new \DateTime($now, $timezone))->format('Y-m-d H:i:s'));
+    }
+
+    public function cyclesAcrossAChangeOfTimeProvider(): array
+    {
+        // The clocks go forward on 2026-03-29 and back on 2026-10-25.
+        return [
+            'spring, last minute of a cycle' => ['2026-03-02', '2026-03-29 23:59:59', 0, '2026-03-02 00:00:00'],
+            'spring, first minute of the next one' => ['2026-03-02', '2026-03-30 00:00:01', 0, '2026-03-30 00:00:00'],
+            'spring, next cycle' => ['2026-03-02', '2026-03-10 12:00', 1, '2026-03-30 00:00:00'],
+            'spring, previous cycle' => ['2026-03-02', '2026-04-01 12:00', -1, '2026-03-02 00:00:00'],
+            'autumn, last minute of a cycle' => ['2026-09-28', '2026-10-25 23:59:59', 0, '2026-09-28 00:00:00'],
+            'autumn, first minute of the next one' => ['2026-09-28', '2026-10-26 00:00:01', 0, '2026-10-26 00:00:00'],
+            'autumn, previous cycle' => ['2026-09-28', '2026-10-27 12:00', -1, '2026-09-28 00:00:00'],
+            'a year later, both changes passed' => ['2025-10-20', '2026-10-19 08:00', 0, '2026-10-19 00:00:00'],
+            'first shift still to come' => ['2026-04-06', '2026-03-28 12:00', 0, '2026-03-09 00:00:00'],
+        ];
     }
 
     public function testCyclesOfWeeksAlwaysLastFourWeeks(): void

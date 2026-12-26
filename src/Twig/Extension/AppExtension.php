@@ -2,6 +2,7 @@
 
 namespace App\Twig\Extension;
 
+use App\Helper\FrenchDate;
 use App\Entity\AbstractRegistration;
 use App\Entity\AnonymousBeneficiary;
 use App\Entity\Registration;
@@ -214,7 +215,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr(\DateTime $date)
     {
-        return strftime('%e %B %Y', $date->getTimestamp());
+        return FrenchDate::format($date, 'd MMMM y');
     }
 
     /**
@@ -222,7 +223,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_long(\DateTime $date)
     {
-        return strftime('%A %e %B', $date->getTimestamp());
+        return FrenchDate::format($date, 'EEEE d MMMM');
     }
 
     /**
@@ -230,7 +231,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_full(\DateTime $date)
     {
-        return strftime('%A %e %B %Y', $date->getTimestamp());
+        return FrenchDate::format($date, 'EEEE d MMMM y');
     }
 
     /**
@@ -238,7 +239,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_with_time(\DateTime $date)
     {
-        return strftime('%e %B %Y à %kh%M', $date->getTimestamp());
+        return FrenchDate::format($date, "d MMMM y 'à' H'h'mm");
     }
 
     /**
@@ -248,7 +249,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_long_with_time(\DateTime $date)
     {
-        return strftime('%A %e %B à %kh%M', $date->getTimestamp());
+        return FrenchDate::format($date, "EEEE d MMMM 'à' H'h'mm");
     }
 
     /**
@@ -258,7 +259,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_fr_full_with_time($date)
     {
-        return strftime('%A %e %B %Y à %kh%M', $date->getTimestamp());
+        return FrenchDate::format($date, "EEEE d MMMM y 'à' H'h'mm");
     }
 
     /**
@@ -268,7 +269,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_short($date)  // \DateTime or \DateTimeImmutable
     {
-        return strftime('%d/%m/%Y', $date->getTimestamp());
+        return FrenchDate::format($date, 'dd/MM/y');
     }
 
     /**
@@ -276,7 +277,7 @@ class AppExtension extends AbstractExtension
      */
     public function date_time(\DateTime $date)
     {
-        return strftime('%d/%m/%Y %kh%M', $date->getTimestamp());
+        return FrenchDate::format($date, "dd/MM/y H'h'mm");
     }
 
     /**
@@ -294,10 +295,10 @@ class AppExtension extends AbstractExtension
     {
         $time_minutes = $date->format('i');
         if ($time_minutes == '00') {
-            return strftime('%kh', $date->getTimestamp());
+            return FrenchDate::format($date, "H'h'");
         }
 
-        return strftime('%kh%M', $date->getTimestamp());
+        return FrenchDate::format($date, "H'h'mm");
     }
 
     public function payment_mode_devise(int $value)
