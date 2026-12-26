@@ -27,7 +27,7 @@ class AdminOpeningHourController extends AbstractController
      *
      * @Route("/", name="admin_openinghour_index", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function indexAction(Request $request)
     {
@@ -47,7 +47,7 @@ class AdminOpeningHourController extends AbstractController
      *
      * @Route("/new", name="admin_openinghour_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function newAction(Request $request)
     {
@@ -82,7 +82,7 @@ class AdminOpeningHourController extends AbstractController
      *
      * @Route("/edit/{id}", name="admin_openinghour_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function editAction(Request $request, OpeningHour $openingHour)
     {
@@ -123,7 +123,7 @@ class AdminOpeningHourController extends AbstractController
      *
      * @Route("/{id}", name="admin_openinghour_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function deleteAction(Request $request, OpeningHour $openingHour)
     {
@@ -149,7 +149,7 @@ class AdminOpeningHourController extends AbstractController
      *
      * @Route("/widget_generator", name="admin_openinghour_widget_generator", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('opening_hours.edit')")
      */
     public function widgetGeneratorAction(Request $request)
     {

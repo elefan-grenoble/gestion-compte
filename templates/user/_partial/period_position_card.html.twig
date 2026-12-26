@@ -20,7 +20,7 @@
             {% endif %}
         </p>
     </div>
-    {% if (show_actions ?? false) and is_granted("ROLE_SHIFT_MANAGER") %}
+    {% if (show_actions ?? false) and is_granted('period.edit') %}
         {% set period_position_shift_carried_out_count = shift_service.getBeneficiaryShiftCount(period_position.shifter, period_position, true, true) %}
         {% set period_position_shift_not_carried_out_count = shift_service.getBeneficiaryShiftCount(period_position.shifter, period_position, false, true) %}
         {% set period_position_shift_freed_count = shift_service.getBeneficiaryShiftFreedCount(period_position.shifter, period_position) %}

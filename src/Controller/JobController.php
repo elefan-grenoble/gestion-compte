@@ -63,7 +63,7 @@ class JobController extends AbstractController
      *
      * @Route("/", name="job_list", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('job.edit')")
      */
     public function listAction(Request $request)
     {
@@ -91,7 +91,7 @@ class JobController extends AbstractController
      *
      * @Route("/new", name="job_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('job.edit')")
      */
     public function newAction(Request $request)
     {
@@ -125,7 +125,7 @@ class JobController extends AbstractController
      *
      * @Route("/{id}/edit", name="job_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('job.edit')")
      */
     public function editAction(Request $request, Job $job)
     {

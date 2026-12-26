@@ -22,7 +22,7 @@ class AdminEventKindController extends AbstractController
      *
      * @Route("/", name="admin_event_kind_list", methods={"GET"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.view')")
      */
     public function listAction()
     {
@@ -40,7 +40,7 @@ class AdminEventKindController extends AbstractController
      *
      * @Route("/new", name="admin_event_kind_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.edit')")
      */
     public function newAction(Request $request)
     {
@@ -69,7 +69,7 @@ class AdminEventKindController extends AbstractController
      *
      * @Route("/{id}/edit", name="admin_event_kind_edit", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_PROCESS_MANAGER')")
+     * @Security("is_granted('event.edit')")
      */
     public function editAction(Request $request, EventKind $eventKind)
     {
@@ -99,7 +99,7 @@ class AdminEventKindController extends AbstractController
      *
      * @Route("/{id}", name="admin_event_kind_delete", methods={"DELETE"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('event.delete')")
      */
     public function deleteAction(Request $request, EventKind $eventKind)
     {

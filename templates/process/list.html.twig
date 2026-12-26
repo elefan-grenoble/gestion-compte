@@ -4,7 +4,7 @@
 
 {% block breadcrumbs %}
 <a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
-{% if is_granted("ROLE_ADMIN_PANEL") %}
+{% if is_granted("admin.access") %}
     <a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
 {% endif %}
 <i class="material-icons">list</i>&nbsp;Liste des procédures / nouveautés
@@ -31,7 +31,7 @@
                 <tr>
                     <th>Date</th>
                     <th>Titre</th>
-                    {% if is_granted("ROLE_PROCESS_MANAGER") %}
+                    {% if is_granted('process_update.edit') %}
                     <th>Auteur</th>
                     <th>Lien</th>
                     {% endif %}
@@ -44,7 +44,7 @@
                 {% if processUpdate.date < lastShiftDate and new %}
                     <tr class="last-shift">
                         <td><i class="material-icons left">date_range</i>{{ lastShiftDate | date_fr_full_with_time }}</td>
-                        <td colspan="{% if is_granted("ROLE_PROCESS_MANAGER") %}3{% endif %}" style="text-align: center">⬆️ Depuis et ⬇️ Avant mon dernier créneau</td>
+                        <td colspan="{% if is_granted('process_update.edit') %}3{% endif %}" style="text-align: center">⬆️ Depuis et ⬇️ Avant mon dernier créneau</td>
                         <td></td>
                     </tr>
                     {% set new = false %}
@@ -72,7 +72,7 @@
             process_list();
     </script>
     {% endif %}
-    {% if is_granted("ROLE_PROCESS_MANAGER") %}
+    {% if is_granted('process_update.edit') %}
     <div class="row">
         <a href="{{ path('process_update_new') }}" class="btn"><i class="material-icons left">add</i>Ajouter</a>
     </div>
