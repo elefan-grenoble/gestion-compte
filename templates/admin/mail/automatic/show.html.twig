@@ -1,0 +1,68 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}{{ mail.label }} - Mails automatiques - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin_automatic_mail_index') }}"><i class="material-icons">markunread_mailbox</i>&nbsp;Mails automatiques</a><i class="material-icons">chevron_right</i>
+{{ mail.label }}
+{% endblock %}
+
+{% block content %}
+    <h4>{{ mail.label }}</h4>
+    <p class="grey-text text-darken-1">{{ mail.category }}</p>
+
+    <table>
+        <tbody>
+            <tr>
+                <td style="width: 20%;">Quand il part</td>
+                <td>{{ mail.when }}</td>
+            </tr>
+            <tr>
+                <td>Destinataire</td>
+                <td>{{ mail.recipient }}</td>
+            </tr>
+            <tr>
+                <td>Expéditeur</td>
+                <td>{{ senders[mail.sender] }}</td>
+            </tr>
+            <tr>
+                <td>Sujet</td>
+                <td>{{ mail.subject }}</td>
+            </tr>
+            {% if mail.dynamicContent %}
+                <tr>
+                    <td>Texte modifiable</td>
+                    <td>
+                        Une partie du mail est le contenu <code>{{ mail.dynamicContent }}</code>{% if is_granted('ROLE_PROCESS_MANAGER') %}, modifiable dans <a href="{{ path('dynamic_content_list') }}">Contenus</a>{% endif %}.
+                    </td>
+                </tr>
+            {% endif %}
+            <tr>
+                <td>Variables</td>
+                <td>
+                    {% for name, meaning in mail.variables %}
+                        <code>{{ name }}</code> : {{ meaning }}{% if not loop.last %}<br>{% endif %}
+                    {% endfor %}
+                </td>
+            </tr>
+            <tr>
+                <td>Pour les développeurs</td>
+                <td>
+                    Gabarit <code>templates/{{ mail.template }}</code>, envoyé par <code>{{ mail.sentBy }}</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h5>Aperçu</h5>
+    {% if body is not null %}
+        <p class="grey-text text-darken-1">Avec des données d'exemple (Camille Dupont, un créneau mardi prochain…). Les liens ne mènent nulle part.</p>
+        <iframe title="Aperçu du mail" sandbox srcdoc="{{ body }}" style="width: 100%; height: 450px; border: 1px solid #ddd; background: #fff;"></iframe>
+    {% else %}
+        <p class="red-text">
+            <i class="material-icons tiny">error</i> L'aperçu n'a pas pu être affiché : <code>{{ error }}</code>
+        </p>
+    {% endif %}
+{% endblock %}

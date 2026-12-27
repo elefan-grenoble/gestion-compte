@@ -1,0 +1,39 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Mails automatiques - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<a href="{{ path('admin') }}"><i class="material-icons">build</i>&nbsp;Administration</a><i class="material-icons">chevron_right</i>
+<i class="material-icons">markunread_mailbox</i>&nbsp;Mails automatiques
+{% endblock %}
+
+{% block content %}
+    <h4>Mails automatiques</h4>
+    <p class="grey-text text-darken-1">
+        Les mails que l'application envoie d'elle-même. Cliquez sur un mail pour savoir quand il part et voir son contenu.
+        Les mails envoyés sont dans l'<a href="{{ path('admin_email_log_index') }}">historique</a>.
+    </p>
+
+    {% for category, mails in mails_by_category %}
+        <h5>{{ category }}</h5>
+        <table class="striped">
+            <thead>
+                <tr>
+                    <th style="width: 30%;">Mail</th>
+                    <th>Quand il part</th>
+                    <th style="width: 20%;">Destinataire</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for mail in mails %}
+                    <tr>
+                        <td><a href="{{ path('admin_automatic_mail_show', {code: mail.code}) }}">{{ mail.label }}</a></td>
+                        <td>{{ mail.when }}</td>
+                        <td>{{ mail.recipient }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% endblock %}
