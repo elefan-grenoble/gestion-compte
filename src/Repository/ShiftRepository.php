@@ -13,6 +13,7 @@ use Doctrine\Common\Collections\Collection;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Contracts\Cache\ItemInterface;
 use Doctrine\ORM\EntityRepository;
+use Doctrine\ORM\Tools\Pagination\Paginator;
 
 /**
  * ShiftRepository.
@@ -22,6 +23,10 @@ use Doctrine\ORM\EntityRepository;
  */
 class ShiftRepository extends EntityRepository
 {
+    public const FILTER_ALL = 'all';
+    public const FILTER_FREE = 'free';
+    public const FILTER_BOOKED = 'booked';
+
     /**
      * Results kept the time of a page computation. The cache belongs to the
      * repository, hence to the entity manager of the request (or command):
@@ -109,6 +114,63 @@ class ShiftRepository extends EntityRepository
             ->getQuery()
             ->getResult()
         ;
+    }
+
+    /**
+     * One page of the shifts overlapping the period [$from, $to[, sorted by
+     * start, with their job, formation, shifter and membership loaded (read
+     * by the API, which must not run a query per shift).
+     *
+     * @param string   $filter        one of the FILTER_* constants
+     * @param null|int $jobId         only the shifts of this job
+     * @param null|int $beneficiaryId only the shifts of this beneficiary
+     *
+     * @return Paginator<Shift> iterates over the page's shifts; count() is the total of the whole selection
+     */
+    public function findOverlappingPaginated(
+        \DateTimeInterface $from,
+        \DateTimeInterface $to,
+        string $filter = self::FILTER_ALL,
+        ?int $jobId = null,
+        ?int $beneficiaryId = null,
+        int $limit = 100,
+        int $offset = 0
+    ): Paginator {
+        $qb = $this->createQueryBuilder('s')
+            ->leftJoin('s.job', 'j')
+            ->addSelect('j')
+            ->leftJoin('s.formation', 'sf')
+            ->addSelect('sf')
+            ->leftJoin('s.shifter', 'b')
+            ->addSelect('b')
+            ->leftJoin('b.membership', 'm')
+            ->addSelect('m')
+            ->where('s.start < :to')
+            ->andWhere('s.end > :from')
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->orderBy('s.start', 'ASC')
+            ->addOrderBy('s.id', 'ASC')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit)
+        ;
+
+        if (self::FILTER_FREE === $filter) {
+            $qb->andWhere('s.shifter IS NULL');
+        } elseif (self::FILTER_BOOKED === $filter) {
+            $qb->andWhere('s.shifter IS NOT NULL');
+        }
+
+        if (null !== $jobId) {
+            $qb->andWhere('s.job = :job')->setParameter('job', $jobId);
+        }
+
+        if (null !== $beneficiaryId) {
+            $qb->andWhere('s.shifter = :beneficiary')->setParameter('beneficiary', $beneficiaryId);
+        }
+
+        // Only to-one joins: no need for the paginator's extra subquery
+        return new Paginator($qb->getQuery(), false);
     }
 
     /**
