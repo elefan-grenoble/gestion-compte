@@ -55,7 +55,7 @@ class BookingControllerAdminTest extends FunctionalTestCase
             'type' => 'date',
             'from' => (new \DateTime('today'))->format('Y-m-d'),
             'to' => '',
-            'year' => (new \DateTime())->format('Y'),
+            'year' => $wanted->getStart()->format('Y'), // one of the years on offer, on December 31st too
             'week' => (new \DateTime())->format('W'),
             'job' => $wanted->getJob()->getId(),
             'filling' => '',
@@ -198,7 +198,7 @@ class BookingControllerAdminTest extends FunctionalTestCase
             'type' => 'date',
             'from' => (new \DateTime('today'))->format('Y-m-d'),
             'to' => '',
-            'year' => (new \DateTime())->format('Y'),
+            'year' => $first->getStart()->format('Y'), // one of the years on offer, on December 31st too
             'week' => (new \DateTime())->format('W'),
             'job' => $first->getJob()->getId(),
             'filling' => '',
