@@ -1,3 +1,7 @@
+parameters:
+    # the OAuth2 server, which reports a scope refused to a client on its redirection URI
+    fos_oauth_server.server.class: App\Security\ScopedOAuth2
+
 fos_oauth_server:
     db_driver:            orm   # Drivers available: orm, mongodb, or propel
     client_class:        App\Entity\Client
@@ -14,6 +18,8 @@ fos_oauth_server:
                 - Authorize
                 - Default
     service:
+        # keeps every client within its own scopes (Client::getAllowedScopes())
+        storage: App\Security\ScopedOAuthStorage
         user_provider: fos_user.user_provider.username
         options:
-            supported_scopes: oauth_login
+            supported_scopes: oauth_login api_shifts_read
