@@ -15,6 +15,9 @@ use Doctrine\ORM\Mapping as ORM;
  */
 class EmailTemplate
 {
+    /** Replaced by the message, before the whole is read as Twig (see App\Twig\EditableText). */
+    private const MESSAGE_TAG = '{{template_content}}';
+
     /**
      * @var int
      *
@@ -145,6 +148,14 @@ class EmailTemplate
     public function getContent()
     {
         return $this->content;
+    }
+
+    /**
+     * The text of a mail: this template around the message.
+     */
+    public function wrap(string $message): string
+    {
+        return str_replace(self::MESSAGE_TAG, $message, (string) $this->content);
     }
 
     public function setContent(string $content): void

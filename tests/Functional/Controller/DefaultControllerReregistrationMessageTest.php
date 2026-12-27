@@ -118,6 +118,15 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         return html_entity_decode($client->getResponse()->getContent(), ENT_QUOTES);
     }
 
+    public function testAContentThatCannotBeUsedFallsBackToTheDefaultMessage(): void
+    {
+        $client = static::createClient();
+        $member = $this->aMembershipExpiringSoon();
+        $this->setContent('Plus que {{ remainingDays|json_encode }} jours');
+
+        $this->assertStringContainsString('Ton adhésion expire dans ' . $this->remainingDays($member) . ' jours.', $this->banner($client, $member));
+    }
+
     private function aMembershipExpiringSoon(): Membership
     {
         // one year of membership, registered nearly a year ago: about ten days left

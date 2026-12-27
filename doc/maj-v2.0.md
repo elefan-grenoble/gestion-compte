@@ -33,6 +33,34 @@ MAILER_DSN=smtp://${mailer_user}:${mailer_password}@${mailer_host}:${mailer_port
 (`${mailer_user}`, `${mailer_password}`, `${mailer_host}`, `${mailer_port}` sont les noms des anciennes configurations dans `parameters.yml`.)
 
 
+### Clé des badges (`SWIPE_CARD_SECRET`)
+
+Les QR codes des badges, et certains liens envoyés par mail, dépendent d'une clé. Elle a changé de nom :
+
+| Version | Clé |
+|---------|-----|
+| 1.47 | `secret`, dans `parameters.yml` |
+| 2.0 | `SWIPE_CARD_SECRET`, dans `.env` |
+
+**Recopiez la valeur de `secret` dans `SWIPE_CARD_SECRET`**, entre apostrophes :
+
+```env
+SWIPE_CARD_SECRET='<valeur de secret dans parameters.yml>'
+```
+
+Avec une autre valeur, les QR codes déjà imprimés ne connectent plus leur titulaire et les liens déjà envoyés ne fonctionnent plus. Le code-barres des badges et le lecteur de badges ne sont pas concernés : ils utilisent le numéro en clair.
+
+Pendant la recette, scannez le QR code d'un ancien badge : il doit connecter son titulaire.
+
+**Si la page d'administration signale une valeur d'exemple**, la clé n'est pas propre à votre coopérative (`<change-me>`, l'ancienne valeur de `.env.dist`, ou celle du `parameters.yml` fourni avec la 1.47). L'application fonctionne quand même et rien ne change tout seul. Il est recommandé de la remplacer, au moment qui vous convient :
+
+1. prévoyez de réimprimer les badges qui portent un QR code, et prévenez leurs titulaires ;
+2. mettez dans `SWIPE_CARD_SECRET` une valeur propre à votre instance (`openssl rand -hex 32`) ;
+3. réimprimez les badges : le numéro et le code-barres ne changent pas, seul le QR code est différent.
+
+Sur une instance où aucun badge n'est imprimé, changez-la tout de suite.
+
+
 ### Cas particulier des variables de configuration avec une valeur `null`
 
 Il est possible que votre fichier `parameters.yml` contienne des variables définies à `null`, par exemple :
@@ -66,6 +94,43 @@ Les correctifs de sécurité issus de la suite de tests changent des comportemen
 4. **nginx** : ajoutez la règle qui interdit l'exécution de scripts dans `/uploads/` (voir le [guide d'installation sur serveur](install.serveur.md#nginx)). Avec Apache, `public/uploads/.htaccess` s'en charge.
 5. **Rôles des membres** : l'ajout et le retrait d'un rôle se font désormais par formulaire (POST, avec jeton CSRF) ; d'éventuels liens directs vers `/user/{id}/addRole/…` ou `/user/{id}/removeRole/…` ne fonctionnent plus.
 6. **Images de badge** (`/sw/…/qr.png`, `/sw/…/br.png`) : elles exigent désormais une connexion (titulaire du badge ou gestionnaire).
+
+
+## Textes personnalisés (mails, alertes, message de ré-adhésion)
+
+Les mails aux membres, les modèles d'emails et certains contenus dynamiques peuvent contenir des balises Twig, comme `{{ beneficiary.firstname }}`. En 2.0, ces textes n'utilisent que ce qui figure dans une liste fermée :
+
+| | Disponible |
+|---|---|
+| Balises | `if`, `for`, `set`, `apply`, `spaceless` |
+| Membre (`beneficiary`) | nom, prénom, email, téléphone, adresse, numéro de membre, adhésions, créneaux, commissions, formations |
+| Alertes de créneaux (`alerts`, `date`) et de retard (`membership_late_alerts`) | tout ce qu'utilisent les textes par défaut |
+| Message de ré-adhésion | `remainingDays`, `expirationDate` |
+| Réglages | nom et adresse du site, mail de contact, monnaie locale, durée du cycle et de l'adhésion |
+| Filtres et fonctions | ceux de Twig pour le texte, les nombres, les dates et les listes ; les dates en français (`date_fr_long`…), `duration_from_minutes`, `expire`, `markdown` ; `path`, `url`, `asset` |
+
+La liste exacte se trouve en tête de `src/Twig/EditableText.php`. S'il manque à votre coopérative une information utile, ouvrez une issue.
+
+**Avant la mise en production**, sur une instance de test :
+
+1. Ouvrez les pages « Contenus dynamiques » et « Modèles d'emails » de l'administration : les textes à corriger y sont signalés, avec la raison. Le même message s'affiche à l'enregistrement d'un texte.
+2. Essayez chaque texte personnalisé, car certaines informations ne sont contrôlées qu'à l'envoi :
+    - **Mails aux membres** : envoyez-vous un mail avec chaque modèle.
+    - **Alertes de créneaux** : `php bin/console app:shift:send_alerts AAAA-MM-JJ 1,2 --emails=vous@example.org`, pour un jour où il manque du monde (`1,2` : identifiants des postes). Pour Mattermost, remplacez `--emails=…` par l'adresse d'un webhook de test : `--mattermostUrl=https://mattermost.example.org/hooks/…`.
+    - **Alertes de retard** : `php bin/console app:shift:send_late_shifters --emails=vous@example.org`. Il faut au moins un membre en retard, sinon rien n'est envoyé.
+    - **Rappel de créneau** : `php bin/console app:shift:reminder AAAA-MM-JJ`. Attention, cette commande écrit aux membres inscrits ce jour-là : ne la lancez que si l'instance de test n'envoie pas de vrais mails.
+    - **Message de ré-adhésion** : ouvrez la page d'accueil avec le compte d'un membre dont l'adhésion expire bientôt.
+
+    Si vos tâches planifiées utilisent `--emailTemplate` ou `--mattermostTemplate`, reprenez la même option.
+3. Vérifiez que c'est bien votre texte qui s'affiche, et non le texte par défaut.
+
+Tant qu'un texte n'est pas corrigé :
+
+- le mail aux membres n'est envoyé à personne, et le texte reste à l'écran pour être corrigé ;
+- les alertes de créneaux et de retard, et le message de ré-adhésion, utilisent le texte par défaut. Celui des alertes de retard contient le nom, le numéro et le compteur de chaque membre en retard : vérifiez qui reçoit ces alertes ;
+- le rappel de créneau part sans le texte de la coopérative.
+
+Pour les envois automatiques, la raison est aussi écrite dans le journal de l'application.
 
 
 ## Point d'entrée de l'application (nginx)

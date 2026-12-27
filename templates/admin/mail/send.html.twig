@@ -50,7 +50,8 @@
                 };
                 $('.non-members').chips({
                     placeholder: 'Non-membre',
-                    data: [],
+                    // The page can come back with what was typed (text refused).
+                    data: JSON.parse($("input[name='form[cci]']").val() || '[]').map((email) => ({tag: email})),
                     autocompleteOptions: {
                         data: {{ non_members | json_encode(constant('JSON_UNESCAPED_UNICODE')) | raw }},
                         minLength: 1,  // default

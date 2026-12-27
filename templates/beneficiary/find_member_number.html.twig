@@ -22,6 +22,12 @@
                         <div class="input-field col s6">
                             {{ form_widget(form.firstname) }}
                             {{ form_label(form.firstname) }}
+                            <div class="errors">{{ form_errors(form.firstname) }}</div>
+                        </div>
+                        <div class="input-field col s6">
+                            {{ form_widget(form.lastname_initial) }}
+                            {{ form_label(form.lastname_initial) }}
+                            <div class="errors">{{ form_errors(form.lastname_initial) }}</div>
                         </div>
                     </div>
                     <div class="row center">
@@ -37,6 +43,9 @@
                         </form>
                     {% endfor %}
                 </div>
+                {% if truncated|default(false) %}
+                    <p class="col s12 light">Seuls les {{ beneficiaries|length }} premiers résultats sont affichés. <a href="{{ path('find_member_number') }}">Refaire la recherche</a> avec l'initiale du nom pour la préciser.</p>
+                {% endif %}
             {% elseif not form %}
                 <p class=" col s12 light">Oups, aucun résultats pour ce prénom !</p>
                 <br />
