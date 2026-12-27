@@ -20,6 +20,9 @@
                         <div class="card-content white-text">
                             <span class="card-title"><i class="material-icons left">content_paste</i>{{ dynamicContent.name }}</span>
                             {{ dynamicContent.description }}
+                            {% if refusals[dynamicContent.id] %}
+                                <p class="yellow-text" data-cy="refusal"><i class="material-icons tiny">warning</i> Texte non utilisé, à corriger. {{ refusals[dynamicContent.id] }}</p>
+                            {% endif %}
                             {% if dynamicContent.updatedBy %}
                                 <br />
                                 <br />

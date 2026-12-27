@@ -172,11 +172,6 @@ class Membership
         }
     }
 
-    public function getTmpToken($key = '')
-    {
-        return md5($this->getId() . $this->getMemberNumber() . $key . date('d'));
-    }
-
     /**
      * Get id.
      *

@@ -65,7 +65,7 @@
     ".": {
       "release-type": "php",
       "extra-files": [
-        "app/config/config.yml"
+        "config/services.yaml"
       ]
     }
   }

@@ -3,6 +3,7 @@
 namespace App\Tests\Functional\Controller;
 
 use App\Entity\EmailLog;
+use App\Entity\EmailTemplate;
 use App\Mail\MailQueueStatus;
 use App\Tests\Functional\FunctionalTestCase;
 use App\Tests\Support\Builder\BeneficiaryBuilder;
@@ -80,6 +81,71 @@ class MailControllerSendTest extends FunctionalTestCase
         $this->assertSame([EmailLog::STATUS_SENT, EmailLog::STATUS_SENT], $this->statuses('Hello queue'), 'No run of app:mail:send-pending: nobody would send the queue.');
         $flashes = $client->getContainer()->get('session')->getFlashBag()->peekAll();
         $this->assertSame(['2 messages envoyés'], $flashes['success']);
+    }
+
+    public function testATextThatCannotBeUsedIsSentToNobodyAndComesBack(): void
+    {
+        $client = $this->loginAs('admin');
+
+        $crawler = $this->send($client, ['Nadia Queue', 'Omar Queue'], [
+            'message' => 'Bonjour {{ beneficiary.firstname|json_encode }}',
+            'cci' => '["guest@example.org"]',
+        ]);
+
+        $this->assertSame([], $this->statuses('Hello queue'));
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertStringContainsString('Aucun message envoyé. Le filtre « json_encode » n\'est pas disponible dans ce texte.', $crawler->text());
+        $this->assertSame('Bonjour {{ beneficiary.firstname|json_encode }}', $crawler->filterXPath('//textarea[@name="form[message]"]')->text());
+        $this->assertSame('Hello queue', $crawler->filterXPath('//input[@name="form[subject]"]')->attr('value'));
+        $this->assertSame('["guest@example.org"]', $crawler->filterXPath('//input[@name="form[cci]"]')->attr('value'));
+        $recipients = implode(' ', $crawler->filterXPath('//input[starts-with(@name, "form[to]")]')->extract(['value']));
+        $this->assertStringContainsString('Nadia Queue', $recipients);
+        $this->assertStringContainsString('Omar Queue', $recipients);
+    }
+
+    /**
+     * The text can depend on the member: every mail is ready before the first one leaves.
+     */
+    public function testATextThatCannotBeUsedForOneMemberIsSentToNobody(): void
+    {
+        $this->queueEnabled('0');
+        $client = $this->loginAs('admin');
+
+        $crawler = $this->send($client, ['Paula Queue', 'Quentin Queue'], [
+            'message' => "{% if beneficiary.firstname == 'Quentin' %}{{ '<i>demain</i>'|date('d/m') }}{% endif %}",
+        ]);
+
+        $this->assertSame([], $this->statuses('Hello queue'));
+        $this->assertStringContainsString('Aucun message envoyé. Ce texte ne peut pas être affiché', $crawler->text());
+        $this->assertCount(0, $crawler->filterXPath('//i[text()="demain"]'), 'The reason quotes the text as it is written.');
+    }
+
+    public function testAnUnfinishedTagIsExplained(): void
+    {
+        $client = $this->loginAs('admin');
+
+        $crawler = $this->send($client, ['Rachel Queue'], ['message' => 'Bonjour {{ beneficiary.firstname']);
+
+        $this->assertSame([], $this->statuses('Hello queue'));
+        $this->assertStringContainsString('Aucun message envoyé. Ce texte contient une erreur d\'écriture à la ligne', $crawler->text());
+    }
+
+    public function testTheTemplateSurroundsTheMessage(): void
+    {
+        $this->queueEnabled('0');
+        $client = $this->loginAs('admin');
+        $template = new EmailTemplate();
+        $template->setName('Newsletter');
+        $template->setDescription('');
+        $template->setContent('<h1>{{ site_name }}</h1>{{template_content}}<p>À bientôt {{ beneficiary.firstname }}</p>');
+        static::persist($template);
+
+        $this->send($client, ['Sonia Queue'], ['template' => (string) $template->getId(), 'message' => 'Bonjour **{{ beneficiary.firstname }}**']);
+
+        $body = static::$container->get('doctrine')->getConnection()->fetchOne("SELECT body FROM email_log WHERE subject = 'Hello queue'");
+        $this->assertStringContainsString('<strong>Sonia</strong>', $body);
+        $this->assertStringContainsString('<p>À bientôt Sonia</p>', $body);
+        $this->assertStringNotContainsString('{{', $body);
     }
 
     /**

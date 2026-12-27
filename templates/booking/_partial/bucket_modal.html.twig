@@ -56,7 +56,7 @@
                             <strong>{% if shift.fixe %}fixe{% else %}volant{% endif %}</strong>
                         {% endif %}
                         réservé
-                        {% if shift.shifter != shift.booker.beneficiary and display_names %}
+                        {% if (not shift.booker or shift.shifter != shift.booker.beneficiary) and display_names %}
                             pour <a href="{{ path("member_show", { 'member_number': shift.shifter.membership.memberNumber }) }}" target="_blank">{{ shift.shifter }}</a>
                         {% endif %}
                         le <i>{{ shift.bookedTime | date_fr_full_with_time }}</i>

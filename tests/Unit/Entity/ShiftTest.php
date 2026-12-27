@@ -506,42 +506,6 @@ class ShiftTest extends TestCase
         $this->assertFalse($shift2->isFirstByShifter());
     }
 
-    // ── TmpToken ─────────────────────────────────────────────────────
-
-    public function testGetTmpTokenIsDeterministic(): void
-    {
-        $shift = $this->createShift(
-            new \DateTime('2024-06-15 09:00'),
-            new \DateTime('2024-06-15 12:00')
-        );
-
-        $reflection = new \ReflectionClass($shift);
-        $idProperty = $reflection->getProperty('id');
-        $idProperty->setAccessible(true);
-        $idProperty->setValue($shift, 1);
-
-        $token1 = $shift->getTmpToken('secret');
-        $token2 = $shift->getTmpToken('secret');
-
-        $this->assertSame($token1, $token2);
-        $this->assertSame(32, strlen($token1));
-    }
-
-    public function testGetTmpTokenDifferentKeysProduceDifferentTokens(): void
-    {
-        $shift = $this->createShift(
-            new \DateTime('2024-06-15 09:00'),
-            new \DateTime('2024-06-15 12:00')
-        );
-
-        $reflection = new \ReflectionClass($shift);
-        $idProperty = $reflection->getProperty('id');
-        $idProperty->setAccessible(true);
-        $idProperty->setValue($shift, 1);
-
-        $this->assertNotSame($shift->getTmpToken('key1'), $shift->getTmpToken('key2'));
-    }
-
     // ── Display methods ──────────────────────────────────────────────
 
     public function testGetDisplayDateSeperateTime(): void
@@ -564,6 +528,26 @@ class ShiftTest extends TestCase
 
         $expected = '22/07/2024 de 9h30 à 12h30';
         $this->assertSame($expected, $shift->getDisplayDateWithTime());
+    }
+
+    public function testGetDisplayDateLongWithTime(): void
+    {
+        $shift = $this->createShift(
+            new \DateTime('2022-07-22 09:30'),
+            new \DateTime('2022-07-22 12:30')
+        );
+
+        $this->assertSame('vendredi 22 juillet de 9h30 à 12h30', $shift->getDisplayDateLongWithTime());
+    }
+
+    public function testGetDisplayDateFullWithTime(): void
+    {
+        $shift = $this->createShift(
+            new \DateTime('2022-07-22 09:30'),
+            new \DateTime('2022-07-22 12:30')
+        );
+
+        $this->assertSame('vendredi 22 juillet 2022 de 9h30 à 12h30', $shift->getDisplayDateFullWithTime());
     }
 
     // ── createdAt lifecycle ──────────────────────────────────────────

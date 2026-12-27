@@ -340,6 +340,18 @@ class EmailingEventListenerTest extends KernelTestCase
         $this->assertEmailCount(1);
     }
 
+    public function testReminderLeavesWithoutATextThatCannotBeUsed(): void
+    {
+        $this->setDynamicContent('SHIFT_REMINDER_EMAIL', 'See you soon, {{ beneficiary.firstname|json_encode }}!');
+        $shift = $this->aBookedShift('Cashier');
+
+        $this->listener()->onShiftReminder(new ShiftReminderEvent($shift));
+
+        $email = $this->theOnlyEmail();
+        $this->assertEmailHtmlBodyContains($email, 'Cashier');
+        $this->assertEmailHtmlBodyNotContains($email, 'See you soon');
+    }
+
     public function testReservedShiftOffersTheFormerShifterToTakeItAgain(): void
     {
         $beneficiary = static::persist(MembershipBuilder::aMembership()->build())->getMainBeneficiary();
@@ -354,9 +366,10 @@ class EmailingEventListenerTest extends KernelTestCase
         $this->assertStringStartsWith('[ESPACE MEMBRES] Reprends ton créneau du ', $email->getSubject());
         $this->assertAddress('To', $beneficiary->getEmail(), $email);
         $this->assertAddress('From', self::SHIFT_ADDRESS, $email);
-        $token = $new->getTmpToken($beneficiary->getId());
-        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/accept?token=' . $token);
-        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/reject?token=' . $token);
+        // plain links: both routes ask for a login, the shifter decides once logged in
+        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/accept"');
+        $this->assertEmailHtmlBodyContains($email, '/' . $new->getId() . '/reject"');
+        $this->assertEmailHtmlBodyNotContains($email, 'token=');
     }
 
     public function testAlertsGoToTheRecipientsWithTheDefaultTemplate(): void
@@ -383,6 +396,18 @@ class EmailingEventListenerTest extends KernelTestCase
         $this->listener()->onShiftAlerts(new ShiftAlertsEvent($alerts, new \DateTime('2030-03-04'), 'LOT5_ALERTS_TEMPLATE', ['a@example.org']));
 
         $this->assertEmailHtmlBodyContains($this->theOnlyEmail(), 'CUSTOM Only 1 shifter');
+    }
+
+    public function testAlertsUseTheDefaultTemplateWhenTheDynamicOneCannotBeUsed(): void
+    {
+        $this->setDynamicContent('LOT5_ALERTS_TEMPLATE', 'CUSTOM {{ alerts|json_encode }}');
+        $alerts = [['bucket' => ['start' => new \DateTime('2030-03-04 09:00'), 'end' => new \DateTime('2030-03-04 12:00')], 'issue' => 'Only 1 shifter']];
+
+        $this->listener()->onShiftAlerts(new ShiftAlertsEvent($alerts, new \DateTime('2030-03-04'), 'LOT5_ALERTS_TEMPLATE', ['a@example.org']));
+
+        $email = $this->theOnlyEmail();
+        $this->assertEmailHtmlBodyContains($email, 'Only 1 shifter');
+        $this->assertEmailHtmlBodyNotContains($email, 'CUSTOM');
     }
 
     /**

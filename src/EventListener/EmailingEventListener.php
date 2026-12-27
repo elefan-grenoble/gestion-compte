@@ -2,6 +2,7 @@
 
 namespace App\EventListener;
 
+use App\Helper\FrenchDate;
 use App\Event\AnonymousBeneficiaryCreatedEvent;
 use App\Event\AnonymousBeneficiaryRecallEvent;
 use App\Event\BeneficiaryAddEvent;
@@ -18,6 +19,7 @@ use App\Event\ShiftFreedEvent;
 use App\Event\ShiftReminderEvent;
 use App\Event\ShiftDeletedEvent;
 use App\Helper\SwipeCard;
+use App\Twig\EditableText;
 use Doctrine\ORM\EntityManagerInterface;
 use Monolog\Logger;
 use Symfony\Component\DependencyInjection\Container;
@@ -274,12 +276,12 @@ class EmailingEventListener
 
         $d = date_diff(new \DateTime('now'), $shift->getStart())->format('%a');
 
-        $emailObject = '[ESPACE MEMBRES] Reprends ton créneau du ' . strftime('%e %B', $formerShift->getStart()->getTimestamp()) . ' dans ' . $d . ' jours';
+        $emailObject = '[ESPACE MEMBRES] Reprends ton créneau du ' . FrenchDate::format($formerShift->getStart(), 'd MMMM') . ' dans ' . $d . ' jours';
         $emailTo = $beneficiary->getEmail();
 
         $router = $this->container->get('router');
-        $accept_url = $router->generate('shift_accept_reserved', ['id' => $shift->getId(), 'token' => $shift->getTmpToken($beneficiary->getId())], UrlGeneratorInterface::ABSOLUTE_URL);
-        $reject_url = $router->generate('shift_reject_reserved', ['id' => $shift->getId(), 'token' => $shift->getTmpToken($beneficiary->getId())], UrlGeneratorInterface::ABSOLUTE_URL);
+        $accept_url = $router->generate('shift_accept_reserved', ['id' => $shift->getId()], UrlGeneratorInterface::ABSOLUTE_URL);
+        $reject_url = $router->generate('shift_reject_reserved', ['id' => $shift->getId()], UrlGeneratorInterface::ABSOLUTE_URL);
 
         $email = (new Email())
             ->subject($emailObject)
@@ -408,9 +410,8 @@ class EmailingEventListener
         $home_url = $router->generate('homepage', [], UrlGeneratorInterface::ABSOLUTE_URL);
 
         $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode('SHIFT_REMINDER_EMAIL');
-        $dynamicContent = $dynamicContent ? $dynamicContent->getContent() : ''; // the coop may have deleted it
-        $template = $this->container->get('twig')->createTemplate($dynamicContent);
-        $dynamicContent = $this->container->get('twig')->render($template, ['beneficiary' => $beneficiary]);
+        // the coop may have deleted it
+        $dynamicContent = $this->container->get(EditableText::class)->renderContent($dynamicContent, null, ['beneficiary' => $beneficiary]);
 
         // send a reminder e-mail to the beneficiary
         if ($beneficiary) {
@@ -483,24 +484,19 @@ class EmailingEventListener
         $recipients = $event->getRecipients();
 
         if ($alerts && $recipients) {
-            $emailObject = '[ALERTE CRENEAUX] ' . strftime('%A %e %B', $date->getTimestamp());
+            $emailObject = '[ALERTE CRENEAUX] ' . FrenchDate::format($date, 'EEEE d MMMM');
             $emailTo = $recipients;
 
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($event->getTemplate());
-            $template = null;
-            if ($dynamicContent) {
-                $template = $this->container->get('twig')->createTemplate($dynamicContent->getContent());
-            } else {
-                $template = 'emails/shift_alerts_default.html.twig';
-            }
 
             $email = (new Email())
                 ->subject($emailObject)
                 ->from(new Address($this->shift_email['address'], $this->shift_email['from_name']))
                 ->to(...$emailTo)
                 ->html(
-                    $this->container->get('twig')->render(
-                        $template,
+                    $this->container->get(EditableText::class)->renderContent(
+                        $dynamicContent,
+                        'emails/shift_alerts_default.html.twig',
                         ['alerts' => $alerts, 'date' => $date]
                     )
                 )

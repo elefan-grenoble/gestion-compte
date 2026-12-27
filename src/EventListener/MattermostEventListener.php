@@ -9,6 +9,7 @@ use GuzzleHttp\RequestOptions;
 use Monolog\Logger;
 use Symfony\Component\DependencyInjection\Container;
 use App\Entity\DynamicContent;
+use App\Twig\EditableText;
 
 class MattermostEventListener
 {
@@ -36,15 +37,10 @@ class MattermostEventListener
         $date = $event->getDate();
 
         if ($alerts && $event->getMattermostHookUrl()) {
-            $template = null;
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($event->getTemplate());
-            if ($dynamicContent) {
-                $template = $this->container->get('twig')->createTemplate($dynamicContent->getContent());
-            } else {
-                $template = 'markdown/shift_alerts_default.md.twig';
-            }
-            $content = $this->container->get('twig')->render(
-                $template,
+            $content = $this->container->get(EditableText::class)->renderContent(
+                $dynamicContent,
+                'markdown/shift_alerts_default.md.twig',
                 ['alerts' => $alerts, 'date' => $date]
             );
 

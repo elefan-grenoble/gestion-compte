@@ -59,6 +59,37 @@ class LeakScannerTest extends TestCase
         $this->assertStringContainsString('is not on example.invalid', $findings[0]);
     }
 
+    /**
+     * Whatever it contains: a text the scanner cannot read is no clean text.
+     */
+    public function testATextThatIsNotUtf8IsReported(): void
+    {
+        $findings = (new LeakScanner())->scanText('line 3', "caf\xE9");
+
+        $this->assertSame(['line 3: could not be checked for e-mail addresses, it is not valid UTF-8'], $findings);
+    }
+
+    public function testTheOtherChecksStillRunOnATextThatIsNotUtf8(): void
+    {
+        $text = "caf\xE9 Bouchard 0612345678 " . password_hash('the-real-users-password', PASSWORD_BCRYPT);
+
+        $findings = (new LeakScanner(['Bouchard']))->scanText('row', $text);
+
+        $this->assertCount(4, $findings);
+        $this->assertStringContainsString('real value "Bouchard" survived', $findings[0]);
+        $this->assertStringContainsString('real credential', $findings[1]);
+        $this->assertStringContainsString('phone number "0612345678"', $findings[2]);
+        $this->assertStringContainsString('not valid UTF-8', $findings[3]);
+    }
+
+    public function testAccentedTextIsReadAsUsual(): void
+    {
+        $scanner = new LeakScanner();
+
+        $this->assertSame([], $scanner->scanText('row', 'Éloïse, « œuvre » : 5 €, eloise@example.invalid'));
+        $this->assertCount(1, $scanner->scanText('row', 'Éloïse, « œuvre » : 5 €, éloïse@gmail.com'));
+    }
+
     public function testAllowedLiteralExemptsDeliberatelyKeptContent(): void
     {
         $scanner = new LeakScanner([], ['contact@elefan.org']);

@@ -173,6 +173,50 @@ class ShiftGenerateCommandTest extends CommandTestCase
         $this->assertCount(2, $this->allShifts());
     }
 
+    /**
+     * One night of these ranges lasts 23 or 25 hours: no day may be skipped or
+     * generated twice, and the shifts keep their time.
+     *
+     * @dataProvider changeOfTimeProvider
+     */
+    public function testGeneratesOneShiftADayAcrossAChangeOfTime(string $date, string $to, array $expected): void
+    {
+        // The changes of time below are those of Paris; CI runs in UTC, which has none.
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Paris');
+
+        try {
+            $job = $this->aJob();
+            foreach (range(0, 6) as $dayOfWeek) {
+                $this->aPeriod($job, $dayOfWeek, '09:00', '12:00', 'A', 'B', 'C', 'D');
+            }
+
+            $this->runCommand('app:shift:generate', ['date' => $date, '--to' => $to]);
+
+            $this->assertSame($expected, array_map(static function (Shift $shift) {
+                return $shift->getStart()->format('Y-m-d H:i') . ' - ' . $shift->getEnd()->format('H:i');
+            }, $this->allShifts()));
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
+    public function changeOfTimeProvider(): array
+    {
+        return [
+            'the clocks go forward on 2027-03-28' => ['2027-03-27', '2027-03-30', [
+                '2027-03-27 09:00 - 12:00',
+                '2027-03-28 09:00 - 12:00',
+                '2027-03-29 09:00 - 12:00',
+            ]],
+            'the clocks go back on 2026-10-25' => ['2026-10-24', '2026-10-27', [
+                '2026-10-24 09:00 - 12:00',
+                '2026-10-25 09:00 - 12:00',
+                '2026-10-26 09:00 - 12:00',
+            ]],
+        ];
+    }
+
     public function testWithoutReferenceTheWeek53Of2026AndTheWeek1Of2027AreBothWeekA(): void
     {
         // Whatever the instance running the tests is configured with

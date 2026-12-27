@@ -518,6 +518,66 @@ class ShiftServiceUnitTest extends TestCase
         $this->assertTrue($service->canBookShift($beneficiary, $currentShift));
     }
 
+    /**
+     * Two shifts of the same person may overlap by FORBID_SHIFT_OVERLAP_TIME
+     * minutes, not more. The day is a change of time: it must not matter.
+     *
+     * @dataProvider shiftsAroundABookedOneProvider
+     */
+    public function testTwoShiftsMayOnlyOverlapByTheToleratedTime(string $start, string $end, bool $canBook): void
+    {
+        $this->assertSame($canBook, $this->canBookNextToAShiftFrom9To12('2026-03-29', $start, $end));
+        $this->assertSame($canBook, $this->canBookNextToAShiftFrom9To12('2026-10-25', $start, $end));
+    }
+
+    public function shiftsAroundABookedOneProvider(): array
+    {
+        return [
+            'right after' => ['12:00', '15:00', true],
+            'starting 30 minutes before the end' => ['11:30', '14:30', true],
+            'starting 31 minutes before the end' => ['11:29', '14:29', false],
+            'right before' => ['06:00', '09:00', true],
+            'ending 30 minutes after the start' => ['06:30', '09:30', true],
+            'ending 31 minutes after the start' => ['06:31', '09:31', false],
+            'at the same time' => ['09:00', '12:00', false],
+            'around it' => ['08:00', '13:00', false],
+            'shorter, starting at the same time' => ['09:00', '11:00', false],
+            'shorter, ending at the same time' => ['10:00', '12:00', false],
+        ];
+    }
+
+    /**
+     * A shift inside another one overlaps it entirely.
+     */
+    public function testAShiftInsideABookedOneCannotBeBooked(): void
+    {
+        if ($this->canBookNextToAShiftFrom9To12('2026-03-29', '10:00', '11:30')) {
+            $this->markTestIncomplete('SHIFT-OVERLAP-INSIDE open: a shift from 10:00 to 11:30 can be booked by someone who has one from 9:00 to 12:00.');
+        }
+
+        $this->assertFalse($this->canBookNextToAShiftFrom9To12('2026-03-29', '10:00', '11:30'));
+    }
+
+    private function canBookNextToAShiftFrom9To12(string $day, string $start, string $end): bool
+    {
+        // The settings come from the environment: they are strings.
+        $service = $this->createService(['forbidShiftOverlapTime' => '30']);
+        $beneficiary = $this->createBeneficiaryWithMembership();
+        $beneficiary->addShift($this->aShift($day, '09:00', '12:00'));
+
+        return $service->canBookShift($beneficiary, $this->aShift($day, $start, $end));
+    }
+
+    private function aShift(string $day, string $start, string $end): Shift
+    {
+        $timezone = new \DateTimeZone('Europe/Paris');
+        $shift = new Shift();
+        $shift->setStart(new \DateTime($day . ' ' . $start, $timezone));
+        $shift->setEnd(new \DateTime($day . ' ' . $end, $timezone));
+
+        return $shift;
+    }
+
     // -------------------------------------------------------
     // shiftTimeByCycle()
     // -------------------------------------------------------

@@ -26,6 +26,31 @@ class AppExtensionTest extends TestCase
     }
 
     /**
+     * @dataProvider dateFilterProvider
+     */
+    public function testDateFiltersWriteFrenchDatesWithoutTheLocaleOfTheProcess(string $filter, string $date, string $expected): void
+    {
+        $this->assertSame($expected, $this->createExtension()->{$filter}(new \DateTime($date)));
+    }
+
+    public function dateFilterProvider(): array
+    {
+        return [
+            'date_fr' => ['date_fr', '2022-06-29 09:30', '29 juin 2022'],
+            'date_fr, first day of the month' => ['date_fr', '2024-03-01 09:30', '1 mars 2024'],
+            'date_fr_long' => ['date_fr_long', '2022-06-29 09:30', 'mercredi 29 juin'],
+            'date_fr_full' => ['date_fr_full', '2022-06-29 09:30', 'mercredi 29 juin 2022'],
+            'date_fr_with_time' => ['date_fr_with_time', '2022-06-29 09:30', '29 juin 2022 à 9h30'],
+            'date_fr_long_with_time' => ['date_fr_long_with_time', '2022-06-29 09:30', 'mercredi 29 juin à 9h30'],
+            'date_fr_full_with_time' => ['date_fr_full_with_time', '2022-08-03 14:05', 'mercredi 3 août 2022 à 14h05'],
+            'date_short' => ['date_short', '2022-06-09 09:30', '09/06/2022'],
+            'date_time' => ['date_time', '2022-06-29 09:30', '29/06/2022 9h30'],
+            'time_short' => ['time_short', '2022-06-29 09:30', '9h30'],
+            'time_short, round hour' => ['time_short', '2022-06-29 10:00', '10h'],
+        ];
+    }
+
+    /**
      * @dataProvider phoneProvider
      */
     public function testToPhoneGroups(?string $phone, string $expected): void

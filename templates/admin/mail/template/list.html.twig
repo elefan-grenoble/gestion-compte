@@ -18,6 +18,9 @@
                     <div class="card-content white-text">
                         <span class="card-title"><i class="material-icons left">content_paste</i>{{ emailTemplate.name }}</span>
                         {{ emailTemplate.description }}
+                        {% if refusals[emailTemplate.id] %}
+                            <p class="yellow-text" data-cy="refusal"><i class="material-icons tiny">warning</i> Modèle inutilisable, à corriger. {{ refusals[emailTemplate.id] }}</p>
+                        {% endif %}
                         {% if emailTemplate.updatedBy %}
                             <br />
                             <br />

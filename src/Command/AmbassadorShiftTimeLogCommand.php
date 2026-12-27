@@ -15,24 +15,27 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use App\Entity\DynamicContent;
 use App\Entity\Membership;
-use Twig\Environment;
+use App\Twig\EditableText;
 
 class AmbassadorShiftTimeLogCommand extends Command
 {
     private $em;
     private $params;
-    private $twig;
+
+    /** @var EditableText */
+    private $editableText;
+
     private $mailer;
 
     public function __construct(
         EntityManagerInterface $em,
         ContainerBagInterface $params,
-        Environment $twig,
+        EditableText $editableText,
         MailerInterface $mailer
     ) {
         $this->em = $em;
         $this->params = $params;
-        $this->twig = $twig;
+        $this->editableText = $editableText;
         $this->mailer = $mailer;
 
         parent::__construct();
@@ -80,19 +83,14 @@ class AmbassadorShiftTimeLogCommand extends Command
 
             $dynamicContent = $this->em->getRepository(DynamicContent::class)->findOneByCode($template);
 
-            if ($dynamicContent) {
-                $template = $this->twig->createTemplate($dynamicContent->getContent());
-            } else {
-                $template = 'emails/shift_late_alerts_default.html.twig';
-            }
-
             $email = (new Email())
                 ->subject($subject)
                 ->from(new Address($shiftEmail['address'], $shiftEmail['from_name']))
                 ->to(...$recipients)
                 ->html(
-                    $this->twig->render(
-                        $template,
+                    $this->editableText->renderContent(
+                        $dynamicContent,
+                        'emails/shift_late_alerts_default.html.twig',
                         ['membership_late_alerts' => $alerts]
                     )
                 )
