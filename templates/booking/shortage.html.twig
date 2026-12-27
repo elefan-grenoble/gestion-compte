@@ -1,0 +1,263 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Créneaux en souffrance - {{ site_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ path('homepage') }}"><i class="material-icons">home</i></a><i class="material-icons">chevron_right</i>
+<i class="material-icons">trending_down</i>&nbsp;Créneaux en souffrance
+{% endblock %}
+
+{% block content %}
+    <h4>Créneaux en souffrance</h4>
+    <p>
+        Où manque-t-il du monde ? Cette page montre le remplissage des créneaux sur une période, sans le nom des personnes inscrites.
+        {% if app.user.beneficiary %}
+            <a href="{{ path('booking') }}">Réserver un créneau</a>
+        {% endif %}
+    </p>
+
+    <form id="shortage-form" method="get" action="{{ path('booking_shortage') }}" novalidate>
+        <div class="row">
+            <fieldset class="col s12 l6 shortage-fieldset">
+                <legend>Période</legend>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="period" value="day"{% if kind == 'day' %} checked{% endif %} />
+                        <span>Dans la journée</span>
+                    </label>
+                </p>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="period" value="rest_of_week"{% if kind == 'rest_of_week' %} checked{% endif %}{% if is_sunday %} disabled{% endif %} />
+                        <span>Jusqu'à la fin de la semaine</span>
+                    </label>
+                </p>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="period" value="next_week"{% if kind == 'next_week' %} checked{% endif %} />
+                        <span>Semaine prochaine</span>
+                    </label>
+                </p>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="period" value="fortnight"{% if kind == 'fortnight' %} checked{% endif %} />
+                        <span>Quinzaine à venir</span>
+                    </label>
+                </p>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="period" value="days"{% if kind == 'days' %} checked{% endif %} />
+                        <span>Les</span>
+                    </label>
+                    <input type="number" class="browser-default shortage-inline-input" name="days" value="{{ days }}" aria-label="Nombre de jours" data-period="days" />
+                    jours à venir
+                </p>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="period" value="range"{% if kind == 'range' %} checked{% endif %} />
+                        <span>Du</span>
+                    </label>
+                    <input type="date" class="browser-default shortage-inline-input" name="start" value="{{ start | date('Y-m-d') }}" aria-label="Premier jour" data-period="range" />
+                    au
+                    <input type="date" class="browser-default shortage-inline-input" name="end" value="{{ end | date('Y-m-d') }}" aria-label="Dernier jour" data-period="range" />
+                    <br />
+                    <span class="grey-text">{{ max_days }} jours au plus.</span>
+                </p>
+            </fieldset>
+
+            <fieldset class="col s12 l6 shortage-fieldset">
+                <legend>Affichage</legend>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="show" value="incomplete"{% if show == 'incomplete' %} checked{% endif %} />
+                        <span>Créneaux avec des places libres</span>
+                    </label>
+                </p>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="show" value="full"{% if show == 'full' %} checked{% endif %} />
+                        <span>Créneaux complets</span>
+                    </label>
+                </p>
+                <p>
+                    <label>
+                        <input type="radio" class="with-gap" name="show" value="all"{% if show == 'all' %} checked{% endif %} />
+                        <span>Tous les créneaux</span>
+                    </label>
+                </p>
+                <p>
+                    <label>
+                        <input type="checkbox" class="filled-in" name="hide_full_days" value="1"{% if hide_full_days %} checked{% endif %} />
+                        <span>Masquer les jours complets</span>
+                    </label>
+                </p>
+                {% if period and jobs | length > 1 %}
+                    <p>Masquer un poste :</p>
+                    {% for job_id, job_name in jobs %}
+                        <p>
+                            <label>
+                                <input type="checkbox" class="filled-in" name="hide_jobs[]" value="{{ job_id }}"{% if job_id in hidden_jobs %} checked{% endif %} />
+                                <span>{{ job_name }}</span>
+                            </label>
+                        </p>
+                    {% endfor %}
+                {% endif %}
+            </fieldset>
+        </div>
+        <button type="submit" class="btn waves-effect waves-light teal">
+            <i class="material-icons left">refresh</i>Mettre à jour
+        </button>
+    </form>
+
+    {% if error %}
+        <div class="card-panel red lighten-4" id="shortage-error">
+            <i class="material-icons left">warning</i>{{ error }}
+        </div>
+    {% else %}
+        <h5 id="shortage-period">{{ period.label }}</h5>
+        <p id="shortage-summary">
+            {% if period.days == 1 %}
+                Le {{ period.start | date('d/m/Y') }} :
+            {% else %}
+                Du {{ period.start | date('d/m/Y') }} au {{ period.end | date('d/m/Y') }} :
+            {% endif %}
+            {% if totals.places == 0 %}
+                aucun créneau.
+            {% else %}
+                <strong>{{ totals.free }}</strong> place{% if totals.free > 1 %}s{% endif %} libre{% if totals.free > 1 %}s{% endif %}
+                sur {{ totals.places }}, soit un taux d'occupation de {{ totals.rate }}&nbsp;%.
+            {% endif %}
+        </p>
+
+        {% if slots_by_day is empty %}
+            <p id="shortage-empty">Aucun créneau ne correspond à ces critères.</p>
+        {% else %}
+            <div class="shortage-table">
+                <table id="shortage-slots" class="highlight">
+                    <thead>
+                        <tr>
+                            <th scope="col">Horaire</th>
+                            <th scope="col">Poste</th>
+                            <th scope="col" class="right-align">Places libres</th>
+                            <th scope="col" class="right-align">Places</th>
+                            <th scope="col">Taux d'occupation</th>
+                        </tr>
+                    </thead>
+                    {% for day, slots in slots_by_day %}
+                        {% set first_slot = slots | first %}
+                        {% set previous_day = first_slot.start | date_modify('-1 day') | date('Y-m-d') %}
+                        <tbody data-day="{{ day }}">
+                            {% if first_slot.start | date('N') == 1 and week_ending_on[previous_day] is defined %}
+                                {% set previous_week = week_ending_on[previous_day] %}
+                                <tr class="shortage-week">
+                                    <td colspan="5">
+                                        Taux d'occupation des {{ previous_week.days }} jours précédents :
+                                        <strong>{{ previous_week.rate }}&nbsp;%</strong>
+                                    </td>
+                                </tr>
+                            {% endif %}
+                            <tr class="shortage-day blue-grey lighten-5">
+                                <th colspan="5" scope="colgroup">{{ first_slot.start | date_fr_full }}</th>
+                            </tr>
+                            {% for slot in slots %}
+                                <tr data-job="{{ slot.jobId }}"{% if slot.free == 0 %} class="grey-text"{% endif %}>
+                                    <td>{{ slot.start | time_short }} – {{ slot.end | time_short }}</td>
+                                    <td>{{ slot.jobName }}</td>
+                                    <td class="right-align" data-cell="free">{{ slot.free }}</td>
+                                    <td class="right-align" data-cell="places">{{ slot.places }}</td>
+                                    <td data-cell="rate">
+                                        {% if slot.free == 0 %}complet{% else %}{{ slot.rate }}&nbsp;%{% endif %}
+                                        <div class="progress shortage-progress">
+                                            <div class="determinate {% if slot.rate < 25 %}red{% elseif slot.rate < 50 %}orange{% elseif slot.rate < 75 %}lime darken-1{% else %}green{% endif %}" style="width: {{ slot.rate }}%"></div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    {% endfor %}
+                </table>
+            </div>
+        {% endif %}
+
+        <h5>Statistiques sur la période</h5>
+        {% if weeks %}
+            <h6>{% if weeks | length == 1 and (weeks | first).days < 7 %}Taux d'occupation sur la période{% else %}Taux d'occupation par semaine{% endif %}</h6>
+            <p id="shortage-weekly-help" class="grey-text text-darken-2">
+                Pour chaque semaine de la période (du lundi au dimanche), la part des places de créneau déjà réservées.
+                À 100 %, tous les créneaux de la semaine sont complets ; plus le taux est bas, plus il manque de monde.
+                Une place verrouillée n'est pas comptée comme libre.
+            </p>
+            <table id="shortage-weeks" class="striped">
+                <thead>
+                    <tr>
+                        <th scope="col">Du</th>
+                        <th scope="col">Au</th>
+                        <th scope="col" class="right-align">Places libres</th>
+                        <th scope="col" class="right-align">Places</th>
+                        <th scope="col" class="right-align">Taux d'occupation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for week in weeks %}
+                        <tr>
+                            <td>{{ week.first | date('d/m/Y') }}</td>
+                            <td>{{ week.last | date('d/m/Y') }}</td>
+                            <td class="right-align">{{ week.free }}</td>
+                            <td class="right-align">{{ week.places }}</td>
+                            <td class="right-align">{{ week.rate }}&nbsp;%</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+        <h6>Répartition du temps de créneau</h6>
+        {% if distribution.people > 0 %}
+            <p id="shortage-distribution-help" class="grey-text text-darken-2">
+                Combien de personnes font combien d'heures de créneau sur la période. Chaque ligne regroupe les personnes
+                inscrites pour une même durée totale : « 3h00 » et « 10 » signifient que
+                10 personnes ont réservé 3 heures de créneau en tout sur la période. On voit ainsi si les créneaux reposent
+                sur beaucoup de membres ou sur quelques-uns. Aucun nom n'est affiché.
+            </p>
+            <p id="shortage-distribution-summary">
+                <strong>{{ distribution.people }}</strong> personne{% if distribution.people > 1 %}s{% endif %} différente{% if distribution.people > 1 %}s{% endif %},
+                <strong>{{ distribution.shifts }}</strong> créneau{% if distribution.shifts > 1 %}x{% endif %} réservé{% if distribution.shifts > 1 %}s{% endif %}
+                pour un total de <strong>{{ distribution.minutes | duration_from_minutes }}</strong>.
+            </p>
+            <table id="shortage-distribution" class="striped">
+                <thead>
+                    <tr>
+                        <th scope="col">Temps de créneau sur la période</th>
+                        <th scope="col" class="right-align">Nombre de personnes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for minutes, people in distribution.buckets %}
+                        <tr>
+                            <td>{{ minutes | duration_from_minutes }}</td>
+                            <td class="right-align">{{ people }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p id="shortage-nobody">Personne n'est encore inscrit sur cette période.</p>
+        {% endif %}
+    {% endif %}
+{% endblock %}
+
+{% block javascripts %}
+<script>
+    // Typing a number of days or a date selects the matching period.
+    $('#shortage-form [data-period]').on('focus input', function () {
+        $('#shortage-form input[name="period"][value="' + $(this).data('period') + '"]').prop('checked', true);
+    });
+
+    // Every choice refreshes the page at once: the button is only needed without JavaScript.
+    // A number or a date is sent once typed in full (when the field loses the focus or its picker closes).
+    // Nothing is checked here: the server answers a wrong value with a message, for the period that uses it only.
+    $('#shortage-form').on('change', 'input, select', function () {
+        this.form.submit();
+    });
+</script>
+{% endblock %}
