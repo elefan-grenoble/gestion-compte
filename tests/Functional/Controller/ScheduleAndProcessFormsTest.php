@@ -51,9 +51,6 @@ class ScheduleAndProcessFormsTest extends FunctionalTestCase
         $hour = static::entityManager()->getRepository(OpeningHour::class)->findOneBy(['dayOfWeek' => 6]);
         $this->assertNotNull($hour, 'The closed day must be stored: ' . static::pageMessages((string) $client->getResponse()->getContent()));
         $this->assertTrue((bool) $hour->getClosed());
-        if (null !== $hour->getStart() || null !== $hour->getEnd()) {
-            $this->markTestIncomplete('PHP8-B10 open: a closed day created with blank times stores the current time as start and end (edition stores null).');
-        }
         $this->assertNull($hour->getStart());
         $this->assertNull($hour->getEnd());
     }
