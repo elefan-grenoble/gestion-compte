@@ -337,6 +337,81 @@ class ShiftBucketTest extends TestCase
         $this->assertSame(-1, $result);
     }
 
+    /**
+     * The sort functions of PHP 8 need a number telling which of the two shifts
+     * comes first, not only whether the first one does.
+     *
+     * @dataProvider orderedShifts
+     */
+    public function testCompareShiftsTellsWhichShiftComesFirst(Shift $first, Shift $second): void
+    {
+        $this->assertSame(-1, ShiftBucket::compareShifts($first, $second));
+        $this->assertSame(1, ShiftBucket::compareShifts($second, $first));
+    }
+
+    public function orderedShifts(): iterable
+    {
+        yield 'the last one booked first' => [
+            $this->createBookedShift('2024-06-02'),
+            $this->createBookedShift('2024-06-01'),
+        ];
+
+        yield 'the last formation created first, whatever the booking' => [
+            $this->createBookedShift('2024-06-01', $this->createFormation(2)),
+            $this->createBookedShift('2024-06-02', $this->createFormation(1)),
+        ];
+
+        yield 'within a formation, the last one booked first' => [
+            $this->createBookedShift('2024-06-02', $this->createFormation(1)),
+            $this->createBookedShift('2024-06-01', $this->createFormation(1)),
+        ];
+
+        yield 'within a formation, a booked one before a free one' => [
+            $this->createBookedShift('2024-06-01', $this->createFormation(1)),
+            $this->createShift(null, null, null, $this->createFormation(1)),
+        ];
+    }
+
+    public function testCompareShiftsTreatsTwoShiftsBookedAtTheSameTimeAsEqual(): void
+    {
+        $this->assertSame(0, ShiftBucket::compareShifts(
+            $this->createBookedShift('2024-06-01'),
+            $this->createBookedShift('2024-06-01')
+        ));
+    }
+
+    public function testGetSortedShiftsPutsTheFormationsFirstThenTheLastBookingsThenTheFreeShifts(): void
+    {
+        $free = $this->createShift();
+        $bookedFirst = $this->createBookedShift('2024-06-01');
+        $bookedLast = $this->createBookedShift('2024-06-03');
+        $firstFormation = $this->createBookedShift('2024-06-02', $this->createFormation(1));
+        $secondFormation = $this->createShift(null, null, null, $this->createFormation(2));
+
+        $bucket = $this->createBucket([$free, $bookedFirst, $firstFormation, $bookedLast, $secondFormation]);
+
+        $this->assertSame(
+            [$secondFormation, $firstFormation, $bookedLast, $bookedFirst, $free],
+            array_values($bucket->getSortedShifts()->toArray())
+        );
+    }
+
+    private function createBookedShift(string $bookedAt, ?Formation $formation = null): Shift
+    {
+        $shift = $this->createShift(null, null, new Beneficiary(), $formation);
+        $shift->setBookedTime(new \DateTime($bookedAt));
+
+        return $shift;
+    }
+
+    private function createFormation(int $id): Formation
+    {
+        $formation = $this->createMock(Formation::class);
+        $formation->method('getId')->willReturn($id);
+
+        return $formation;
+    }
+
     // ── shiftIntersectFormations (static) ────────────────────────────
 
     public function testShiftIntersectFormationsTrueWhenMatching(): void
