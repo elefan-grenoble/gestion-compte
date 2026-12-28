@@ -170,7 +170,12 @@ class ImportUsersCommandTest extends CommandTestCase
         $this->assertNull($this->userByEmail('last@example.org'));
     }
 
-    public function testANonNumericLimitDoesNotImportTheWholeFile(): void
+    /**
+     * A limit that cannot be read is not "no limit": nothing is imported.
+     *
+     * @dataProvider unreadableLimitProvider
+     */
+    public function testALimitThatIsNotANumberOfLinesImportsNothing(string $limit): void
     {
         $file = $this->csv([
             self::HEADER,
@@ -178,19 +183,16 @@ class ImportUsersCommandTest extends CommandTestCase
             '102;Dupont;Jean;12 rue;38000;Gemenos;;;second@example.org;;;10',
         ]);
 
-        // On 7.4 the progress bar refuses the limit "abc": the import fails before writing anything.
-        $failure = null;
+        $tester = $this->import($file, ['--limit' => $limit]);
 
-        try {
-            $this->import($file, ['--limit' => 'abc']);
-        } catch (\TypeError $failure) {
-        }
+        $this->assertSame(2, $tester->getStatusCode());
+        $this->assertStringContainsString('The limit must be a whole number of lines', $tester->getDisplay());
+        $this->assertCount(0, static::entityManager()->getRepository(User::class)->findAll());
+    }
 
-        $imported = count(static::entityManager()->getRepository(User::class)->findAll());
-        if (null === $failure && $imported > 0) {
-            $this->markTestIncomplete('PHP8-E4 open: --limit=abc is ignored and the whole file is imported (' . $imported . ' accounts).');
-        }
-        $this->assertSame(0, $imported);
+    public function unreadableLimitProvider(): array
+    {
+        return ['a word' => ['abc'], 'empty' => [''], 'zero' => ['0'], 'negative' => ['-1'], 'decimal' => ['1.5']];
     }
 
     /**
