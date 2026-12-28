@@ -238,7 +238,7 @@ class Beneficiary
      */
     public function getFirstname()
     {
-        return ucfirst(strtolower($this->firstname));
+        return ucfirst(strtolower((string) $this->firstname));
     }
 
     /**
@@ -276,7 +276,7 @@ class Beneficiary
      */
     public function getLastname()
     {
-        return strtoupper($this->lastname);
+        return strtoupper((string) $this->lastname);
     }
 
     public function getDisplayName(): string

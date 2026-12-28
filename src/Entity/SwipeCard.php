@@ -257,7 +257,7 @@ class SwipeCard
     // FROM : \CodeItNow\BarcodeBundle\Generator\CINean13::calculateChecksum
     public static function checkEAN13($code, $checksum = null)
     {
-        $c = strlen($code);
+        $c = strlen((string) $code);
         if ($c === 13) {
             if (!$checksum) {
                 $checksum = substr($code, -1, 1);

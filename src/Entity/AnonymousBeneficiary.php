@@ -171,7 +171,7 @@ class AnonymousBeneficiary
      */
     public function getBeneficiariesEmailsAsArray()
     {
-        return array_filter(explode(', ', $this->getBeneficiariesEmails()));
+        return array_filter(explode(', ', (string) $this->getBeneficiariesEmails()));
     }
 
     /**
