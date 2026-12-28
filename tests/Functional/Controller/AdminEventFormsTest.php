@@ -288,6 +288,24 @@ class AdminEventFormsTest extends FunctionalTestCase
         static::assertResponseLacks($client, 'DEADLINE');
     }
 
+    /**
+     * An instance counting registrations by civil year has no registration
+     * duration: the sheet then lists every member who registered once.
+     */
+    public function testTheSignatureSheetHasNoDateLimitWhenNoRegistrationDurationIsConfigured(): void
+    {
+        $event = static::persist($this->anEvent('Vote', new \DateTime('2031-05-04 19:30')));
+        $this->aMemberNamed('Old', 'Ancient', [new \DateTime('2029-01-10')]);
+        $client = null;
+
+        static::withEnv(['REGISTRATION_DURATION' => ''], static function () use (&$client, $event): void {
+            $client = static::aClientWithRoles('ROLE_PROCESS_MANAGER');
+            $client->request('GET', '/admin/events/' . $event->getId() . '/signatures/');
+        });
+
+        static::assertResponseHas($client, 'ANCIENT');
+    }
+
     public function testTheSignatureSheetBlocksTheVoteOfAMemberTooLateInHisShifts(): void
     {
         $event = static::persist($this->anEvent('Vote', new \DateTime('2031-05-04 19:30')));

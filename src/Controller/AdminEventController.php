@@ -414,7 +414,7 @@ class AdminEventController extends AbstractController
             ->andWhere('m.withdrawn != 1 or m.withdrawn is NULL')
         ;
 
-        if (!is_null($registrationDuration = $this->getParameter('registration_duration'))) {
+        if ($registrationDuration = $this->getParameter('registration_duration')) {
             $minLastRegistration = clone $event->getMaxDateOfLastRegistration();
             $minLastRegistration->modify('-' . $registrationDuration);
 

@@ -37,7 +37,7 @@
             {% set proxy_given = event | givenProxy %}
             {% set proxy_received = event | receivedProxies %}
 
-            {% if (registration_duration is not null) %}
+            {% if registration_duration %}
                 {% set minDateOfLastRegistration = event.maxDateOfLastRegistration | date_modify('-' ~ registration_duration) %}
             {% else %}
                 {% set minDateOfLastRegistration = null %}

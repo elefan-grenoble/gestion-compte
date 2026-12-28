@@ -679,12 +679,6 @@ parameters:
 			path: src/Controller/AdminController.php
 
 		-
-			message: '#^Call to function is_null\(\) with string will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: src/Controller/AdminEventController.php
-
-		-
 			message: '#^Method App\\Controller\\AdminEventController\:\:deleteAction\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -1589,12 +1583,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/Controller/EmailTemplateController.php
-
-		-
-			message: '#^Call to function is_null\(\) with string will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: src/Controller/EventController.php
 
 		-
 			message: '#^Method App\\Controller\\EventController\:\:acceptProxyAction\(\) has no return type specified\.$#'

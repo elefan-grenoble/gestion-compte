@@ -301,14 +301,28 @@ class EventMemberFlowsTest extends FunctionalTestCase
             $this->postSearch($client, $event, 'Yolanda');
         });
 
-        $status = $client->getResponse()->getStatusCode();
-        $page = (string) $client->getResponse()->getContent();
-        // PHP 8.3: the error page names DateTime::modify(). PHP 7.4: the page is there, without anybody.
-        if ((500 === $status && false !== strpos($page, 'modify()')) || (200 === $status && false === strpos($page, 'Yolanda'))) {
-            $this->markTestIncomplete('PHP8-B4 open: the proxy search finds nobody with an empty REGISTRATION_DURATION (HTTP ' . $status . ').');
-        }
-        $this->assertSame(200, $status);
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
         static::assertResponseHas($client, 'Yolanda');
+    }
+
+    /**
+     * Same instance, on the page of the event: an old registration does not
+     * keep the member from voting.
+     */
+    public function testTheVoteIsOfferedWhenNoRegistrationDurationIsConfigured(): void
+    {
+        $event = $this->anEvent('Vote', '+30 days');
+        $event->setNeedProxy(true);
+        static::persist($event);
+        $member = $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-3 years')]);
+        $client = null;
+
+        static::withEnv(['REGISTRATION_DURATION' => ''], function () use (&$client, $member, $event): void {
+            $client = $this->clientOf($member);
+            $client->request('GET', '/events/' . $event->getId());
+        });
+
+        static::assertResponseHas($client, sprintf('/events/%d/proxy/give', $event->getId()));
     }
 
     // --- helpers ------------------------------------------------------------------------------

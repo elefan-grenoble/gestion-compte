@@ -296,9 +296,7 @@ class EventController extends AbstractController
 
         $membership = $current_app_user->getBeneficiary()->getMembership();
 
-        $minLastRegistration = clone $event->getMaxDateOfLastRegistration();
         $registrationDuration = $this->getParameter('registration_duration');
-        $minLastRegistration->modify('-' . $registrationDuration);
 
         $search_form = $this->createFormBuilder()
             ->setAction($this->generateUrl('event_proxy_find_beneficiary', ['id' => $event->getId()]))
@@ -321,7 +319,10 @@ class EventController extends AbstractController
                 ->setParameter('current_member', $membership)
             ;
 
-            if (!is_null($registrationDuration)) {
+            if ($registrationDuration) {
+                $minLastRegistration = clone $event->getMaxDateOfLastRegistration();
+                $minLastRegistration->modify('-' . $registrationDuration);
+
                 $beneficiaries_request = $beneficiaries_request
                     ->andWhere('r.date >= :min_last_registration')
                     ->setParameter('min_last_registration', $minLastRegistration)
