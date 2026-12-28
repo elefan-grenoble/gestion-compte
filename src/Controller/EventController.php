@@ -336,7 +336,7 @@ class EventController extends AbstractController
                 ->getResult()
             ;
 
-            $min_time_count = $this->getParameter('time_after_which_members_are_late_with_shifts');
+            $min_time_count = (int) $this->getParameter('time_after_which_members_are_late_with_shifts');
 
             $filtered_beneficiaries = array_filter(
                 $beneficiaries,

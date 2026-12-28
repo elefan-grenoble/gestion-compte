@@ -85,7 +85,7 @@
             <div class="collapsible-body">
                 {# Shift history #}
                 <div class="row">
-                    {% for cycle in -1..(-1 * max_nb_of_past_cycles_to_display) %}
+                    {% for cycle in -1..(-1 * (max_nb_of_past_cycles_to_display | default(0))) %}
                         <div class="col s12 m6 xl4">
                             <h6>Cycle précédent (du {{ membership_service.startOfCycle(member,cycle) | date_short }} au {{ membership_service.endOfCycle(member,cycle) | date_short }})</h6>
                             {% set iscycleexist = cycle in shifts_by_cycle|keys %}

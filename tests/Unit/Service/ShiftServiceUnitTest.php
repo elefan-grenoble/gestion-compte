@@ -407,6 +407,26 @@ class ShiftServiceUnitTest extends TestCase
         $this->assertTrue($service->canBookOnCycle($beneficiary, 0));
     }
 
+    /**
+     * MIN_SHIFT_DURATION left empty counts as 0. The member still has time to
+     * book, so the durations are added up.
+     */
+    public function testAnEmptyMinimalDurationCountsAsZero(): void
+    {
+        $service = $this->createService(['min_shift_duration' => '']);
+        $beneficiary = $this->createBeneficiaryWithMembership();
+
+        $this->membershipService->method('getEndOfCycle')
+            ->willReturn(new \DateTime('+27 days'))
+        ;
+        $this->beneficiaryService->method('getCycleShiftDurationSum')
+            ->willReturn(0)
+        ;
+
+        $this->assertTrue($service->canBookOnCycle($beneficiary, 0));
+        $this->assertSame(0, $service->getMinimalShiftDuration());
+    }
+
     // -------------------------------------------------------
     // isShiftBookable()
     // -------------------------------------------------------
@@ -547,6 +567,16 @@ class ShiftServiceUnitTest extends TestCase
     }
 
     /**
+     * FORBID_SHIFT_OVERLAP_TIME left empty counts as 0: no overlap at all, and
+     * not "the check is off", which is what a negative value means.
+     */
+    public function testAnEmptyToleratedTimeAllowsNoOverlap(): void
+    {
+        $this->assertTrue($this->canBookNextToAShiftFrom9To12('2026-03-29', '12:00', '15:00', ''));
+        $this->assertFalse($this->canBookNextToAShiftFrom9To12('2026-03-29', '11:59', '14:59', ''));
+    }
+
+    /**
      * A shift inside another one overlaps it entirely.
      */
     public function testAShiftInsideABookedOneCannotBeBooked(): void
@@ -558,10 +588,10 @@ class ShiftServiceUnitTest extends TestCase
         $this->assertFalse($this->canBookNextToAShiftFrom9To12('2026-03-29', '10:00', '11:30'));
     }
 
-    private function canBookNextToAShiftFrom9To12(string $day, string $start, string $end): bool
+    private function canBookNextToAShiftFrom9To12(string $day, string $start, string $end, string $toleratedMinutes = '30'): bool
     {
         // The settings come from the environment: they are strings.
-        $service = $this->createService(['forbidShiftOverlapTime' => '30']);
+        $service = $this->createService(['forbidShiftOverlapTime' => $toleratedMinutes]);
         $beneficiary = $this->createBeneficiaryWithMembership();
         $beneficiary->addShift($this->aShift($day, '09:00', '12:00'));
 

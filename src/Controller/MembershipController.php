@@ -177,7 +177,7 @@ class MembershipController extends AbstractController
         }
 
         $period_positions = $membership_service->getPeriodPositions($member);
-        $previous_cycle_start = $membership_service->getStartOfCycle($member, -1 * $this->getParameter('max_nb_of_past_cycles_to_display'));
+        $previous_cycle_start = $membership_service->getStartOfCycle($member, -1 * (int) $this->getParameter('max_nb_of_past_cycles_to_display'));
         $next_cycle_end = $membership_service->getEndOfCycle($member, 1);
         $shifts_by_cycle = $em->getRepository(Shift::class)->findShiftsByCycles($member, $previous_cycle_start, $next_cycle_end);
         $shifts_by_cycle = array_reverse($shifts_by_cycle, true);  // from latest to oldest

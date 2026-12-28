@@ -18,7 +18,7 @@
                 Bénéficiaire de <strong>{{ beneficiary.membership.mainBeneficiary.displayName }}</strong>
             </td>
 
-        {% elseif (beneficiary.membership.getShiftTimeCount(event.maxDateOfLastRegistration) <= time_after_which_members_are_late_with_shifts * 60) %}
+        {% elseif (beneficiary.membership.getShiftTimeCount(event.maxDateOfLastRegistration) <= (time_after_which_members_are_late_with_shifts | default(0)) * 60) %}
             {# this member is too late in his/her shifts cannot vote ---------------------------------- #}
             <td colspan="2" class="wrong" style="background: gray; color: white;">
                 Compteur de créneaux à {{ beneficiary.membership.getShiftTimeCount(event.maxDateOfLastRegistration) | duration_from_minutes }}
@@ -113,7 +113,7 @@
                     <td class="center">#{{ proxy.giver.mainBeneficiary.memberNumber }}</td>
                     <td class="center">{{ proxy.giver.mainBeneficiary.membership.lastRegistration.date | date_short }}</td>
 
-                {% if (proxy.giver.mainBeneficiary.membership.getShiftTimeCount(event.maxDateOfLastRegistration) <= time_after_which_members_are_late_with_shifts * 60) %}
+                {% if (proxy.giver.mainBeneficiary.membership.getShiftTimeCount(event.maxDateOfLastRegistration) <= (time_after_which_members_are_late_with_shifts | default(0)) * 60) %}
                     {# this member is too late in his/her shifts cannot vote ---------------------------------- #}
                     {# Todo: Maybe it should be put in the sign_cells macro #}
                     <td colspan="2" class="wrong" style="background: gray; color: white;">
@@ -156,7 +156,7 @@
         {% set number_of_proxy = 0 %}
 
         {% for beneficiary in beneficiaries %}
-            {% set time_count_ok = not (beneficiary.membership.getShiftTimeCount(event.maxDateOfLastRegistration) <= time_after_which_members_are_late_with_shifts * 60) %}
+            {% set time_count_ok = not (beneficiary.membership.getShiftTimeCount(event.maxDateOfLastRegistration) <= (time_after_which_members_are_late_with_shifts | default(0)) * 60) %}
 
             {% if (event.proxiesByGiver(beneficiary.membership) | length > 0) and beneficiary.isMain %}
                 {% set number_of_proxy = number_of_proxy + 1 %}
