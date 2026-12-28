@@ -71,26 +71,31 @@ class SendMassMailCommandTest extends CommandTestCase
     }
 
     /**
-     * A mass mail cannot be taken back: an empty value says nothing about who
-     * should get it, so nothing is sent.
+     * A mass mail cannot be taken back: a value that is not a number of days
+     * says nothing about who should get it, so nothing is sent.
+     *
+     * @dataProvider unreadableToleranceProvider
      */
-    public function testAnEmptyToleranceIsRefusedBeforeAnythingIsSent(): void
+    public function testAToleranceThatIsNotANumberOfDaysIsRefusedBeforeAnythingIsSent(?string $tolerance): void
     {
         $this->aPopulation();
 
-        $tester = $this->massMail(['--tolerance' => '']);
+        $tester = $this->massMail(['--tolerance' => $tolerance]);
 
-        // On PHP 8 `"" >= 0` is false: the "all members" branch is taken.
-        if (\PHP_MAJOR_VERSION >= 8 && 0 === $tester->getStatusCode()) {
-            $this->assertCount(1, $this->sentEmails());
-            $this->assertSame(
-                ['active@example.org', 'expired-10-days@example.org', 'expired-long-ago@example.org', 'non-member@example.org'],
-                $this->bcc($this->sentEmails()[0])
-            );
-            $this->markTestIncomplete('PHP8-E1 open: --tolerance="" is not refused and mails the former members too.');
-        }
-        $this->assertNotSame(0, $tester->getStatusCode());
+        $this->assertSame(2, $tester->getStatusCode());
+        $this->assertStringContainsString('la tolérance doit être un nombre entier de jours', $tester->getDisplay());
         $this->assertSame([], $this->sentEmails());
+    }
+
+    public function unreadableToleranceProvider(): array
+    {
+        return [
+            'empty' => [''],
+            'option without a value' => [null],
+            'a word' => ['abc'],
+            'a decimal number' => ['1.5'],
+            'a number with its unit' => ['15 jours'],
+        ];
     }
 
     public function testFrozenMembersAreMailedOnlyWhenAskedAndWithdrawnNever(): void
@@ -198,19 +203,11 @@ class SendMassMailCommandTest extends CommandTestCase
 
     private function massMail(array $options, string $sender = self::SENDER): CommandTester
     {
-        try {
-            return $this->runCommand('app:user:mass_mail', array_merge([
-                'from' => $sender,
-                'subject' => 'Newsletter',
-                'file' => $this->htmlFile,
-            ], $options));
-        } catch (\Error $e) {
-            if (false === strpos($e->getMessage(), 'Cannot unpack array with string keys')) {
-                throw $e;
-            }
-            // `->from(...$from)` with ['address' => 'name']: an array with string keys cannot be unpacked before PHP 8.0.
-            $this->markTestIncomplete('PHP8-E2 open: app:user:mass_mail crashes before sending anything on PHP < 8.0 (' . $e->getMessage() . ').');
-        }
+        return $this->runCommand('app:user:mass_mail', array_merge([
+            'from' => $sender,
+            'subject' => 'Newsletter',
+            'file' => $this->htmlFile,
+        ], $options));
     }
 
     private function massMailAndGetMessage(array $options): Email

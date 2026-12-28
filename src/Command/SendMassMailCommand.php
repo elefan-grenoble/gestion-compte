@@ -62,7 +62,7 @@ class SendMassMailCommand extends Command
         $subject = $input->getArgument('subject');
         $file = $input->getArgument('file');
         $test_email = $input->getOption('bat');
-        $tolerance = $input->getOption('tolerance');
+        $tolerance = filter_var($input->getOption('tolerance'), FILTER_VALIDATE_INT);
         $frozen = $input->getOption('frozen');
         $exclude_non_member = $input->getOption('exclude_non_member');
 
@@ -79,6 +79,13 @@ class SendMassMailCommand extends Command
 
         if (!$subject) {
             $output->writeln('<fg=red;> le sujet est requis ! </>');
+
+            return 2;
+        }
+
+        // It decides who gets a mail that cannot be taken back: never guess it.
+        if (false === $tolerance) {
+            $output->writeln('<fg=red;> la tolérance doit être un nombre entier de jours ! </>');
 
             return 2;
         }
