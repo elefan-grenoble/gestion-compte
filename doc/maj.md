@@ -78,8 +78,8 @@ php -m | grep intl
 Pour l'installer sur Debian ou Ubuntu, avec la version de PHP du serveur, puis relancer PHP :
 
 ```shell
-sudo apt install php7.4-intl
-sudo systemctl restart php7.4-fpm
+sudo apt install php8.3-intl
+sudo systemctl restart php8.3-fpm
 ```
 
 Vérifiez aussi le PHP qui sert le site, qui peut être différent de celui de la ligne de commande. Sur un hébergement mutualisé, l'extension s'active dans l'interface de l'hébergeur.
