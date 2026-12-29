@@ -56,6 +56,15 @@ class ImportUsersCommand extends CsvCommand
         $limit = $input->getOption('limit');
         $default_mapping = $input->getOption('default_mapping');
 
+        if (null !== $limit) {
+            $limit = filter_var($limit, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (false === $limit) {
+                $output->writeln('<error>The limit must be a whole number of lines, 1 or more</error>');
+
+                return 2;
+            }
+        }
+
         $delimiter = $this->checkDelimiter($file, $delimiter, $input, $output);
 
         $output->writeln([

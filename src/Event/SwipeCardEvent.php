@@ -16,7 +16,7 @@ class SwipeCardEvent extends Event
      */
     private $beneficiaryCounter;
 
-    public function __construct(?SwipeCard $swipeCard = null, $beneficiaryCounter)
+    public function __construct(?SwipeCard $swipeCard, $beneficiaryCounter)
     {
         $this->swipeCard = $swipeCard;
         $this->beneficiaryCounter = $beneficiaryCounter;

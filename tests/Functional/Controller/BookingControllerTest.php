@@ -153,9 +153,6 @@ class BookingControllerTest extends FunctionalTestCase
 
         $client->request('GET', '/booking/day/' . $shift->getStart()->format('Y-m-d'));
 
-        if (404 === $client->getResponse()->getStatusCode()) {
-            $this->markTestIncomplete('PHP8-A2 open: the public day view is not found, its route lost the default values of {beneficiary} and {cycle}.');
-        }
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         $this->assertStringContainsString($shift->getJob()->getName(), $client->getResponse()->getContent());
     }

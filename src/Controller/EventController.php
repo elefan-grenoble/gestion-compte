@@ -281,6 +281,7 @@ class EventController extends AbstractController
      * Generate a page for a beneficiary to choose a proxy able to vote for an event.
      * Automatically remove:
      * - the withdrawn members
+     * - the members without any registration before the date limit of the event
      * - and if a registration_duration is defined, the members with an expired registration.
      *
      * Goes with the Twig template views/beneficiary/find_member_number.html.twig
@@ -296,9 +297,7 @@ class EventController extends AbstractController
 
         $membership = $current_app_user->getBeneficiary()->getMembership();
 
-        $minLastRegistration = clone $event->getMaxDateOfLastRegistration();
         $registrationDuration = $this->getParameter('registration_duration');
-        $minLastRegistration->modify('-' . $registrationDuration);
 
         $search_form = $this->createFormBuilder()
             ->setAction($this->generateUrl('event_proxy_find_beneficiary', ['id' => $event->getId()]))
@@ -319,14 +318,17 @@ class EventController extends AbstractController
                 ->andWhere('m.withdrawn != 1 or m.withdrawn is NULL')
                 ->andWhere('m != :current_member')
                 ->setParameter('current_member', $membership)
+                ->andWhere('r.date < :max_last_registration')
+                ->setParameter('max_last_registration', $event->getMaxDateOfLastRegistration())
             ;
 
-            if (!is_null($registrationDuration)) {
+            if ($registrationDuration) {
+                $minLastRegistration = clone $event->getMaxDateOfLastRegistration();
+                $minLastRegistration->modify('-' . $registrationDuration);
+
                 $beneficiaries_request = $beneficiaries_request
                     ->andWhere('r.date >= :min_last_registration')
                     ->setParameter('min_last_registration', $minLastRegistration)
-                    ->andWhere('r.date < :max_last_registration')
-                    ->setParameter('max_last_registration', $event->getMaxDateOfLastRegistration())
                 ;
             }
 
@@ -336,7 +338,8 @@ class EventController extends AbstractController
                 ->getResult()
             ;
 
-            $min_time_count = $this->getParameter('time_after_which_members_are_late_with_shifts');
+            // In hours, possibly with a fraction. Left empty in the .env, it counts as 0.
+            $min_time_count = (float) $this->getParameter('time_after_which_members_are_late_with_shifts');
 
             $filtered_beneficiaries = array_filter(
                 $beneficiaries,

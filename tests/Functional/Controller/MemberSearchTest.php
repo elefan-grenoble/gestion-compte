@@ -364,13 +364,8 @@ class MemberSearchTest extends FunctionalTestCase
         $client = static::createClient();
         static::logIn($client, self::VIEWER);
 
-        try {
-            // the values the page's own form submits by default
-            $rows = $this->postForCsv($client, '/ambassador/shifttimelog', ['csv' => 'csv', 'compteurlt' => '0', 'frozen' => '1']);
-        } catch (\TypeError $e) {
-            $this->assertMatchesRegularExpression('/^(join|implode)\(\)/', $e->getMessage());
-            $this->markTestIncomplete('PHP8-C5 open: the CSV export of /ambassador/shifttimelog crashes while streaming (' . $e->getMessage() . ').');
-        }
+        // the values the page's own form submits by default
+        $rows = $this->postForCsv($client, '/ambassador/shifttimelog', ['csv' => 'csv', 'compteurlt' => '0', 'frozen' => '1']);
         $rows = array_values(array_filter($rows, function (array $row) {
             return (int) $row[0] < 1000;
         }));

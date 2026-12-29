@@ -60,18 +60,10 @@ class ApiOauthAnswersTest extends FunctionalTestCase
         $client = static::createClient();
         $user = static::persist(UserBuilder::aUser()->withUsername('robot')->withEmail('robot@example.test')->build());
 
-        try {
-            $client->request('GET', '/api/oauth/nextcloud_user', [], [], $this->bearer($user));
-        } catch (\TypeError $e) {
-            $this->assertStringContainsString('array_map()', $e->getMessage());
-            $this->markTestIncomplete('PHP8-D3 open: /api/oauth/nextcloud_user crashes for an account without beneficiary (' . $e->getMessage() . ').');
-        }
+        $client->request('GET', '/api/oauth/nextcloud_user', [], [], $this->bearer($user));
 
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         $answer = $this->json($client);
-        if (!is_array($answer['groups'])) {
-            $this->markTestIncomplete('PHP8-D3 open: /api/oauth/nextcloud_user answers groups: ' . json_encode($answer['groups']) . ' for an account without beneficiary.');
-        }
         $this->assertSame([], $answer['groups']);
         $this->assertSame('robot@example.test', $answer['email']);
     }

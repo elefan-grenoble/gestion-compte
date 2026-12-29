@@ -97,7 +97,7 @@ parameters:
 			path: src/Command/CsvCommand.php
 
 		-
-			message: '#^Parameter \#1 \$micro_seconds of function usleep expects int, float given\.$#'
+			message: '#^Parameter \#1 \$microseconds of function usleep expects int, float given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Command/CsvCommand.php
@@ -679,12 +679,6 @@ parameters:
 			path: src/Controller/AdminController.php
 
 		-
-			message: '#^Call to function is_null\(\) with string will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: src/Controller/AdminEventController.php
-
-		-
 			message: '#^Method App\\Controller\\AdminEventController\:\:deleteAction\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -1153,12 +1147,6 @@ parameters:
 			path: src/Controller/AmbassadorController.php
 
 		-
-			message: '#^Parameter \#2 \$pieces of function join expects array, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Controller/AmbassadorController.php
-
-		-
 			message: '#^Property App\\Controller\\AmbassadorController\:\:\$registrationEveryCivilYear has no type specified\.$#'
 			identifier: missingType.property
 			count: 1
@@ -1595,12 +1583,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/Controller/EmailTemplateController.php
-
-		-
-			message: '#^Call to function is_null\(\) with string will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: src/Controller/EventController.php
 
 		-
 			message: '#^Method App\\Controller\\EventController\:\:acceptProxyAction\(\) has no return type specified\.$#'
@@ -7423,7 +7405,7 @@ parameters:
 			path: src/Helper/SwipeCard.php
 
 		-
-			message: '#^Parameter \#1 \$input of function str_pad expects string, int\<0, 100000000\> given\.$#'
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int\<0, 100000000\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Helper/SwipeCard.php

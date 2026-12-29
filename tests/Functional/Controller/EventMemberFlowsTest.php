@@ -269,12 +269,7 @@ class EventMemberFlowsTest extends FunctionalTestCase
     public function testTheSearchHidesMembersTooLateInTheirShiftsAndSaysSo(): void
     {
         $event = static::persist($this->anEvent('Vote', '+30 days'));
-        $late = $this->aMemberNamed('Zaphod', 'Late', [new \DateTime('-2 months')]);
-        $log = new TimeLog();
-        $log->setMembership($late);
-        $log->setType(TimeLog::TYPE_CYCLE_END);
-        $log->setTime(-600);
-        static::persist($log);
+        $this->withShiftTime(-600, $this->aMemberNamed('Zaphod', 'Late', [new \DateTime('-2 months')]));
         $this->aMemberNamed('Zaphira', 'Ontime', [new \DateTime('-2 months')]);
         $client = $this->clientOf(static::aMembership());
 
@@ -285,30 +280,64 @@ class EventMemberFlowsTest extends FunctionalTestCase
         static::assertResponseHas($client, 'Certains bénéficiaires ne sont pas présents');
     }
 
+    public function testTheLateLimitOfTheSearchMayHaveAFractionOfAnHour(): void
+    {
+        $event = static::persist($this->anEvent('Vote', '+30 days'));
+        $this->withShiftTime(-555, $this->aMemberNamed('Ursula', 'Almost', [new \DateTime('-2 months')]));
+        $this->withShiftTime(-585, $this->aMemberNamed('Ursuline', 'Late', [new \DateTime('-2 months')]));
+        $searcher = static::aMembership();
+        $client = null;
+
+        static::withEnv(['TIME_AFTER_WHICH_MEMBERS_ARE_LATE_WITH_SHIFTS' => '-9.5'], function () use (&$client, $searcher, $event): void {
+            $client = $this->clientOf($searcher);
+            $this->postSearch($client, $event, 'Ursul');
+        });
+
+        static::assertResponseHas($client, 'Ursula');
+        static::assertResponseLacks($client, 'Ursuline', 'More than 9 hours and a half behind.');
+    }
+
     /**
      * An instance counting registrations by civil year has no registration
-     * duration: the search must still work (the window then has no start).
+     * duration: the search must still work. The window then has no start, but it
+     * still ends at the date limit of the event.
      */
     public function testTheSearchWorksWhenNoRegistrationDurationIsConfigured(): void
     {
         $event = static::persist($this->anEvent('Vote', '+30 days'));
-        $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-2 months')]);
+        $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-3 years')]);
+        $this->aMemberNamed('Yolandine', 'Latecomer', [new \DateTime('+31 days')]);
         $searcher = static::aMembership();
         $client = null;
 
         static::withEnv(['REGISTRATION_DURATION' => ''], function () use (&$client, $searcher, $event): void {
             $client = $this->clientOf($searcher);
-            $this->postSearch($client, $event, 'Yolanda');
+            $this->postSearch($client, $event, 'Yoland');
         });
 
-        $status = $client->getResponse()->getStatusCode();
-        $page = (string) $client->getResponse()->getContent();
-        // PHP 8.3: the error page names DateTime::modify(). PHP 7.4: the page is there, without anybody.
-        if ((500 === $status && false !== strpos($page, 'modify()')) || (200 === $status && false === strpos($page, 'Yolanda'))) {
-            $this->markTestIncomplete('PHP8-B4 open: the proxy search finds nobody with an empty REGISTRATION_DURATION (HTTP ' . $status . ').');
-        }
-        $this->assertSame(200, $status);
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
         static::assertResponseHas($client, 'Yolanda');
+        static::assertResponseLacks($client, 'Yolandine', 'Registered after the date limit.');
+    }
+
+    /**
+     * Same instance, on the page of the event: an old registration does not
+     * keep the member from voting.
+     */
+    public function testTheVoteIsOfferedWhenNoRegistrationDurationIsConfigured(): void
+    {
+        $event = $this->anEvent('Vote', '+30 days');
+        $event->setNeedProxy(true);
+        static::persist($event);
+        $member = $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-3 years')]);
+        $client = null;
+
+        static::withEnv(['REGISTRATION_DURATION' => ''], function () use (&$client, $member, $event): void {
+            $client = $this->clientOf($member);
+            $client->request('GET', '/events/' . $event->getId());
+        });
+
+        static::assertResponseHas($client, sprintf('/events/%d/proxy/give', $event->getId()));
     }
 
     // --- helpers ------------------------------------------------------------------------------
@@ -352,6 +381,15 @@ class EventMemberFlowsTest extends FunctionalTestCase
         $proxy->setOwner($owner);
 
         return static::persist($proxy);
+    }
+
+    private function withShiftTime(int $minutes, Membership $membership): void
+    {
+        $log = new TimeLog();
+        $log->setMembership($membership);
+        $log->setType(TimeLog::TYPE_CYCLE_END);
+        $log->setTime($minutes);
+        static::persist($log);
     }
 
     /**

@@ -58,7 +58,8 @@ class TimeLogEventListener
         $this->due_duration_by_cycle = $this->container->getParameter('due_duration_by_cycle');
         $this->cycle_duration = $this->container->getParameter('cycle_duration');
         $this->registration_duration = $this->container->getParameter('registration_duration');
-        $this->max_time_at_end_of_shift = $this->container->getParameter('max_time_at_end_of_shift');
+        // Left empty in the .env, it counts as 0: PHP 8 refuses to calculate with an empty string.
+        $this->max_time_at_end_of_shift = (int) $this->container->getParameter('max_time_at_end_of_shift');
         $this->use_card_reader_to_validate_shifts = $this->container->getParameter('use_card_reader_to_validate_shifts');
         $this->use_time_log_saving = $this->container->getParameter('use_time_log_saving');
         $this->time_log_saving_shift_free_min_time_in_advance_days = $this->container->getParameter('time_log_saving_shift_free_min_time_in_advance_days');

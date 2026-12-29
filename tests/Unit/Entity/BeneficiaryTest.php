@@ -40,6 +40,7 @@ class BeneficiaryTest extends TestCase
         $this->assertInstanceOf(ArrayCollection::class, $beneficiary->getCommissions());
         $this->assertInstanceOf(ArrayCollection::class, $beneficiary->getFormations());
         $this->assertInstanceOf(ArrayCollection::class, $beneficiary->getShifts());
+        $this->assertInstanceOf(ArrayCollection::class, $beneficiary->getReservedShifts());
     }
 
     // ── Firstname / Lastname formatting ──────────────────────────────

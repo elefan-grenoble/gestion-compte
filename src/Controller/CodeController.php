@@ -253,7 +253,7 @@ class CodeController extends AbstractController
             $current_app_user = $this->get('security.token_storage')->getToken()->getUser();
             $this->logger->info('CODE : confirm code change (logged in)', ['username' => $current_app_user->getUsername()]);
         } else {
-            $token = $request->get('token');
+            $token = $request->get('token', '');
             $parts = explode(',', $swipeCardHelper->vigenereDecode($token));
             $username = $parts[0];
             $timestamp = null;

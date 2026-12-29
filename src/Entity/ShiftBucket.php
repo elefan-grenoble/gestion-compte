@@ -63,7 +63,7 @@ class ShiftBucket
                         return -1;
                     }
 
-                    return $a->getBookedTime() < $b->getBookedTime();
+                    return $b->getBookedTime() <=> $a->getBookedTime();
 
 
                 }
@@ -75,10 +75,10 @@ class ShiftBucket
                 return -1;
             }
             if ($a->getFormation()->getId() != $b->getFormation()->getId()) {
-                return $a->getFormation()->getId() < $b->getFormation()->getId();
+                return $b->getFormation()->getId() <=> $a->getFormation()->getId();
             }
 
-            return $a->getBookedTime() < $b->getBookedTime();
+            return $b->getBookedTime() <=> $a->getBookedTime();
 
 
 

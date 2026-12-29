@@ -77,7 +77,7 @@ class AnonymousBeneficiaryType extends AbstractType
         $builder->get('beneficiaries_emails')->addModelTransformer(new CallbackTransformer(
             function ($beneficiariesAsString) {
                 // transform the string to an array
-                return explode(', ', $beneficiariesAsString);
+                return explode(', ', (string) $beneficiariesAsString);
             },
             function ($beneficiariesAsArray) {
                 // transform the array back to a string

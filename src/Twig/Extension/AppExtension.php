@@ -389,7 +389,7 @@ class AppExtension extends AbstractExtension
 
     public function jsonDecode($str)
     {
-        return json_decode($str);
+        return json_decode((string) $str);
     }
 
     public function qr($text)

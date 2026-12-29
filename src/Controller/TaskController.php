@@ -58,7 +58,7 @@ class TaskController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $date = $form->get('due_date')->getData();
-            $new_date = new \DateTime($date);
+            $new_date = new \DateTime($date ?? 'now');
             $task->setDueDate($new_date);
 
             $em->persist($task);
@@ -101,7 +101,7 @@ class TaskController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $due_date = $form->get('due_date')->getData();
-            $due_date = new \DateTime($due_date);
+            $due_date = new \DateTime($due_date ?? 'now');
             $task->setDueDate($due_date);
 
             $created_at = $form->get('created_at')->getData();

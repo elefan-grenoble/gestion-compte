@@ -396,8 +396,9 @@ class AdminEventController extends AbstractController
 
     /**
      * Generate a printable list Signatures list.
-     * Automatically remove the withdrawn members and if a registration_duration is defined,
-     * the member with an expired registration.
+     * Automatically remove the withdrawn members, those without any registration before the
+     * date limit of the event and, if a registration_duration is defined, those with an
+     * expired registration.
      *
      * @Route("/{id}/signatures/", name="admin_event_signatures", methods={"GET","POST"})
      *
@@ -410,19 +411,18 @@ class AdminEventController extends AbstractController
         $beneficiaries_request = $em->getRepository(Beneficiary::class)->createQueryBuilder('b')
             ->leftJoin('b.membership', 'm')
             ->leftJoin('m.registrations', 'r')
-            ->andWhere('r.date is NOT NULL')
+            ->andWhere('r.date < :max_last_registration')
+            ->setParameter('max_last_registration', $event->getMaxDateOfLastRegistration())
             ->andWhere('m.withdrawn != 1 or m.withdrawn is NULL')
         ;
 
-        if (!is_null($registrationDuration = $this->getParameter('registration_duration'))) {
+        if ($registrationDuration = $this->getParameter('registration_duration')) {
             $minLastRegistration = clone $event->getMaxDateOfLastRegistration();
             $minLastRegistration->modify('-' . $registrationDuration);
 
             $beneficiaries_request = $beneficiaries_request
                 ->andWhere('r.date >= :min_last_registration')
                 ->setParameter('min_last_registration', $minLastRegistration)
-                ->andWhere('r.date < :max_last_registration')
-                ->setParameter('max_last_registration', $event->getMaxDateOfLastRegistration())
             ;
         }
 

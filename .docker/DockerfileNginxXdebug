@@ -1,4 +1,4 @@
-FROM php:7.4-fpm
+FROM php:8.3-fpm-trixie
 
 # Paramétrage de l'heure du conteneur
 ENV TZ=Europe/Paris
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y \
     libfreetype6-dev \
     libjpeg-dev \
     libicu-dev \
-    netcat
+    netcat-openbsd
 
 RUN curl -1sLf 'https://dl.cloudsmith.io/public/symfony/stable/setup.deb.sh' | bash
 RUN apt-get install -y symfony-cli
@@ -40,7 +40,7 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg
 RUN docker-php-ext-install -j$(nproc) pdo_mysql pcntl gd intl
 
 # install xdebug
-RUN pecl install xdebug-3.1.5 \
+RUN pecl install xdebug-3.5.3 \
       && docker-php-ext-enable xdebug  \
       && rm -f /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
 

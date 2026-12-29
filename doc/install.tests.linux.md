@@ -207,13 +207,12 @@ le Makefile exécute les commandes PHP directement au lieu de passer par Docker.
 
 | Target Makefile                     | Job CI correspondant               |
 |-------------------------------------|------------------------------------|
-| `make test-unit`                    | `fast-tests` (PHP 7.4 et 8.1)      |
+| `make test-unit`                    | `fast-tests`                       |
 | `make lint`                         | `phpstan`                          |
-| `make test-integration`, `test-func`| `symfony-tests` (PHP 7.4)          |
-| `make test-coverage`                | `symfony-tests` (PHP 8.1)          |
+| `make test-coverage` (inclut `test-integration` et `test-func`) | `symfony-tests` |
 | `make test-e2e-*`                   | `cypress-tests`                    |
 
-Les jobs PHPUnit tournent en PHP 7.4 et 8.1 (image de production), tous bloquants.
-Le job `symfony-tests` en 8.1 publie la couverture : résumé par namespace dans le
+Tous les jobs tournent en PHP 8.3, comme les images Docker, et sont bloquants.
+Le job `symfony-tests` publie la couverture : résumé par namespace dans le
 récapitulatif du job, rapports complets dans l'artefact `coverage-report`.
 Aucun seuil n'est imposé pour l'instant.

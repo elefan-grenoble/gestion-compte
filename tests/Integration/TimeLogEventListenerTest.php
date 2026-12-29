@@ -602,12 +602,7 @@ class TimeLogEventListenerTest extends KernelTestCase
         $this->aLog($member, TimeLog::TYPE_SHIFT_VALIDATED, 240, (clone $date)->modify('-10 days'));
         [$member] = $this->reload($member);
 
-        try {
-            $this->listener(['max_time_at_end_of_shift' => ''])->onMemberCycleEnd(new MemberCycleEndEvent($member, $date));
-        } catch (\TypeError $e) {
-            $this->assertStringContainsString('Unsupported operand types', $e->getMessage());
-            $this->markTestIncomplete('PHP8-A1 open: an empty MAX_TIME_AT_END_OF_SHIFT stops the cycle end (' . $e->getMessage() . ').');
-        }
+        $this->listener(['max_time_at_end_of_shift' => ''])->onMemberCycleEnd(new MemberCycleEndEvent($member, $date));
 
         $this->assertLogs([
             [TimeLog::TYPE_SHIFT_VALIDATED, 240],

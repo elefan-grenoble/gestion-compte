@@ -9,7 +9,6 @@ use FOS\UserBundle\Model\User as BaseUser;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
-use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping\OrderBy;
 use Doctrine\Common\Collections\Collection;
 
@@ -84,13 +83,50 @@ class User extends BaseUser
 
     }
 
+    /**
+     * What the session keeps of the user: the fields of the parent's
+     * serialize(), in the same order. PHP 8.1 deprecates the classes that only
+     * have serialize() and unserialize(). FOSUserBundle 3 has these two methods,
+     * with the same content: they can be dropped when moving to it.
+     */
+    public function __serialize(): array
+    {
+        return [
+            $this->password,
+            $this->salt,
+            $this->usernameCanonical,
+            $this->username,
+            $this->enabled,
+            $this->id,
+            $this->email,
+            $this->emailCanonical,
+        ];
+    }
+
+    /**
+     * @param array<int, mixed> $data
+     */
+    public function __unserialize(array $data): void
+    {
+        [
+            $this->password,
+            $this->salt,
+            $this->usernameCanonical,
+            $this->username,
+            $this->enabled,
+            $this->id,
+            $this->email,
+            $this->emailCanonical,
+        ] = $data;
+    }
+
     public function getGroups()
     {
         if ($this->getBeneficiary()) {
             return $this->getBeneficiary()->getFormations()->toArray();
         }
 
-        return new ArrayCollection();
+        return [];
 
     }
 

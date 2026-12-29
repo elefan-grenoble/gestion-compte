@@ -10,7 +10,6 @@ use App\Tests\Support\Builder\BeneficiaryBuilder;
 use App\Tests\Support\Builder\MembershipBuilder;
 use App\Tests\Support\Builder\UserBuilder;
 use App\Tests\Support\ShiftScenarios;
-use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 
 /**
  * Creating a membership at /member/new through the real form: the amount
@@ -52,34 +51,56 @@ class MemberCreationTest extends FunctionalTestCase
     {
         return [
             'zero' => ['0'],
+            'zero with decimals' => ['0,00'],
             'negative' => ['-5'],
         ];
     }
 
-    public function testAnEmptyAmountIsRefusedWithAFormError(): void
+    /**
+     * A super admin may register a membership for free, but has to write it.
+     *
+     * @dataProvider adminRoles
+     */
+    public function testAnEmptyAmountIsRefusedWithAFormError(string $role): void
     {
         $client = static::createClient();
-        $admin = $this->anAdmin();
+        $admin = $this->anAdmin($role);
         static::logIn($client, $admin);
         $before = $this->countMemberships();
         $client->catchExceptions(false);
 
-        try {
-            $this->postNewMember($client, 'empty-amount@test.local', '');
-        } catch (NotNullConstraintViolationException $e) {
-            if (false === strpos($e->getMessage(), "Column 'amount' cannot be null")) {
-                throw $e;
-            }
-            $this->assertSame($before, $this->countMemberships());
-            $this->markTestIncomplete('PHP8-C3 open: an empty registration amount at /member/new is not refused by the form (GreaterThan ignores null) and the insert fails with a 500.');
-        }
+        $this->postNewMember($client, 'empty-amount@test.local', '');
+
         $this->assertNotEmpty($this->renderedErrors($client), 'The form error is shown.');
         $this->assertSame($before, $this->countMemberships());
     }
 
     /**
-     * Words are refused through GreaterThan(0) on a text field: on PHP 8 the
-     * comparison of "abc" with 0 changed (PHP8-C1).
+     * @return array<string, array{string}>
+     */
+    public function adminRoles(): array
+    {
+        return [
+            'admin' => ['ROLE_ADMIN'],
+            'super admin' => ['ROLE_SUPER_ADMIN'],
+        ];
+    }
+
+    public function testASuperAdminMayRegisterAMembershipForFree(): void
+    {
+        $client = static::createClient();
+        $admin = $this->anAdmin('ROLE_SUPER_ADMIN');
+        static::logIn($client, $admin);
+
+        $this->postNewMember($client, 'for-free@test.local', '0');
+
+        $user = $this->findUserByEmail('for-free@test.local');
+        $this->assertNotNull($user, json_encode($this->renderedErrors($client)));
+        $this->assertSame('0', (string) $user->getBeneficiary()->getMembership()->getLastRegistration()->getAmount());
+    }
+
+    /**
+     * The field is a text: compared with 0 as it is, a word is more than 0 on PHP 8.
      *
      * @dataProvider wordAmounts
      */
@@ -92,13 +113,7 @@ class MemberCreationTest extends FunctionalTestCase
 
         $this->postNewMember($client, $email, $amount);
 
-        $user = $this->findUserByEmail($email);
-        if (\PHP_MAJOR_VERSION >= 8 && null !== $user) {
-            $this->assertSame($amount, (string) $user->getBeneficiary()->getMembership()->getLastRegistration()->getAmount());
-            $this->assertSame(['La nouvelle adhésion a bien été prise en compte !'], static::flashes($client)['success'] ?? []);
-            $this->markTestIncomplete('PHP8-C1 open: a membership is created with the registration amount "' . $amount . '" (GreaterThan(0) accepts a word on PHP 8).');
-        }
-        $this->assertNull($user, 'Nobody is created for the amount "' . $amount . '".');
+        $this->assertNull($this->findUserByEmail($email), 'Nobody is created for the amount "' . $amount . '".');
         $this->assertNotEmpty($this->renderedErrors($client), 'The form error is shown.');
     }
 
@@ -171,8 +186,7 @@ class MemberCreationTest extends FunctionalTestCase
 
     /**
      * The re-registration of an existing membership has a second check on the
-     * amount (floatval), so words and zero are refused even on PHP 8 where the
-     * form constraint lets a word through (PHP8-C1).
+     * amount, after the constraint of the form.
      *
      * @dataProvider reRegistrationAmounts
      */
@@ -198,7 +212,7 @@ class MemberCreationTest extends FunctionalTestCase
             $this->assertCount(2, $registrations);
             $this->assertSame($amount, (string) $registrations->first()->getAmount());
         } else {
-            // the form constraint (PHP 7.4) or the floatval check (PHP 8) refuses it: no message is promised
+            // the form is refused without a message on the page the member goes back to
             $this->assertSame([], static::flashes($client)['success'] ?? []);
             $this->assertCount(1, $registrations);
         }
@@ -218,11 +232,11 @@ class MemberCreationTest extends FunctionalTestCase
         ];
     }
 
-    private function anAdmin(): User
+    private function anAdmin(string $role = 'ROLE_ADMIN'): User
     {
         return static::persist(
             MembershipBuilder::aMembership()
-                ->withMainBeneficiary(BeneficiaryBuilder::aBeneficiary()->withAddress()->withUser(UserBuilder::aUser()->withRoles('ROLE_ADMIN')))
+                ->withMainBeneficiary(BeneficiaryBuilder::aBeneficiary()->withAddress()->withUser(UserBuilder::aUser()->withRoles($role)))
                 ->build()
         )->getMainBeneficiary()->getUser();
     }

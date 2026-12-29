@@ -55,7 +55,7 @@ final class PublicUploadStorageTest extends KernelTestCase
 
         $name = 'public-upload-storage-test-' . bin2hex(random_bytes(4)) . '.png';
         if (!is_dir($mapping['upload_destination'])) {
-            mkdir($mapping['upload_destination'], 0775, true);
+            mkdir($mapping['upload_destination'], 0o775, true);
         }
         $this->createdFile = $mapping['upload_destination'] . '/' . $name;
         file_put_contents($this->createdFile, base64_decode(self::PNG));

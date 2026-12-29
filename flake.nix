@@ -1,21 +1,21 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-22.11";
-    nixpkgs-old.url = "github:nixos/nixpkgs/nixos-22.05"; # Keep it until php74 is no longer needed
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     devenv.url = "github:cachix/devenv";
   };
-  outputs = { self, nixpkgs, nixpkgs-old, devenv, ... }@ inputs:
+  outputs = { self, nixpkgs, devenv, ... }@ inputs:
     let
       pkgs = import nixpkgs { system = "x86_64-linux"; };
-      pkgs-old = import nixpkgs-old { system = "x86_64-linux"; };
+      php = pkgs.php83;
 
-      composer = pkgs-old.php74Packages.composer.overrideDerivation (old: rec {
-        version = "2.2.17";
-        src = pkgs.fetchurl {
-          url = "https://getcomposer.org/download/${version}/composer.phar";
-          sha256 = "sha256-7ANNPZLJSrY+vfGiv6n140ywiwQ9rpGVjG/LL0cXDOo=";
-        };
-      });
+      # Composer 2.2 LTS, as in the Docker images
+      composerPhar = pkgs.fetchurl {
+        url = "https://getcomposer.org/download/2.2.34/composer.phar";
+        sha256 = "sha256-jM2xy3kW2OODgCOIBlMI4vM2Dw2U+WSQ0et6S2A/0+8=";
+      };
+      composer = pkgs.writeShellScriptBin "composer" ''
+        exec ${php}/bin/php ${composerPhar} "$@"
+      '';
     in
     {
       devShells.x86_64-linux.default = devenv.lib.mkShell
@@ -31,13 +31,14 @@
 
               languages.php = {
                 enable = true;
-                package = pkgs-old.php74;
+                package = php;
                 packages.composer = composer;
               };
 
               services.mysql = {
                 enable = true;
-                package = pkgs.mariadb_109;
+                # Same version as the production stack
+                package = pkgs.mariadb_1011;
 
                 initialDatabases = [
                   { name = "symfony"; }

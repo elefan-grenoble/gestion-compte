@@ -59,10 +59,11 @@ class AdminOpeningHourController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $closed = $form->get('closed')->getData();
             $start = $form->get('start')->getData();
-            $openingHour->setStart(new \DateTime($start));
             $end = $form->get('end')->getData();
-            $openingHour->setEnd(new \DateTime($end));
+            $openingHour->setStart($closed ? null : new \DateTime($start));
+            $openingHour->setEnd($closed ? null : new \DateTime($end));
 
             $em->persist($openingHour);
             $em->flush();

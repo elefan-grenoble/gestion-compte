@@ -13,7 +13,10 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\GreaterThan;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 class RegistrationType extends AbstractType
 {
@@ -55,7 +58,7 @@ class RegistrationType extends AbstractType
                 if ($registration) {
                     if (!$registration->getAmount()) {
                         $form->add('amount', TextType::class, ['label' => 'Montant', 'attr' => ['placeholder' => '15'],
-                            'constraints' => [new GreaterThan(0)]]);
+                            'constraints' => [self::moreThanZero()]]);
                     } else {
                         $form->add('amount', TextType::class, ['label' => 'Montant', 'attr' => ['disabled' => 'true']]);
                     }
@@ -88,7 +91,8 @@ class RegistrationType extends AbstractType
                     ]); // todo, make it dynamic
                 }
             } else {
-                $form->add('amount', TextType::class, ['label' => 'Montant', 'attr' => ['placeholder' => '15']]);
+                $form->add('amount', TextType::class, ['label' => 'Montant', 'attr' => ['placeholder' => '15'],
+                    'constraints' => [new NotBlank()]]);
                 $form->add('registrar', EntityType::class, [
                     'label' => 'Enregistrée par',
                     'class' => 'App:User',
@@ -111,5 +115,16 @@ class RegistrationType extends AbstractType
 
         });
 
+    }
+
+    /**
+     * The amount is a text: it is read as a number first, as newRegistration()
+     * does. Compared as it is, "gratuit" or "0,00" is more than 0 on PHP 8.
+     */
+    private static function moreThanZero(): Callback
+    {
+        return new Callback(static function (?string $amount, ExecutionContextInterface $context): void {
+            $context->getValidator()->inContext($context)->validate((float) $amount, new GreaterThan(0));
+        });
     }
 }

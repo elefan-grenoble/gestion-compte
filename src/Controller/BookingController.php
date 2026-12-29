@@ -69,7 +69,7 @@ class BookingController extends AbstractController
         $member = $this->getUser()->getBeneficiary()->getMembership();
 
         $period_positions = $membership_service->getPeriodPositions($member);
-        $preceding_previous_cycle_start = $membership_service->getStartOfCycle($member, -1 * $this->getParameter('max_nb_of_past_cycles_to_display'));
+        $preceding_previous_cycle_start = $membership_service->getStartOfCycle($member, -1 * (int) $this->getParameter('max_nb_of_past_cycles_to_display'));
         $next_cycle_end = $membership_service->getEndOfCycle($member, 1);
         $shifts_by_cycle = $em->getRepository(Shift::class)->findShiftsByCycles($member, $preceding_previous_cycle_start, $next_cycle_end);
 
@@ -195,9 +195,13 @@ class BookingController extends AbstractController
     }
 
     /**
+     * {beneficiary} and {cycle} are optional in the URL because their parameters
+     * have a default value. From PHP 8.1 on, a parameter followed by a required
+     * one has none: keep them last.
+     *
      * @Route("/day/{day}/{beneficiary}/{cycle}", name="booking_by_day", methods={"GET","POST"})
      */
-    public function indexByDayAction(Request $request, string $day, ?Beneficiary $beneficiary = null, int $cycle = 0, ShiftService $shift_service): Response
+    public function indexByDayAction(Request $request, ShiftService $shift_service, string $day, ?Beneficiary $beneficiary = null, int $cycle = 0): Response
     {
         // L'utilisateur⋅ice doit être connecté⋅e pour accéder aux données d'un bénéficiaire
         if (!is_null($beneficiary)) {

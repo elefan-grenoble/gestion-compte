@@ -5,7 +5,7 @@ set -eu
 cd /var/www/app
 
 if [ "${1:-}" = php-fpm ] && ! command -v php-fpm >/dev/null; then
-    echo "app-entrypoint: no php-fpm in this image: build the prod target with --build-arg PHP_BASE_IMAGE=php:7.4-fpm." >&2
+    echo "app-entrypoint: no php-fpm in this image: build the prod target with --build-arg PHP_BASE_IMAGE=php:8.3-fpm-trixie." >&2
     exit 1
 fi
 

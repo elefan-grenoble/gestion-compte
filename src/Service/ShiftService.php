@@ -49,11 +49,12 @@ class ShiftService
         $this->beneficiaryService = $beneficiaryService;
         $this->membershipService = $membershipService;
         $this->due_duration_by_cycle = $due_duration_by_cycle;
-        $this->min_shift_duration = $min_shift_duration;
+        // Left empty in the .env, a number counts as 0: PHP 8 does not read an empty string as 0 any more.
+        $this->min_shift_duration = (int) $min_shift_duration;
         $this->newUserStartAsBeginner = $newUserStartAsBeginner;
         $this->allowExtraShifts = $allowExtraShifts;
         $this->maxTimeInAdvanceToBookExtraShifts = $maxTimeInAdvanceToBookExtraShifts;
-        $this->forbidShiftOverlapTime = $forbidShiftOverlapTime;
+        $this->forbidShiftOverlapTime = (int) $forbidShiftOverlapTime;
         $this->use_fly_and_fixed = $use_fly_and_fixed;
         $this->fly_and_fixed_allow_fixed_shift_free = $fly_and_fixed_allow_fixed_shift_free;
         $this->use_time_log_saving = $use_time_log_saving;
