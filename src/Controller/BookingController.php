@@ -256,7 +256,8 @@ class BookingController extends AbstractController
         $defaultFrom->setTimestamp(strtotime('last monday', strtotime('tomorrow')));
         $defaultTo = null;
         $defaultWeek = (new \DateTime())->format('W');
-        $defaultYear = (new \DateTime())->format('Y');
+        // The year this week belongs to: on January 1st, 2027, week 53 is the one of 2026.
+        $defaultYear = (new \DateTime())->format('o');
         $years = $em->getRepository(Shift::class)->getYears();
 
         $filterForm = $this->createFormBuilder()
@@ -295,7 +296,9 @@ class BookingController extends AbstractController
                 'data' => $defaultWeek,
                 'attr' => [
                     'min' => 1,
-                    'max' => 52,
+                    // Some years have 53 weeks (2026, 2032...). Over the maximum, the
+                    // browser sends nothing, even when the filter by date hides this field.
+                    'max' => 53,
                 ],
             ])
             ->add('job', EntityType::class, [

@@ -55,7 +55,7 @@ class BookingControllerAdminTest extends FunctionalTestCase
             'type' => 'date',
             'from' => (new \DateTime('today'))->format('Y-m-d'),
             'to' => '',
-            'year' => (new \DateTime())->format('Y'),
+            'year' => $wanted->getStart()->format('Y'), // one of the years on offer, on December 31st too
             'week' => (new \DateTime())->format('W'),
             'job' => $wanted->getJob()->getId(),
             'filling' => '',
@@ -71,12 +71,16 @@ class BookingControllerAdminTest extends FunctionalTestCase
     /**
      * The years on offer come from SQL, the one selected from PHP: they must
      * be compared as equal, or the filter silently starts on the oldest year.
+     *
+     * It is the year the week belongs to: on January 1st, 2027, week 53 is the
+     * one of 2026.
      */
     public function testTheWeekFilterStartsOnTheCurrentYear(): void
     {
         $client = static::createClient();
         static::aBookableShift(new \DateTime('-1 year 09:00'));
         static::aBookableShift(new \DateTime('today 09:00'));
+        static::aBookableShift(new \DateTime('+1 year 09:00'));
         static::entityManager()->clear();
         static::logIn($client, $this->aMemberWithRoles('ROLE_SHIFT_MANAGER'));
 
@@ -84,7 +88,22 @@ class BookingControllerAdminTest extends FunctionalTestCase
 
         $this->assertGreaterThan(1, $crawler->filterXPath('//select[@name="form[year]"]/option')->count());
         $selected = $crawler->filterXPath('//select[@name="form[year]"]/option[@selected]');
-        $this->assertSame([(new \DateTime())->format('Y')], $selected->extract(['value']));
+        $this->assertSame([(new \DateTime())->format('o')], $selected->extract(['value']));
+    }
+
+    /**
+     * The field is filled with the current week, even hidden behind the filter
+     * by date: over its maximum, the browser does not send the form at all, and
+     * says nothing.
+     */
+    public function testTheWeekFieldAcceptsTheLastWeekOfTheLongestYears(): void
+    {
+        $client = static::createClient();
+        static::logIn($client, $this->aMemberWithRoles('ROLE_SHIFT_MANAGER'));
+
+        $crawler = $client->request('GET', '/booking/admin');
+
+        $this->assertSame(['53'], $crawler->filterXPath('//input[@name="form[week]"]')->extract(['max']));
     }
 
     public function testThePlanningCanBeFilteredByWeek(): void
@@ -92,13 +111,23 @@ class BookingControllerAdminTest extends FunctionalTestCase
         // On Monday right after midnight: the time of the search must not hide the first shifts.
         $this->assertSame(
             ['2031-03-03', '2031-03-08'],
-            $this->daysOfWeek10Of2031('2031-03-02 09:00', '2031-03-03 00:05', '2031-03-08 09:00', '2031-03-10 09:00')
+            $this->daysOfWeek(2031, 10, '2031-03-02 09:00', '2031-03-03 00:05', '2031-03-08 09:00', '2031-03-10 09:00')
+        );
+    }
+
+    /** From Monday, December 27th, 2032 to Sunday, January 2nd, 2033. */
+    public function testThePlanningCanBeFilteredByWeek53(): void
+    {
+        $this->assertSame(
+            ['2032-12-27', '2033-01-01'],
+            $this->daysOfWeek(2032, 53, '2032-12-26 09:00', '2032-12-27 09:00', '2033-01-01 09:00', '2033-01-03 09:00')
         );
     }
 
     public function testTheWeekFilterIncludesTheSunday(): void
     {
-        $days = $this->daysOfWeek10Of2031('2031-03-08 09:00', '2031-03-09 09:00', '2031-03-10 09:00');
+        // From Monday, March 3rd to Sunday, March 9th.
+        $days = $this->daysOfWeek(2031, 10, '2031-03-08 09:00', '2031-03-09 09:00', '2031-03-10 09:00');
 
         if (['2031-03-08'] === $days) {
             $this->markTestIncomplete('BOOKING-WEEK-SUNDAY open: the shifts of Sunday are missing from the planning of the week.');
@@ -107,12 +136,11 @@ class BookingControllerAdminTest extends FunctionalTestCase
     }
 
     /**
-     * Days of the shifts listed by the week filter, for the week from Monday,
-     * March 3rd to Sunday, March 9th, once these shifts exist.
+     * Days of the shifts listed by the week filter, once these shifts exist.
      *
      * @return string[]
      */
-    private function daysOfWeek10Of2031(string ...$starts): array
+    private function daysOfWeek(int $year, int $week, string ...$starts): array
     {
         $client = static::createClient();
         // A job of their own: the shifts of the fixtures, dated from today, may fall in that week.
@@ -128,8 +156,8 @@ class BookingControllerAdminTest extends FunctionalTestCase
             'type' => 'week',
             'from' => '2031-01-01',
             'to' => '',
-            'year' => '2031',
-            'week' => '10',
+            'year' => (string) $year,
+            'week' => (string) $week,
             'job' => $jobId,
             'filling' => '',
             'filter' => '',
@@ -170,7 +198,7 @@ class BookingControllerAdminTest extends FunctionalTestCase
             'type' => 'date',
             'from' => (new \DateTime('today'))->format('Y-m-d'),
             'to' => '',
-            'year' => (new \DateTime())->format('Y'),
+            'year' => $first->getStart()->format('Y'), // one of the years on offer, on December 31st too
             'week' => (new \DateTime())->format('W'),
             'job' => $first->getJob()->getId(),
             'filling' => '',
