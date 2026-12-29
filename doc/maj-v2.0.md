@@ -25,7 +25,8 @@ La version 2.0 exige PHP 8.3 (la 1.47 tournait sur PHP 7.4, qui n'est plus maint
   1. dans nginx, faire pointer `fastcgi_pass` vers le php-fpm 8.3 (par exemple `unix:/run/php/php8.3-fpm.sock`) ;
   2. reporter dans `/etc/php/8.3/` les réglages faits pour la 7.4 (`date.timezone`, `memory_limit`, pool php-fpm) et le [durcissement recommandé](install.serveur.md#sécurité-php-cve-2026-109618--cve-2026-109619) ;
   3. dans `.env`, mettre `PHP_SERVICE_NAME='php8.3-fpm'` ;
-  4. passer la commande `php` en 8.3 avec `sudo update-alternatives --set php /usr/bin/php8.3` : la crontab, Composer et les commandes de ce guide s'en servent. Si une autre application du serveur a besoin de `php` en 7.4, écrire plutôt `php8.3` dans la crontab et dans ces commandes (pour Composer : `php8.3 "$(command -v composer)" install`).
+  4. tant que la 1.47 est en service, écrire `php8.3` à la place de `php` dans les commandes de ce guide et du [guide d'installation](install.serveur.md) (pour Composer : `php8.3 "$(command -v composer)" install`) ;
+  5. à la bascule seulement, passer la commande `php` en 8.3, dont se sert la crontab : `sudo update-alternatives --set php /usr/bin/php8.3`. Pour revenir en 1.47, la remettre sur `/usr/bin/php7.4`. Si une autre application du serveur a besoin de `php` en 7.4, garder plutôt `php8.3` dans ces commandes, et l'écrire aussi dans la crontab.
 
 
 ## Fichier de paramètres
