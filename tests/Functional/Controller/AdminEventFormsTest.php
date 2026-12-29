@@ -290,12 +290,13 @@ class AdminEventFormsTest extends FunctionalTestCase
 
     /**
      * An instance counting registrations by civil year has no registration
-     * duration: the sheet then lists every member who registered once.
+     * duration: an old registration is enough, if it is before the date limit.
      */
-    public function testTheSignatureSheetHasNoDateLimitWhenNoRegistrationDurationIsConfigured(): void
+    public function testTheSignatureSheetKeepsTheDateLimitWhenNoRegistrationDurationIsConfigured(): void
     {
         $event = static::persist($this->anEvent('Vote', new \DateTime('2031-05-04 19:30')));
         $this->aMemberNamed('Old', 'Ancient', [new \DateTime('2029-01-10')]);
+        $this->aMemberNamed('Late', 'Latecomer', [new \DateTime('2031-05-05')]);
         $client = null;
 
         static::withEnv(['REGISTRATION_DURATION' => ''], static function () use (&$client, $event): void {
@@ -304,6 +305,7 @@ class AdminEventFormsTest extends FunctionalTestCase
         });
 
         static::assertResponseHas($client, 'ANCIENT');
+        static::assertResponseLacks($client, 'LATECOMER', 'Registered after the date limit.');
     }
 
     public function testTheSignatureSheetBlocksTheVoteOfAMemberTooLateInHisShifts(): void

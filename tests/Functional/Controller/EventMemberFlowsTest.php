@@ -287,18 +287,20 @@ class EventMemberFlowsTest extends FunctionalTestCase
 
     /**
      * An instance counting registrations by civil year has no registration
-     * duration: the search must still work (the window then has no start).
+     * duration: the search must still work. The window then has no start, but it
+     * still ends at the date limit of the event.
      */
     public function testTheSearchWorksWhenNoRegistrationDurationIsConfigured(): void
     {
         $event = static::persist($this->anEvent('Vote', '+30 days'));
-        $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-2 months')]);
+        $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-3 years')]);
+        $this->aMemberNamed('Yolandine', 'Latecomer', [new \DateTime('+31 days')]);
         $searcher = static::aMembership();
         $client = null;
 
         static::withEnv(['REGISTRATION_DURATION' => ''], function () use (&$client, $searcher, $event): void {
             $client = $this->clientOf($searcher);
-            $this->postSearch($client, $event, 'Yolanda');
+            $this->postSearch($client, $event, 'Yoland');
         });
 
         $this->assertSame(200, $client->getResponse()->getStatusCode());
@@ -315,6 +317,7 @@ class EventMemberFlowsTest extends FunctionalTestCase
         $event->setNeedProxy(true);
         static::persist($event);
         $member = $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-3 years')]);
+        static::assertResponseLacks($client, 'Yolandine', 'Registered after the date limit.');
         $client = null;
 
         static::withEnv(['REGISTRATION_DURATION' => ''], function () use (&$client, $member, $event): void {
