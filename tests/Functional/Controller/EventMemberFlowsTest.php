@@ -269,12 +269,7 @@ class EventMemberFlowsTest extends FunctionalTestCase
     public function testTheSearchHidesMembersTooLateInTheirShiftsAndSaysSo(): void
     {
         $event = static::persist($this->anEvent('Vote', '+30 days'));
-        $late = $this->aMemberNamed('Zaphod', 'Late', [new \DateTime('-2 months')]);
-        $log = new TimeLog();
-        $log->setMembership($late);
-        $log->setType(TimeLog::TYPE_CYCLE_END);
-        $log->setTime(-600);
-        static::persist($log);
+        $this->withShiftTime(-600, $this->aMemberNamed('Zaphod', 'Late', [new \DateTime('-2 months')]));
         $this->aMemberNamed('Zaphira', 'Ontime', [new \DateTime('-2 months')]);
         $client = $this->clientOf(static::aMembership());
 
@@ -283,6 +278,23 @@ class EventMemberFlowsTest extends FunctionalTestCase
         static::assertResponseHas($client, 'Zaphira');
         static::assertResponseLacks($client, 'Zaphod', 'A member 10 hours behind cannot receive a proxy.');
         static::assertResponseHas($client, 'Certains bénéficiaires ne sont pas présents');
+    }
+
+    public function testTheLateLimitOfTheSearchMayHaveAFractionOfAnHour(): void
+    {
+        $event = static::persist($this->anEvent('Vote', '+30 days'));
+        $this->withShiftTime(-555, $this->aMemberNamed('Ursula', 'Almost', [new \DateTime('-2 months')]));
+        $this->withShiftTime(-585, $this->aMemberNamed('Ursuline', 'Late', [new \DateTime('-2 months')]));
+        $searcher = static::aMembership();
+        $client = null;
+
+        static::withEnv(['TIME_AFTER_WHICH_MEMBERS_ARE_LATE_WITH_SHIFTS' => '-9.5'], function () use (&$client, $searcher, $event): void {
+            $client = $this->clientOf($searcher);
+            $this->postSearch($client, $event, 'Ursul');
+        });
+
+        static::assertResponseHas($client, 'Ursula');
+        static::assertResponseLacks($client, 'Ursuline', 'More than 9 hours and a half behind.');
     }
 
     /**
@@ -305,6 +317,7 @@ class EventMemberFlowsTest extends FunctionalTestCase
 
         $this->assertSame(200, $client->getResponse()->getStatusCode());
         static::assertResponseHas($client, 'Yolanda');
+        static::assertResponseLacks($client, 'Yolandine', 'Registered after the date limit.');
     }
 
     /**
@@ -317,7 +330,6 @@ class EventMemberFlowsTest extends FunctionalTestCase
         $event->setNeedProxy(true);
         static::persist($event);
         $member = $this->aMemberNamed('Yolanda', 'Civil', [new \DateTime('-3 years')]);
-        static::assertResponseLacks($client, 'Yolandine', 'Registered after the date limit.');
         $client = null;
 
         static::withEnv(['REGISTRATION_DURATION' => ''], function () use (&$client, $member, $event): void {
@@ -369,6 +381,15 @@ class EventMemberFlowsTest extends FunctionalTestCase
         $proxy->setOwner($owner);
 
         return static::persist($proxy);
+    }
+
+    private function withShiftTime(int $minutes, Membership $membership): void
+    {
+        $log = new TimeLog();
+        $log->setMembership($membership);
+        $log->setType(TimeLog::TYPE_CYCLE_END);
+        $log->setTime($minutes);
+        static::persist($log);
     }
 
     /**
