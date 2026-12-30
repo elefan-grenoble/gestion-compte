@@ -9,7 +9,6 @@ use App\Entity\TimeLog;
 use App\Entity\User;
 use App\Event\ShiftBookedEvent;
 use App\Event\ShiftFreedEvent;
-use App\Event\ShiftValidatedEvent;
 use App\Event\ShiftInvalidatedEvent;
 use App\Event\ShiftDeletedEvent;
 use App\Form\AutocompleteBeneficiaryType;
@@ -19,6 +18,7 @@ use App\Form\ShiftType;
 use App\Security\MembershipVoter;
 use App\Security\ShiftVoter;
 use App\Service\BeneficiaryService;
+use App\Service\ShiftBookingService;
 use App\Service\ShiftService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -148,7 +148,7 @@ class ShiftController extends AbstractController
      *
      * @Security("is_granted('ROLE_USER')")
      */
-    public function bookShiftAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher): Response
+    public function bookShiftAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher, ShiftBookingService $booking_service): Response
     {
         $em = $this->getDoctrine()->getManager();
         $current_user = $this->get('security.token_storage')->getToken()->getUser();
@@ -170,26 +170,9 @@ class ShiftController extends AbstractController
             return new Response($this->generateUrl('booking'), 205);
         }
 
-        if (!$shift->getBooker()) {
-            $shift->setBooker($current_user);
-            $shift->setBookedTime(new \DateTime('now'));
-        }
-        $shift->setShifter($beneficiary);
-        $shift->setLastShifter(null);
-        $shift->setFixe($isFixe);
-        $em->persist($shift);
-
-        $member = $beneficiary->getMembership();
-        if ($member->getFirstShiftDate() == null) {
-            $firstDate = new \DateTime('now');
-            $firstDate->setTime(0, 0, 0);
-            $member->setFirstShiftDate($firstDate);
-            $em->persist($member);
-        }
-
-        $em->flush();
-
-        $event_dispatcher->dispatch(new ShiftBookedEvent($shift, false), ShiftBookedEvent::NAME);
+        /** @var User $booker */
+        $booker = $current_user;
+        $booking_service->book($shift, $beneficiary, $booker, $isFixe, false);
 
         $this->addFlash('success', 'Ce créneau a bien été réservé !');
 
@@ -203,7 +186,7 @@ class ShiftController extends AbstractController
      *
      * @Security("is_granted('ROLE_SHIFT_MANAGER')")
      */
-    public function bookShiftAdminAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher, BeneficiaryService $beneficiary_service)
+    public function bookShiftAdminAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher, BeneficiaryService $beneficiary_service, ShiftBookingService $booking_service)
     {
         $em = $this->getDoctrine()->getManager();
         $current_user = $this->get('security.token_storage')->getToken()->getUser();
@@ -236,24 +219,9 @@ class ShiftController extends AbstractController
                 $success = false;
                 $message = 'Vous ne pouvez pas réserver votre propre créneau.';
             } else {
-                $shift->setBooker($current_user);
-                $shift->setBookedTime(new \DateTime('now'));
-                $shift->setShifter($beneficiary);
-                $shift->setLastShifter(null);
-                $shift->setFixe($fixe);
-
-                $em->persist($shift);
-
-                $member = $beneficiary->getMembership();
-                if ($member->getFirstShiftDate() == null) {
-                    $firstDate = new \DateTime('now');
-                    $firstDate->setTime(0, 0, 0);
-                    $member->setFirstShiftDate($firstDate);
-                    $em->persist($member);
-                }
-                $em->flush();
-
-                $event_dispatcher->dispatch(new ShiftBookedEvent($shift, true), ShiftBookedEvent::NAME);
+                /** @var User $booker */
+                $booker = $current_user;
+                $booking_service->book($shift, $beneficiary, $booker, $fixe, true);
 
                 $message = 'Créneau réservé avec succès pour ' . $shift->getShifter();
                 $success = true;
@@ -437,7 +405,7 @@ class ShiftController extends AbstractController
      *
      * @Security("is_granted('ROLE_SHIFT_MANAGER')")
      */
-    public function validateShiftAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher)
+    public function validateShiftAction(Request $request, Shift $shift, ShiftService $shift_service, EventDispatcherInterface $event_dispatcher, ShiftBookingService $booking_service)
     {
         $em = $this->getDoctrine()->getManager();
         $current_user = $this->get('security.token_storage')->getToken()->getUser();
@@ -461,21 +429,7 @@ class ShiftController extends AbstractController
                 $success = false;
                 $message = 'La participation au créneau a déjà été ' . ($validate ? 'validée' : 'invalidée');
             } else {
-                if ($validate) {
-                    $shift->validateShiftParticipation();
-                } else {
-                    $shift->invalidateShiftParticipation();
-                }
-
-                $em->persist($shift);
-                $em->flush();
-
-                if ($validate) {
-                    $event_dispatcher->dispatch(new ShiftValidatedEvent($shift), ShiftValidatedEvent::NAME);
-                } else {
-                    $beneficiary = $shift->getShifter();
-                    $event_dispatcher->dispatch(new ShiftInvalidatedEvent($shift, $beneficiary), ShiftInvalidatedEvent::NAME);
-                }
+                $booking_service->setParticipation($shift, $validate);
 
                 $message = 'La participation au créneau a bien été ' . ($validate ? 'validée' : 'invalidée') . ' !';
                 $success = true;
