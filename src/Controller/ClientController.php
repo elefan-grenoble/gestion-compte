@@ -39,7 +39,7 @@ class ClientController extends AbstractController
      *
      * @Route("/new", name="client_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('ROLE_SUPER_ADMIN')")
      */
     public function newAction(Request $request, ClientManagerInterface $clientManager)
     {

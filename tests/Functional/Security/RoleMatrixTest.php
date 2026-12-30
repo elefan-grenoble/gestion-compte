@@ -54,7 +54,7 @@ class RoleMatrixTest extends FunctionalTestCase
         'admin_shiftexemption_index' => 'ROLE_ADMIN',
         'admin_shiftfreelog_index' => 'ROLE_SHIFT_MANAGER',
         'client_list' => 'ROLE_SUPER_ADMIN',
-        'client_new' => 'ROLE_ADMIN',
+        'client_new' => 'ROLE_SUPER_ADMIN',
         'formation_list' => 'ROLE_ADMIN',
         'job_list' => 'ROLE_ADMIN',
         'job_widget_generator' => 'ROLE_PROCESS_MANAGER',

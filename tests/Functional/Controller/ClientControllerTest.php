@@ -9,13 +9,25 @@ use App\Tests\Support\Builder\UserBuilder;
 
 /**
  * Creating an OAuth client from the administration screen, the only way to
- * register an application (Mattermost, Nextcloud...) that signs members in.
+ * register an application that signs members in.
  *
  * @internal
  */
 class ClientControllerTest extends FunctionalTestCase
 {
-    public function testAnAdminCreatesAClientForAService(): void
+    public function testAnAdminWhoIsNotSuperAdminCannotCreateAClient(): void
+    {
+        $admin = static::persist(
+            UserBuilder::aUser()->withUsername('bureau')->withEmail('bureau@example.test')->withRoles('ROLE_ADMIN')->build()
+        );
+
+        $client = static::createAuthenticatedClient($admin);
+        $client->request('GET', '/admin/clients/new');
+
+        $this->assertSame(403, $client->getResponse()->getStatusCode(), 'As for the list, the edition and the deletion of the clients');
+    }
+
+    public function testASuperAdminCreatesAClientForAService(): void
     {
         $admin = static::persist(
             UserBuilder::aUser()->withUsername('root')->withEmail('root@example.test')->withRoles('ROLE_SUPER_ADMIN')->build()
