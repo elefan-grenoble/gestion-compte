@@ -6,6 +6,7 @@ use App\Entity\Client;
 use App\Entity\Service;
 use App\Entity\Task;
 use App\Form\ClientType;
+use FOS\OAuthServerBundle\Model\ClientManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,9 +39,9 @@ class ClientController extends AbstractController
      *
      * @Route("/new", name="client_new", methods={"GET","POST"})
      *
-     * @Security("is_granted('ROLE_ADMIN')")
+     * @Security("is_granted('ROLE_SUPER_ADMIN')")
      */
-    public function newAction(Request $request)
+    public function newAction(Request $request, ClientManagerInterface $clientManager)
     {
 
         $form = $this->createForm(ClientType::class);
@@ -50,7 +51,6 @@ class ClientController extends AbstractController
             $urls = $form->get('urls')->getData();
             $service = $form->get('service')->getData();
 
-            $clientManager = $this->container->get('fos_oauth_server.client_manager.default');
             $client = $clientManager->createClient();
             $client->setRedirectUris(explode(',', $urls));
             $client->setAllowedGrantTypes($form->get('grant_types')->getData());
