@@ -97,6 +97,36 @@ class ApiController extends AbstractController
     }
 
     /**
+     * The identity of the member in the shape OpenID Connect clients expect,
+     * with a stable "sub" and the roles of the account (not those the token gives).
+     *
+     * @Route("/oauth/userinfo", name="api_oauth_userinfo",  methods={"GET"})
+     *
+     * @Security("is_granted('ROLE_OAUTH_LOGIN')")
+     */
+    public function userinfoAction(): JsonResponse
+    {
+        if ($this->get('security.authorization_checker')->isGranted('ROLE_PREVIOUS_ADMIN')) { // DO NOT ALLOW OAUTH ON LOGIN AS
+            throw $this->createAccessDeniedException();
+        }
+        $response = $this->getUser();
+        if (!$response['user']) {
+            return new JsonResponse($response);
+        }
+
+        /** @var User $user */
+        $user = $response['user'];
+
+        return new JsonResponse([
+            'sub' => (string) $user->getId(),
+            'email' => $user->getEmail(),
+            'preferred_username' => $user->getUsername(),
+            'name' => trim($user->getFirstName() . ' ' . $user->getLastName()),
+            'roles' => array_values($user->getRoles()),
+        ]);
+    }
+
+    /**
      * @Route("/v4/user", name="api_gitlab_user",  methods={"GET"})
      */
     public function gitlabUserAction()
