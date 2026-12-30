@@ -99,6 +99,7 @@ class ApiController extends AbstractController
     /**
      * The identity of the member in the shape OpenID Connect clients expect,
      * with a stable "sub" and the roles of the account (not those the token gives).
+     * 403 for a disabled account or a withdrawn membership.
      *
      * @Route("/oauth/userinfo", name="api_oauth_userinfo",  methods={"GET"})
      *
@@ -111,7 +112,8 @@ class ApiController extends AbstractController
         }
         $response = $this->getUser();
         if (!$response['user']) {
-            return new JsonResponse($response);
+            // not the 200 of the older routes: a generic client would read it as an identity without "sub"
+            return new JsonResponse(['error' => 'access_denied', 'error_description' => 'Account disabled or membership withdrawn'], 403);
         }
 
         /** @var User $user */

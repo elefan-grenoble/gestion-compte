@@ -37,5 +37,10 @@ Dans l'administration de l'espace membre :
 * `roles` : les rôles du compte dans l'espace membre. L'outil peut s'en servir pour réserver son accès, par exemple au
   bureau.
 
-Les routes plus anciennes restent disponibles : `/api/oauth/user` (email et nom d'utilisateur), `/api/oauth/nextcloud_user`
-et `/api/v4/user` (GitLab).
+Pour un compte désactivé ou une adhésion retirée, la réponse est `403` (`{"error": "access_denied", …}`) : l'outil refuse
+la connexion.
+
+`/api/oauth/userinfo` est la route à utiliser pour tout nouvel outil. Les routes plus anciennes restent pour les outils
+déjà branchés, chacune dans la forme de son outil : `/api/oauth/user` (email et nom d'utilisateur),
+`/api/oauth/nextcloud_user` (Nextcloud) et `/api/v4/user` (GitLab, Mattermost). Elles répondent `200` avec
+`{"user": false}` pour un compte désactivé ou retiré.

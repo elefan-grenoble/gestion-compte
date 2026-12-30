@@ -46,13 +46,16 @@ class ApiOauthUserinfoTest extends FunctionalTestCase
         $this->assertSame([], array_values(array_diff($body['roles'], ['ROLE_USER'])));
     }
 
-    public function testAWithdrawnMemberIsAnsweredAsUnknown(): void
+    public function testAWithdrawnMemberIsRefused(): void
     {
         $client = static::createClient();
 
         $client->request('GET', '/api/oauth/userinfo', [], [], $this->bearer($this->aMember('gone', 'ROLE_ADMIN', true)));
 
-        $this->assertSame(['user' => false, 'message' => 'User not found'], json_decode($client->getResponse()->getContent(), true));
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame('access_denied', $body['error']);
+        $this->assertArrayNotHasKey('sub', $body);
     }
 
     public function testWithoutTokenTheIdentityIsRefused(): void
