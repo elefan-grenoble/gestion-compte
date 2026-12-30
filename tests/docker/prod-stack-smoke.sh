@@ -51,6 +51,7 @@ cleanup() {
     # Only removes the tags this run added, never the images themselves
     docker image rm "${APP_IMAGE}:${NEXT_VERSION}" "${WEB_IMAGE}:${NEXT_VERSION}" >/dev/null 2>&1
     rm -f "${WORK_DIR}/stack.env" "${WORK_DIR}/app.env" "${WORK_DIR}/body" \
+        "${WORK_DIR}/secrets.yaml" "${WORK_DIR}/database_url" "${WORK_DIR}/app_secret" \
         "${WORK_DIR}"/backups/*.sql.gz "${WORK_DIR}"/backups/*.tar.gz
     rmdir "${WORK_DIR}/backups" "${WORK_DIR}"
 }
@@ -413,6 +414,59 @@ check "the php container is recreated" \
     dc up --detach --wait --force-recreate php
 check "sessions survive a php container recreation" \
     dc exec -T php test -f var/sessions/prod/sess_smoke
+
+# --- Secrets as files (NAME_FILE, see doc/install.serveur.docker.md) ---------
+
+# The guide's compose.override.yaml, for APP_SECRET and DATABASE_URL. The
+# files are bind-mounted as they are: readable by www-data, as app.env.
+printf '%s' "mysql://gestion_compte:${db_password}@database:3306/gestion_compte?serverVersion=mariadb-10.11.19&charset=utf8mb4" \
+    > "${WORK_DIR}/database_url"
+# Not the APP_SECRET of app.env, and with the newline an editor would leave
+printf '%s\n' "${db_password}file" > "${WORK_DIR}/app_secret"
+chmod 0644 "${WORK_DIR}/database_url" "${WORK_DIR}/app_secret"
+cat > "${WORK_DIR}/secrets.yaml" <<EOF
+services:
+  php: &secrets
+    environment:
+      APP_SECRET_FILE: /run/secrets/app_secret
+      DATABASE_URL_FILE: /run/secrets/database_url
+    secrets: [app_secret, database_url]
+  cron: *secrets
+secrets:
+  app_secret:
+    file: "${WORK_DIR}/app_secret"
+  database_url:
+    file: "${WORK_DIR}/database_url"
+EOF
+dc_secrets() { docker compose -p "${PROJECT}" -f "${COMPOSE_FILE}" -f "${WORK_DIR}/secrets.yaml" --env-file "${WORK_DIR}/stack.env" "$@"; }
+
+# From here on, the DATABASE_URL of app.env cannot connect: only the file can.
+# (sed -i writes a new file: a container sees it once recreated.)
+sed -i 's|^DATABASE_URL=.*|DATABASE_URL="mysql://gestion_compte:wrong@database:3306/gestion_compte?serverVersion=mariadb-10.11.19\&charset=utf8mb4"|' \
+    "${WORK_DIR}/app.env"
+# Precondition: without it, the checks below would pass with app.env alone
+dc up --detach --wait --force-recreate php >/dev/null 2>&1
+check "without the files, the wrong DATABASE_URL of app.env breaks the login page" \
+    test "$(status /login)" = 500
+
+check "php and cron start with secrets given as files" \
+    dc_secrets up --detach --wait --wait-timeout 300 php cron
+check "the login page reads the database through the file (php-fpm)" test "$(status /login)" = 200
+check "a console command reads the database through the file (php)" \
+    dc_secrets exec -T php php bin/console doctrine:migrations:up-to-date
+check "a console command reads the database through the file (cron)" \
+    dc_secrets exec -T cron php bin/console doctrine:migrations:up-to-date
+check "the trailing newline of a file is not part of the secret" \
+    dc_secrets exec -T -e expected="${db_password}file" php \
+        php -r 'require "config/bootstrap.php"; exit($_SERVER["APP_SECRET"] === getenv("expected") ? 0 : 1);'
+# Must fail, and for the right reason (a missing image would fail too)
+refuses_missing_secret_file() {
+    local out
+    out="$(docker run --rm -v "${WORK_DIR}/app.env:/var/www/app/.env:ro" \
+        -e DATABASE_URL_FILE=/run/secrets/missing "${APP_IMAGE}:${APP_VERSION}" true 2>&1)" && return 1
+    grep -q 'DATABASE_URL_FILE: "/run/secrets/missing" is missing' <<< "${out}"
+}
+check "the image refuses to start when a secret file is missing" refuses_missing_secret_file
 
 printf '\n%d passed, %d failed\n' "${PASSED}" "${FAILED}"
 [ "${FAILED}" -eq 0 ]

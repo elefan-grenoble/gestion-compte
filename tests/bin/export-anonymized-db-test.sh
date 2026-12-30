@@ -82,6 +82,61 @@ expect_exit "refuses without DATABASE_URL" 1 \
 expect_output_contains "explains that DATABASE_URL is missing" "DATABASE_URL is not set" \
     env -u DATABASE_URL "${SCRIPT_UNDER_TEST}" --output "${WORK_DIR}/out.sql"
 
+# --- DATABASE_URL_FILE --------------------------------------------------
+# Same rules as config/bootstrap.php, which bin/console goes through.
+
+URL_FILE="${WORK_DIR}/database_url"
+printf 'mysql://u:p@127.0.0.1:3306/db\n' > "${URL_FILE}"
+
+expect_output_contains "refuses DATABASE_URL and DATABASE_URL_FILE together" "are both set" \
+    env DATABASE_URL='mysql://u:p@127.0.0.1:3306/db' DATABASE_URL_FILE="${URL_FILE}" \
+        "${SCRIPT_UNDER_TEST}" --output "${WORK_DIR}/out.sql"
+
+expect_output_contains "refuses a missing DATABASE_URL_FILE" "is missing, not a file or not readable" \
+    env -u DATABASE_URL DATABASE_URL_FILE="${WORK_DIR}/missing" \
+        "${SCRIPT_UNDER_TEST}" --output "${WORK_DIR}/out.sql"
+
+printf '\n' > "${WORK_DIR}/empty_url"
+expect_output_contains "refuses an empty DATABASE_URL_FILE" "is empty" \
+    env -u DATABASE_URL DATABASE_URL_FILE="${WORK_DIR}/empty_url" \
+        "${SCRIPT_UNDER_TEST}" --output "${WORK_DIR}/out.sql"
+
+printf 'mysql://u:p@127.0.0.1:3306\n' > "${WORK_DIR}/url_without_database"
+expect_output_contains "reads DATABASE_URL from DATABASE_URL_FILE" "database name" \
+    env -u DATABASE_URL DATABASE_URL_FILE="${WORK_DIR}/url_without_database" \
+        "${SCRIPT_UNDER_TEST}" --output "${WORK_DIR}/out.sql"
+
+# What the PHP commands receive, seen from the first client call: a stub
+# records its environment, then fails, which ends the run.
+RECORD_DIR="${WORK_DIR}/record"
+RECORD_STUBS="${WORK_DIR}/record-stubs"
+mkdir -p "${RECORD_DIR}" "${RECORD_STUBS}"
+for stub in mariadb mariadb-dump; do
+    cat > "${RECORD_STUBS}/${stub}" <<'STUB'
+#!/bin/sh
+printf '%s' "${DATABASE_URL-}" > "${RECORD_DIR}/url"
+printf '%s' "${DATABASE_URL_FILE-unset}" > "${RECORD_DIR}/url_file"
+exit 1
+STUB
+    chmod +x "${RECORD_STUBS}/${stub}"
+done
+printf 'mysql://u:p@127.0.0.1:3306/db\r\n' > "${URL_FILE}"
+
+env -u DATABASE_URL PATH="${RECORD_STUBS}:${PATH}" RECORD_DIR="${RECORD_DIR}" DATABASE_URL_FILE="${URL_FILE}" \
+    "${SCRIPT_UNDER_TEST}" --output "${WORK_DIR}/out.sql" >/dev/null 2>&1
+
+if [[ "$(cat "${RECORD_DIR}/url" 2>/dev/null)" == 'mysql://u:p@127.0.0.1:3306/db' ]]; then
+    pass "passes the DATABASE_URL of the file on, without its line ending"
+else
+    fail "passes the DATABASE_URL of the file on, without its line ending"
+fi
+
+if [[ "$(cat "${RECORD_DIR}/url_file" 2>/dev/null)" == 'unset' ]]; then
+    pass "does not pass DATABASE_URL_FILE on, which bin/console would refuse"
+else
+    fail "does not pass DATABASE_URL_FILE on, which bin/console would refuse"
+fi
+
 expect_exit "refuses an unknown argument" 1 \
     env DATABASE_URL='mysql://u:p@127.0.0.1:3306/db' "${SCRIPT_UNDER_TEST}" --output "${WORK_DIR}/out.sql" --wat
 

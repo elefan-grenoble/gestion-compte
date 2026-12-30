@@ -1,11 +1,18 @@
 <?php
 
+use App\Env\SecretFiles;
 use Symfony\Component\Dotenv\Dotenv;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
 if (!class_exists(Dotenv::class)) {
     throw new LogicException('Please run "composer require symfony/dotenv" to load the ".env" files configuring the application.');
+}
+
+// Secrets given as files (NAME_FILE, Docker secrets): read before the .env
+// files, which do not override a variable already set
+foreach (SecretFiles::read($_SERVER + $_ENV) as $name => $value) {
+    $_SERVER[$name] = $_ENV[$name] = $value;
 }
 
 // Load cached env vars if the .env.local.php file exists
