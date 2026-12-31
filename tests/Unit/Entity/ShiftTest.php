@@ -300,6 +300,39 @@ class ShiftTest extends TestCase
         $this->assertFalse($shift->isBefore('5 days'));
     }
 
+    /**
+     * The services and the templates share this rule: any numeric number of
+     * days is a minimum time in advance, however it is written.
+     *
+     * @dataProvider minTimeInAdvanceProvider
+     *
+     * @param mixed $days
+     */
+    public function testIsWithinMinTimeInAdvance($days, string $start, bool $expected): void
+    {
+        $shift = $this->createShift(new \DateTime($start), new \DateTime($start . ' +3 hours'));
+
+        $this->assertSame($expected, $shift->isWithinMinTimeInAdvance($days));
+    }
+
+    public function minTimeInAdvanceProvider(): array
+    {
+        return [
+            'two days, shift tomorrow' => ['2', 'tomorrow 12:00', true],
+            'two days as a number, shift tomorrow' => [2, 'tomorrow 12:00', true],
+            'two days with a sign, shift tomorrow' => ['+2', 'tomorrow 12:00', true],
+            'two days with a space, shift tomorrow' => [' 2', 'tomorrow 12:00', true],
+            'two days, shift in ten days' => ['2', '+10 days 12:00', false],
+            'zero days, shift later today' => ['0', '+1 minute', true],
+            'zero days as a number, shift later today' => [0, '+1 minute', true],
+            'zero days, shift tomorrow' => ['0', 'tomorrow 12:00', false],
+            'not set, shift later today' => [null, '+1 minute', false],
+            'empty, shift later today' => ['', '+1 minute', false],
+            'not a number, shift later today' => ['null', '+1 minute', false],
+            'two days, past shift' => ['2', '-1 day', false],
+        ];
+    }
+
     public function testIsBeforeFalseWhenPast(): void
     {
         $shift = $this->createShift(

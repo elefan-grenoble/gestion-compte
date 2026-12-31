@@ -514,6 +514,20 @@ class Shift
     }
 
     /**
+     * The rule of TIME_LOG_SAVING_SHIFT_FREE_MIN_TIME_IN_ADVANCE_DAYS, shared
+     * by the services and the templates: true when a minimum time in advance
+     * is set (a number of days, 0 included: not on the same day) and the
+     * shift starts within it. Without one (null, empty), a shift can be freed
+     * at any time.
+     *
+     * @param mixed $days
+     */
+    public function isWithinMinTimeInAdvance($days): bool
+    {
+        return is_numeric($days) && $this->isBefore($days . ' days');
+    }
+
+    /**
      * Set lastShifter.
      *
      * @return Shift

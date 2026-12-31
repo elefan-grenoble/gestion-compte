@@ -731,12 +731,81 @@ class ShiftServiceUnitTest extends TestCase
         $shift->method('getShifter')->willReturn($beneficiary);
         $shift->method('getIsPast')->willReturn(false);
         $shift->method('getIsCurrent')->willReturn(false);
-        // isBefore('3 days') → true means shift is within next 3 days
-        $shift->method('isBefore')->with('3 days')->willReturn(true);
+        // the shift is within the next 3 days
+        $shift->method('isWithinMinTimeInAdvance')->with(3)->willReturn(true);
 
         $result = $service->canFreeShift($beneficiary, $shift, false);
 
         $this->assertFalse($result['result']);
+    }
+
+    /**
+     * 0 is a minimum time in advance, of 0 days: a shift of the day cannot be freed.
+     *
+     * @dataProvider zeroDaysProvider
+     *
+     * @param mixed $zero
+     */
+    public function testCannotFreeAShiftOfTheDayWithAMinTimeInAdvanceOfZeroDays($zero): void
+    {
+        $service = $this->createService([
+            'use_time_log_saving' => true,
+            'time_log_saving_shift_free_min_time_in_advance_days' => $zero,
+        ]);
+        $beneficiary = $this->createBeneficiaryWithMembership();
+
+        $shift = $this->createMock(Shift::class);
+        $shift->method('getShifter')->willReturn($beneficiary);
+        $shift->method('getIsPast')->willReturn(false);
+        $shift->method('getIsCurrent')->willReturn(false);
+        $shift->method('isWithinMinTimeInAdvance')->with($zero)->willReturn(true);
+
+        $result = $service->canFreeShift($beneficiary, $shift, false);
+
+        $this->assertFalse($result['result']);
+        $this->assertSame('Impossible de libérer un créneau le jour même.', $result['message']);
+    }
+
+    public function zeroDaysProvider(): array
+    {
+        return [
+            'from the environment' => ['0'],
+            'as a number' => [0],
+        ];
+    }
+
+    /**
+     * Without a minimum time in advance, a shift can be freed at any time.
+     *
+     * @dataProvider noMinTimeInAdvanceProvider
+     *
+     * @param mixed $noMinTimeInAdvance
+     */
+    public function testCanFreeAShiftAtAnyTimeWithoutAMinTimeInAdvance($noMinTimeInAdvance): void
+    {
+        $service = $this->createService([
+            'use_time_log_saving' => true,
+            'time_log_saving_shift_free_min_time_in_advance_days' => $noMinTimeInAdvance,
+        ]);
+        $beneficiary = $this->createBeneficiaryWithMembership();
+
+        $shift = $this->createMock(Shift::class);
+        $shift->method('getShifter')->willReturn($beneficiary);
+        $shift->method('getIsPast')->willReturn(false);
+        $shift->method('getIsCurrent')->willReturn(false);
+        $shift->method('isWithinMinTimeInAdvance')->with($noMinTimeInAdvance)->willReturn(false);
+
+        $result = $service->canFreeShift($beneficiary, $shift, false);
+
+        $this->assertTrue($result['result']);
+    }
+
+    public function noMinTimeInAdvanceProvider(): array
+    {
+        return [
+            'not set' => [null],
+            'empty' => [''],
+        ];
     }
 
     // -------------------------------------------------------

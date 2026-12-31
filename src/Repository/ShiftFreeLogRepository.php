@@ -59,7 +59,8 @@ class ShiftFreeLogRepository extends EntityRepository
                 ->setParameter('end_before', $end_before)
             ;
         }
-        if ($less_than_min_time_in_advance_days) {
+        // 0 is a number of days too; null or empty: no filter
+        if (is_numeric($less_than_min_time_in_advance_days)) {
             $qb = $qb->andwhere("s.start < DATE_ADD(sfl.createdAt, :min_time_in_advance_days, 'day')")
                 ->setParameter('min_time_in_advance_days', $less_than_min_time_in_advance_days)
             ;
@@ -87,7 +88,8 @@ class ShiftFreeLogRepository extends EntityRepository
             ->setParameter('end_before', $end_before)
         ;
 
-        if ($less_than_min_time_in_advance_days) {
+        // 0 is a number of days too; null or empty: no filter
+        if (is_numeric($less_than_min_time_in_advance_days)) {
             $qb = $qb->andwhere("s.start < DATE_ADD(sfl.createdAt, :min_time_in_advance_days, 'day')")
                 ->setParameter('min_time_in_advance_days', $less_than_min_time_in_advance_days)
             ;

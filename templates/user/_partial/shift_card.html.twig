@@ -48,8 +48,13 @@
                 {% if use_time_log_saving %}
                     <div class="card-panel blue lighten-3">
                         <i class="material-icons left">info</i>
-                        {% if time_log_saving_shift_free_min_time_in_advance_days and shift.isBefore(time_log_saving_shift_free_min_time_in_advance_days|trans ~ ' days') %}
-                            Ce créneau a lieu dans <strong>moins de {{ time_log_saving_shift_free_min_time_in_advance_days }} jours</strong>.
+                        {# same rule as the services (Shift::isWithinMinTimeInAdvance) #}
+                        {% if shift.isWithinMinTimeInAdvance(time_log_saving_shift_free_min_time_in_advance_days) %}
+                            {% if time_log_saving_shift_free_min_time_in_advance_days == 0 %}
+                                Ce créneau a lieu <strong>aujourd'hui</strong>.
+                            {% else %}
+                                Ce créneau a lieu dans <strong>moins de {{ time_log_saving_shift_free_min_time_in_advance_days + 0 }} jours</strong>.
+                            {% endif %}
                             <br />
                             Ce créneau ne sera donc pas comptabilisé, et son compteur épargne ne sera pas utilisé.
                         {% elseif shift.duration > shift_member.savingTimeCount %}

@@ -95,6 +95,10 @@ class RepositoryResultsTest extends KernelTestCase
         $this->assertSame(1, $repository->getMemberShiftFreedCount($beneficiary->getMembership(), $from, $until, 2));
         $this->assertSame(1, $repository->getMemberShiftFreedCount($beneficiary->getMembership(), $from, $until, '2'));
         $this->assertCount(1, $repository->getMemberShiftFreed($beneficiary->getMembership(), $from, $until, '2'));
+        // 0 is a delay too (only a shift freed after its start is within it); an empty one is none.
+        $this->assertSame(0, $repository->getMemberShiftFreedCount($beneficiary->getMembership(), $from, $until, '0'));
+        $this->assertCount(0, $repository->getMemberShiftFreed($beneficiary->getMembership(), $from, $until, 0));
+        $this->assertSame(2, $repository->getMemberShiftFreedCount($beneficiary->getMembership(), $from, $until, ''));
     }
 
     public function testTheLastShiftedIsTheLatestShiftThatAlreadyEnded(): void
