@@ -176,7 +176,7 @@ class TimeLogEventListener
             // - the shifter has enough time in its savingTime
             if ($this->use_time_log_saving) {
                 $member_saving_now = $member->getSavingTimeCount();
-                if (is_numeric($this->time_log_saving_shift_free_min_time_in_advance_days) && $shift->isBefore($this->time_log_saving_shift_free_min_time_in_advance_days . ' days')) {
+                if ($shift->isWithinMinTimeInAdvance($this->time_log_saving_shift_free_min_time_in_advance_days)) {
                     // do nothing!
                     // too late to use the member's savingTime
                 } elseif ($shift->getDuration() > $member_saving_now) {

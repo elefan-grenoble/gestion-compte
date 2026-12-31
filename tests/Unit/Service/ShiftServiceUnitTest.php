@@ -731,8 +731,8 @@ class ShiftServiceUnitTest extends TestCase
         $shift->method('getShifter')->willReturn($beneficiary);
         $shift->method('getIsPast')->willReturn(false);
         $shift->method('getIsCurrent')->willReturn(false);
-        // isBefore('3 days') → true means shift is within next 3 days
-        $shift->method('isBefore')->with('3 days')->willReturn(true);
+        // the shift is within the next 3 days
+        $shift->method('isWithinMinTimeInAdvance')->with(3)->willReturn(true);
 
         $result = $service->canFreeShift($beneficiary, $shift, false);
 
@@ -758,7 +758,7 @@ class ShiftServiceUnitTest extends TestCase
         $shift->method('getShifter')->willReturn($beneficiary);
         $shift->method('getIsPast')->willReturn(false);
         $shift->method('getIsCurrent')->willReturn(false);
-        $shift->method('isBefore')->with('0 days')->willReturn(true);
+        $shift->method('isWithinMinTimeInAdvance')->with($zero)->willReturn(true);
 
         $result = $service->canFreeShift($beneficiary, $shift, false);
 
@@ -793,7 +793,7 @@ class ShiftServiceUnitTest extends TestCase
         $shift->method('getShifter')->willReturn($beneficiary);
         $shift->method('getIsPast')->willReturn(false);
         $shift->method('getIsCurrent')->willReturn(false);
-        $shift->expects($this->never())->method('isBefore');
+        $shift->method('isWithinMinTimeInAdvance')->with($noMinTimeInAdvance)->willReturn(false);
 
         $result = $service->canFreeShift($beneficiary, $shift, false);
 
