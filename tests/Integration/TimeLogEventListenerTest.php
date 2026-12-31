@@ -592,6 +592,84 @@ class TimeLogEventListenerTest extends KernelTestCase
     }
 
     /**
+     * Without a minimum time in advance, a shift can be freed at any time: a
+     * freed shift, even on the eve, does not keep the saving time unused.
+     *
+     * @dataProvider noMinTimeInAdvanceProvider
+     *
+     * @param mixed $noMinTimeInAdvance
+     */
+    public function testCycleEndUsesTheSavingTimeAfterAFreedShiftWithoutAMinTimeInAdvance($noMinTimeInAdvance): void
+    {
+        $member = $this->aMember();
+        $cycleStart = $this->cycleStart($member);
+        $date = (clone $cycleStart)->modify('+3 days');
+        $this->aLog($member, TimeLog::TYPE_SAVING, 200, (clone $date)->modify('-10 days'));
+        $shift = ShiftBuilder::aShift()->startingAt((clone $cycleStart)->modify('+2 days 09:00'))->build();
+        static::persist($shift->getJob(), $shift);
+        $freeLog = static::$kernel->getContainer()->get('shift_free_log_service')->initShiftFreeLog($shift, $member->getMainBeneficiary());
+        static::persist($freeLog);
+        static::entityManager()->getConnection()->update(
+            static::entityManager()->getClassMetadata(ShiftFreeLog::class)->getTableName(),
+            ['created_at' => (clone $shift->getStart())->modify('-1 day')->format('Y-m-d H:i:s')],
+            ['id' => $freeLog->getId()]
+        );
+        [$member] = $this->reload($member);
+
+        $settings = $this->savingMode(['time_log_saving_shift_free_min_time_in_advance_days' => $noMinTimeInAdvance]);
+        $this->listener($settings)->onMemberCycleEnd(new MemberCycleEndEvent($member, $date));
+
+        $this->assertSame(20, $this->savingTimeCountOf($member));
+        $this->assertSame(0, $this->shiftTimeCountOf($member));
+    }
+
+    public function noMinTimeInAdvanceProvider(): array
+    {
+        return [
+            'not set' => [null],
+            'empty' => [''],
+        ];
+    }
+
+    /**
+     * 0 is a minimum time in advance, of 0 days: a shift freed before its
+     * start is not counted, one freed after its start (by an admin) is.
+     *
+     * @dataProvider freedShiftsWithZeroDaysProvider
+     */
+    public function testCycleEndCountsTheShiftsFreedAfterTheirStartWithAMinTimeInAdvanceOfZeroDays(string $freedOn, int $savingTimeLeft, int $shiftTimeLeft): void
+    {
+        $member = $this->aMember();
+        $cycleStart = $this->cycleStart($member);
+        $date = (clone $cycleStart)->modify('+3 days');
+        $this->aLog($member, TimeLog::TYPE_SAVING, 200, (clone $date)->modify('-10 days'));
+        $shift = ShiftBuilder::aShift()->startingAt((clone $cycleStart)->modify('+2 days 09:00'))->build();
+        static::persist($shift->getJob(), $shift);
+        $freeLog = static::$kernel->getContainer()->get('shift_free_log_service')->initShiftFreeLog($shift, $member->getMainBeneficiary());
+        static::persist($freeLog);
+        static::entityManager()->getConnection()->update(
+            static::entityManager()->getClassMetadata(ShiftFreeLog::class)->getTableName(),
+            ['created_at' => (clone $shift->getStart())->modify($freedOn)->format('Y-m-d H:i:s')],
+            ['id' => $freeLog->getId()]
+        );
+        [$member] = $this->reload($member);
+
+        $settings = $this->savingMode(['time_log_saving_shift_free_min_time_in_advance_days' => '0']);
+        $this->listener($settings)->onMemberCycleEnd(new MemberCycleEndEvent($member, $date));
+
+        $this->assertSame($savingTimeLeft, $this->savingTimeCountOf($member));
+        $this->assertSame($shiftTimeLeft, $this->shiftTimeCountOf($member));
+    }
+
+    public function freedShiftsWithZeroDaysProvider(): array
+    {
+        return [
+            'freed one hour before' => ['-1 hour', 20, 0],
+            'freed one hour after its start' => ['+1 hour', 200, -180],
+        ];
+    }
+
+    /**
      * An empty MAX_TIME_AT_END_OF_SHIFT means no time kept at the end of a
      * cycle, like 0: the cycle must still be charged to the members.
      */

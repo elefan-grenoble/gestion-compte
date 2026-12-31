@@ -323,10 +323,13 @@ class ShiftService
             // - check if there is a min savingTime amount rule & shifter has enough time on its savingTime
             if ($this->use_time_log_saving && $shift->getShifter()) {
                 $member = $shift->getShifter()->getMembership();
-                if ($this->time_log_saving_shift_free_min_time_in_advance_days) {
+                // a number of days, 0 included (not on the same day); empty: no rule
+                if (is_numeric($this->time_log_saving_shift_free_min_time_in_advance_days)) {
                     if ($shift->isBefore($this->time_log_saving_shift_free_min_time_in_advance_days . ' days')) {
                         $result = false;
-                        $message = 'Impossible de libérer un créneau si peu de temps en avance (minumum ' . $this->time_log_saving_shift_free_min_time_in_advance_days . ' jours).';
+                        $message = 0 == $this->time_log_saving_shift_free_min_time_in_advance_days
+                            ? 'Impossible de libérer un créneau le jour même.'
+                            : 'Impossible de libérer un créneau si peu de temps en avance (minimum ' . $this->time_log_saving_shift_free_min_time_in_advance_days . ' jours).';
                     }
                 }
                 if ($this->time_log_saving_shift_free_allow_only_if_enough_saving) {

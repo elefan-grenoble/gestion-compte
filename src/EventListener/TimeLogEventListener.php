@@ -176,7 +176,7 @@ class TimeLogEventListener
             // - the shifter has enough time in its savingTime
             if ($this->use_time_log_saving) {
                 $member_saving_now = $member->getSavingTimeCount();
-                if ($this->time_log_saving_shift_free_min_time_in_advance_days && $shift->isBefore($this->time_log_saving_shift_free_min_time_in_advance_days . ' days')) {
+                if (is_numeric($this->time_log_saving_shift_free_min_time_in_advance_days) && $shift->isBefore($this->time_log_saving_shift_free_min_time_in_advance_days . ' days')) {
                     // do nothing!
                     // too late to use the member's savingTime
                 } elseif ($shift->getDuration() > $member_saving_now) {
@@ -335,7 +335,11 @@ class TimeLogEventListener
                     // count missed shifts in the previous cycle
                     $previous_cycle_missed_shifts_count = $this->container->get('membership_service')->getCycleShiftMissedCount($member, $date_minus_one_day);
                     // count freed shifts within the min_time_in_advance in the previous cycle
-                    $previous_cycle_freed_shifts_less_than_min_time_in_advance_count = $this->container->get('membership_service')->getCycleShiftFreedCount($member, $date_minus_one_day, $this->time_log_saving_shift_free_min_time_in_advance_days);
+                    // (without a min_time_in_advance, a shift can be freed at any time: none is counted;
+                    // 0 is a min_time_in_advance, of 0 days)
+                    $previous_cycle_freed_shifts_less_than_min_time_in_advance_count = is_numeric($this->time_log_saving_shift_free_min_time_in_advance_days)
+                        ? $this->container->get('membership_service')->getCycleShiftFreedCount($member, $date_minus_one_day, $this->time_log_saving_shift_free_min_time_in_advance_days)
+                        : 0;
                     // we can use the member's savings only if:
                     // - the member has no missed shifts in the previous cycle
                     // - the member has no freed shifts within the min_time_in_advance
