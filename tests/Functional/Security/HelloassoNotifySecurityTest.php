@@ -16,6 +16,8 @@ use App\Tests\Support\Security\KnownOpenVulnerability;
  * leaves the machine whatever the outcome.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class HelloassoNotifySecurityTest extends FunctionalTestCase
 {

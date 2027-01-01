@@ -16,6 +16,8 @@ use App\Tests\Support\ShiftScenarios;
  * (POST /member/{member_number}/newRegistration).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MembershipControllerRegistrationTest extends FunctionalTestCase
 {

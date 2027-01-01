@@ -76,6 +76,8 @@ class UserSecurityTest extends FunctionalTestCase
 
     /**
      * @dataProvider roleChanges
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testAPostWithoutValidTokenCannotChangeARole(string $action, ?string $initialRole): void
     {
@@ -92,6 +94,8 @@ class UserSecurityTest extends FunctionalTestCase
 
     /**
      * @dataProvider roleChanges
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testAnAdminChangesARoleFromTheMemberPage(string $action, ?string $initialRole): void
     {
@@ -116,6 +120,9 @@ class UserSecurityTest extends FunctionalTestCase
         return ['add' => ['addRole', null], 'remove' => ['removeRole', 'ROLE_USER_MANAGER']];
     }
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testTheMemberPageOffersTheRoleChangesAsForms(): void
     {
         static::createClient();
@@ -135,6 +142,8 @@ class UserSecurityTest extends FunctionalTestCase
      * The admin list used to link to user_remove_role with a plain <a href>
      * (GET), which I-SEC-10 turned into a 405: it must offer a POST form with
      * the token.
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testTheAdminListOffersTheRoleRemovalAsAForm(): void
     {

@@ -11,6 +11,8 @@ use App\Tests\Support\ShiftScenarios;
  * expired one (I-BUG-12: it answered 500).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MemberInviteCodeTest extends FunctionalTestCase
 {

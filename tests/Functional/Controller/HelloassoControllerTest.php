@@ -23,6 +23,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * HelloAsso API replaced by a fake (nothing leaves the machine).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class HelloassoControllerTest extends FunctionalTestCase
 {

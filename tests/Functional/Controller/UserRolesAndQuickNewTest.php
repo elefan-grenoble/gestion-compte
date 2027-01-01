@@ -15,6 +15,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * CSRF token) and the "quick new" pre-registration of a member.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class UserRolesAndQuickNewTest extends FunctionalTestCase
 {

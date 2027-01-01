@@ -18,6 +18,8 @@ use App\Tests\Support\ShiftScenarios;
  * flying status and deletion, with who may do them.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MembershipControllerStateTest extends FunctionalTestCase
 {

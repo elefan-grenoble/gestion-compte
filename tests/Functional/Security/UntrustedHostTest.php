@@ -21,6 +21,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * page, not the application's.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class UntrustedHostTest extends WebTestCase
 {

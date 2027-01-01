@@ -8,6 +8,8 @@ use App\Tests\Functional\FunctionalTestCase;
  * The "se souvenir de moi" checkbox of the login form is honoured.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class RememberMeTest extends FunctionalTestCase
 {

@@ -15,6 +15,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * it can take the account over, with its roles.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class AccountEmailSecurityTest extends FunctionalTestCase
 {

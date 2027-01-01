@@ -312,6 +312,9 @@ class MemberSearchTest extends FunctionalTestCase
 
     // --- ambassador lists ----------------------------------------------------
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testTheNoRegistrationListShowsTheOpenMembershipsNeverRegistered(): void
     {
         $client = static::createClient();
@@ -323,6 +326,9 @@ class MemberSearchTest extends FunctionalTestCase
         $this->assertSame([104], $this->listedMembers($client));
     }
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testTheLateRegistrationListShowsTheOpenMembershipsWhoseLastRegistrationIsOld(): void
     {
         $client = static::createClient();
@@ -337,6 +343,9 @@ class MemberSearchTest extends FunctionalTestCase
         $this->assertSame([101, 103, 105, 106], $listed);
     }
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testTheLateRegistrationListCanBeFilteredByName(): void
     {
         $client = static::createClient();

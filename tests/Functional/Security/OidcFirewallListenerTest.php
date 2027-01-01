@@ -18,6 +18,8 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  * memberships are closed, whoever the user is (OidcFirewallListener).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class OidcFirewallListenerTest extends FunctionalTestCase
 {

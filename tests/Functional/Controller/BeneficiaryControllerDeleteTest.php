@@ -25,6 +25,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * is freed first, the usual way.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class BeneficiaryControllerDeleteTest extends FunctionalTestCase
 {

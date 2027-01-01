@@ -19,6 +19,8 @@ use Symfony\Component\DomCrawler\Crawler;
  * Three members, numbered 9001 to 9003, whose order differs for every column.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MemberListSortTest extends FunctionalTestCase
 {

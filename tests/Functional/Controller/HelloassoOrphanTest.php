@@ -14,6 +14,8 @@ use App\Tests\Support\ShiftScenarios;
  * (helloasso_confirm_resolve_orphan).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class HelloassoOrphanTest extends FunctionalTestCase
 {

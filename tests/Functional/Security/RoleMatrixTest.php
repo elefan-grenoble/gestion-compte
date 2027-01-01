@@ -24,6 +24,8 @@ use Symfony\Component\Yaml\Yaml;
  * (helloasso_browser calls the HelloAsso API) are left out.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class RoleMatrixTest extends FunctionalTestCase
 {

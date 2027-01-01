@@ -27,13 +27,21 @@ class FunctionalTestCase extends DatabasePrimer
      * Logs in through the login form, as a user would.
      *
      * Use it to test the login itself; elsewhere createAuthenticatedClient()
-     * is faster and does not depend on the form.
+     * is faster and does not depend on the form. With OIDC_ENABLE=true there
+     * is no form (the identity provider has it): the user is logged in
+     * directly, so a test of the form itself declares OIDC_ENABLE=false.
      *
      * @return KernelBrowser
      */
     protected function loginAs(string $username, string $password = 'password')
     {
         $client = static::createClient();
+        if ($client->getContainer()->getParameter('oidc_enable')) {
+            static::logIn($client, $username);
+
+            return $client;
+        }
+
         $crawler = $client->request('GET', '/login');
 
         $form = $crawler->selectButton('_submit')->form([

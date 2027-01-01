@@ -24,6 +24,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * term is known to them. They could compute the token of any membership.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MembershipTokenSecurityTest extends FunctionalTestCase
 {

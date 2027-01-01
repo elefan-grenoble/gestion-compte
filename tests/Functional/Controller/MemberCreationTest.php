@@ -17,6 +17,8 @@ use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
  * rule for an admin who is not super admin and the rows created.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MemberCreationTest extends FunctionalTestCase
 {

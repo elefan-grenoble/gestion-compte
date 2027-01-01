@@ -12,6 +12,8 @@ use App\Tests\Support\Builder\MembershipBuilder;
  * (EmailingEventListenerTest, EventProxyTakeTest, CodeChangeDoneTokenTest).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class AuditQuickWinsRegressionTest extends FunctionalTestCase
 {

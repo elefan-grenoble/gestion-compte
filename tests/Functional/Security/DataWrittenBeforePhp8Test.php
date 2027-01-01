@@ -33,6 +33,9 @@ class DataWrittenBeforePhp8Test extends FunctionalTestCase
     private const INVITED = 'marie.dupont@example.org';
     private const INVITATION = 'wNjb2cqBydji1OLIr6rmxN/p3Nl85N/J';
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testAMemberLogsInWithThePasswordTheyAlreadyHad(): void
     {
         static::createClient();
@@ -66,6 +69,8 @@ class DataWrittenBeforePhp8Test extends FunctionalTestCase
     /**
      * In the 1.47 the user was AppBundle\Entity\User, a class that is gone:
      * these sessions cannot stay open, their owners are asked to log in.
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testASessionOpenedInTheVersion147AsksToLogInAgain(): void
     {
@@ -129,6 +134,9 @@ class DataWrittenBeforePhp8Test extends FunctionalTestCase
         $this->assertSame($user->getId(), $this->loggedInUser($client));
     }
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testAnInvitationAlreadySentStillOpensTheRegistrationForm(): void
     {
         $client = static::createClient();
