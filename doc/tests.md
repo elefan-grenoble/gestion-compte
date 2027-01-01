@@ -175,6 +175,11 @@ est désactivée à dessein (voir §5, `@coversNothing`). Les classes de test po
   premier démarrage du noyau du test, avec `withEnv()` (`ShiftScenarios::withEnv([...], $callable)`
   pour les tests HTTP, `CommandTestCase::withEnv($nom, $valeur)` pour les commandes), qui
   restaurent la valeur d'origine. Un `putenv()` isolé n'est pas relu par le conteneur.
+- **Réglage supposé par un test** : un test qui ne vaut qu'avec un réglage donné (les semaines de `CYCLE_TYPE=abcd`,
+  une adhésion d'un an…) le déclare avec `@setting NOM=valeur` dans le docblock de la méthode ou de la classe
+  (`tests/PHPUnit/SettingsExtension`), au lieu de compter sur la valeur de `.env.test` : la suite tourne aussi avec les
+  réglages des coopératives (§7). `@setting` s'applique après `setUpBeforeClass()` ; `withEnv()` reste utile quand la
+  valeur change au cours du test.
 - **Valeurs de référence** : `DataWrittenBeforePhp8Test`, `SwipeCardTest`, `QrCodePngTest` et
   `QueuedMessageTest` relisent des valeurs figées, écrites par PHP 7.4 (mots de passe, sessions, badges, liens, mails
   en attente). Si l'un d'eux échoue, ne pas recalculer la valeur : c'est ce que les membres ont déjà en main.
@@ -234,9 +239,18 @@ de `TODO-PRIORISEE.md`. Ajouter l'entrée au TODO fait partie du même commit qu
 | `fast-tests` | `make test-unit` sur PHP **7.4 et 8.1** (matrice, `fail-fast: false`), tests de l'export anonymisé. |
 | `phpstan` | `make lint` (PHPStan + php-cs-fixer check), PHP 7.4. |
 | `symfony-tests` | `make test-integration` et `make test-func` sur PHP 7.4 et 8.1 (MariaDB 10.11). La branche 8.1 exécute **toutes les suites sous pcov** (`make test-coverage`). |
+| `instance-tests` | Toutes les suites PHPUnit avec les réglages d'une coopérative (matrice `instance`), PHP 7.4. |
 | `composer-audit` | `composer audit --locked`, **non bloquant** : la liste des avis est publiée dans le résumé du job. |
 | `cypress-tests` | Specs E2E hors OIDC, avec un mailcatcher pour les emails. |
 | `cypress-tests-oidc` | Specs OIDC avec Keycloak. |
+
+**Réglages des coopératives.** `.env.<instance>.dist` contient les réglages de fonctionnement d'une coopérative, sans
+secret ; tout le reste vient de `.env.dist`. Le job `instance-tests` rejoue la suite avec eux (`make env-ci
+INSTANCE=scopeli` les charge par-dessus `.env.test` ; réservé à la CI, car il remplace `.env` et `.env.test.local`), et
+`InstanceTemplatesTest` y vérifie qu'ils sont bien chargés. Un
+test rouge dans ce seul job a deux causes possibles : un défaut qui ne touche que cette coopérative, à corriger, ou un
+test qui suppose un autre réglage, à déclarer avec `@setting` (§5). Pour ajouter une coopérative : son
+`.env.<instance>.dist`, et son nom dans la matrice.
 
 **Images de production** (`.github/workflows/docker-images.yml`). Sur chaque pull
 request, les images `prod` et `web` sont construites pour amd64 et arm64 (runners

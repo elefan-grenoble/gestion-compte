@@ -297,7 +297,7 @@ Elefan .env                     Scopeli .env
   OIDC_ENABLE=false        vs     OIDC_ENABLE=true
   HELLOASSO_CLIENT_ID=xxx         HELLOASSO_CLIENT_ID=        (vide → feature inerte)
   SITE_NAME="L'Elefan"            SITE_NAME="Scopeli"
-  CYCLE_TYPE=abcd                 CYCLE_TYPE=?
+  CYCLE_TYPE=abcd                 CYCLE_TYPE=personnal        (voir .env.scopeli.dist)
 ```
 
 ### 6.2 Dégradation gracieuse
@@ -313,7 +313,7 @@ Questions fermées à poser aux coops pour lever les ambiguïtés critiques :
 - Scopeli : Helloasso, inscription manuelle, ou autre PSP ?
 - `IGLOOHOME_*` utilisé, et sur laquelle ?
 - `DISPLAY_GAUGE` activé quelque part ? (décide du sort de la dépendance CDN morte)
-- `CYCLE_TYPE` réellement `abcd` partout ? (si non, le bug `CYCLE_DURATION` est actif)
+- ~~`CYCLE_TYPE` réellement `abcd` partout ?~~ Non : Scopeli a des cycles personnels de 28 jours (`.env.scopeli.dist`)
 
 ---
 
