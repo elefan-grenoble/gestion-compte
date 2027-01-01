@@ -222,6 +222,9 @@ class BadgeSecurityTest extends FunctionalTestCase
         $this->assertTrue($this->reloaded($card)->getEnable());
     }
 
+    /**
+     * @setting DISPLAY_SWIPE_CARDS_SETTINGS=true
+     */
     public function testTheProfilePageFormsCarryTheToken(): void
     {
         static::createClient();
@@ -240,6 +243,8 @@ class BadgeSecurityTest extends FunctionalTestCase
     /**
      * The "lost badge" modal of the profile page disables the badge
      * (SWIPE-DISABLE-MODAL: it posted no beneficiary and answered 500).
+     *
+     * @setting DISPLAY_SWIPE_CARDS_SETTINGS=true
      */
     public function testTheHolderDisablesTheirLostBadgeFromTheProfilePage(): void
     {

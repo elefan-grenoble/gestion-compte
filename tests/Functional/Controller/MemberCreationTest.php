@@ -175,6 +175,8 @@ class MemberCreationTest extends FunctionalTestCase
      * form constraint lets a word through (PHP8-C1).
      *
      * @dataProvider reRegistrationAmounts
+     *
+     * @setting REGISTRATION_DURATION=1 year
      */
     public function testTheReRegistrationAmountMustBeAPositiveNumber(string $amount, bool $accepted): void
     {

@@ -19,6 +19,9 @@ class CloseMembershipCommandTest extends CommandTestCase
 {
     private const DELAY = '1 month';
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testClosesTheMembershipsWhoseRegistrationExpiredBeforeTheDelay(): void
     {
         $expired = $this->membershipRegisteredOn(self::cutoff()->modify('-1 day'));
@@ -34,6 +37,9 @@ class CloseMembershipCommandTest extends CommandTestCase
         $this->assertSame((new \DateTime('today'))->format('Y-m-d'), $expired->getWithdrawnDate()->format('Y-m-d'));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testClosesAMembershipRegisteredExactlyOnTheCutoffDay(): void
     {
         $onTheEdge = $this->membershipRegisteredOn(self::cutoff());
@@ -83,6 +89,9 @@ class CloseMembershipCommandTest extends CommandTestCase
         $this->assertSame('2020-03-04', $this->reload($withdrawn)->getWithdrawnDate()->format('Y-m-d'));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testUnfreezesTheMembershipItCloses(): void
     {
         $frozen = MembershipBuilder::aMembership()->frozen()->registeredOn(self::cutoff()->modify('-1 day'))->build();
@@ -95,6 +104,9 @@ class CloseMembershipCommandTest extends CommandTestCase
         $this->assertFalse($frozen->getFrozen(), 'a withdrawn membership is not frozen anymore');
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testClosesOnlyTheMembershipsThatExpired(): void
     {
         $expired = [
@@ -112,6 +124,9 @@ class CloseMembershipCommandTest extends CommandTestCase
         $this->assertFalse($this->reload($active)->getWithdrawn());
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testDelayIsAddedToTheRegistrationDuration(): void
     {
         $membership = $this->membershipRegisteredOn(new \DateTime('-1 year -2 months'));

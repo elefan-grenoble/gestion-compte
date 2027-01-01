@@ -174,6 +174,9 @@ class HelloassoControllerTest extends FunctionalTestCase
         $this->assertSame(['Oups, ce lien ne semble pas fonctionner !'], static::flashes($client)['error']);
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testConfirmingAnOrphanPaymentRegistersTheLoggedInMember(): void
     {
         $client = static::createClient();

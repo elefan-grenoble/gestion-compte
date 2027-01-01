@@ -50,6 +50,9 @@ class BookingControllerTest extends FunctionalTestCase
         $this->assertCount(1, static::flashes($client)['error'] ?? []);
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAMemberWhoseRegistrationExpiredCannotBook(): void
     {
         $client = static::createClient();

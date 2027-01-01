@@ -63,6 +63,8 @@ class ShiftGenerateCommandTest extends CommandTestCase
 
     /**
      * @dataProvider weekCycleProvider
+     *
+     * @setting CYCLE_TYPE=abcd
      */
     public function testGeneratesOnlyThePositionsOfTheWeekOfTheCycle(string $monday, string $weekCycle): void
     {
@@ -157,6 +159,9 @@ class ShiftGenerateCommandTest extends CommandTestCase
         $this->assertStringContainsString('1 créneau existe déjà', $tester->getDisplay());
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testGeneratesEveryDayUpToButNotIncludingTheEndDate(): void
     {
         $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'B', 'C');
@@ -178,6 +183,8 @@ class ShiftGenerateCommandTest extends CommandTestCase
      * generated twice, and the shifts keep their time.
      *
      * @dataProvider changeOfTimeProvider
+     *
+     * @setting CYCLE_TYPE=abcd
      */
     public function testGeneratesOneShiftADayAcrossAChangeOfTime(string $date, string $to, array $expected): void
     {
@@ -217,6 +224,9 @@ class ShiftGenerateCommandTest extends CommandTestCase
         ];
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testWithoutReferenceTheWeek53Of2026AndTheWeek1Of2027AreBothWeekA(): void
     {
         // Whatever the instance running the tests is configured with
@@ -231,6 +241,9 @@ class ShiftGenerateCommandTest extends CommandTestCase
         );
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testFromTheReferenceMondayTheWeeksOfTheCycleFollowEachOtherAcrossTheWeek53(): void
     {
         $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '2026-12-28');
@@ -244,6 +257,9 @@ class ShiftGenerateCommandTest extends CommandTestCase
         );
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testAReferenceMondayAfterTheDoubleWeekAKeepsTheWeeksAlreadyGenerated(): void
     {
         $this->withEnv('WEEK_CYCLE_REFERENCE_MONDAY', '2027-01-04');
@@ -272,6 +288,9 @@ class ShiftGenerateCommandTest extends CommandTestCase
         $this->assertStringContainsString('FERMETURE EXCEPTIONNELLE', $tester->getDisplay());
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testASingleClosingExceptionOnlySkipsItsOwnDay(): void
     {
         $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'B', 'C');
@@ -317,6 +336,9 @@ class ShiftGenerateCommandTest extends CommandTestCase
         $this->assertSame([], $this->allShifts());
     }
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testReservesTheShiftToWhoHadItTheCycleBefore(): void
     {
         $this->spyOn(ShiftReservedEvent::NAME);
@@ -337,6 +359,9 @@ class ShiftGenerateCommandTest extends CommandTestCase
         $this->assertSame($former->getId(), $events[0]->getFormerShift()->getId());
     }
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testTellsTheFormerShifterForHowLongTheShiftIsReserved(): void
     {
         $position = $this->aPeriod($this->aJob(), self::MONDAY, '09:00', '12:00', 'B')->getPositions()->first();

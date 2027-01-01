@@ -19,6 +19,8 @@ use Symfony\Component\DomCrawler\Crawler;
  * a form sent without the calendar.
  *
  * @internal
+ *
+ * @setting CYCLE_TYPE=abcd
  */
 class AdminMembershipShiftExemptionControllerTest extends FunctionalTestCase
 {

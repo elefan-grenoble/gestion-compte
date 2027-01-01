@@ -33,6 +33,9 @@ class RandomSortMembersCommandTest extends CommandTestCase
         parent::tearDown();
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testListsTheBeneficiariesRegisteredInTheYearBeforeTheDate(): void
     {
         $registeredOneDayLater = $this->membershipRegisteredOn('2025-06-16');
@@ -87,6 +90,9 @@ class RandomSortMembersCommandTest extends CommandTestCase
         );
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testOnlyTheLastRegistrationCounts(): void
     {
         $renewed = $this->membershipRegisteredOn('2020-01-01', '2026-01-10');

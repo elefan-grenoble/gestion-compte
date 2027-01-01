@@ -18,6 +18,9 @@ class FreeReservedShiftsCommandTest extends CommandTestCase
 {
     private const DATE = '2026-03-10';
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testFreesTheShiftsReservedOnTheGivenDay(): void
     {
         $beneficiary = $this->aBeneficiary();
@@ -32,6 +35,9 @@ class FreeReservedShiftsCommandTest extends CommandTestCase
         $this->assertStringContainsString('2 créneaux libérés', $tester->getDisplay());
     }
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testSaysSoWhenASingleShiftIsFreed(): void
     {
         $this->aReservedShift('2026-03-10 09:00', $this->aBeneficiary());
@@ -42,6 +48,9 @@ class FreeReservedShiftsCommandTest extends CommandTestCase
         $this->assertStringNotContainsString('créneaux libérés', $tester->getDisplay());
     }
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testLeavesTheShiftsReservedOnOtherDays(): void
     {
         $beneficiary = $this->aBeneficiary();
@@ -57,6 +66,9 @@ class FreeReservedShiftsCommandTest extends CommandTestCase
         }
     }
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testLeavesTheShiftsNobodyHadReserved(): void
     {
         $free = ShiftBuilder::aShift()->startingAt(new \DateTime('2026-03-10 09:00'))->build();
@@ -70,6 +82,9 @@ class FreeReservedShiftsCommandTest extends CommandTestCase
         $this->assertNotNull($this->reload($booked)->getShifter(), 'a booked shift that nobody had reserved stays booked');
     }
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testKeepsTheShifterOfAShiftBookedByOthersInTheMeantime(): void
     {
         $former = $this->aBeneficiary();
@@ -87,6 +102,9 @@ class FreeReservedShiftsCommandTest extends CommandTestCase
         $this->assertSame($other->getId(), $shift->getShifter()->getId());
     }
 
+    /**
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
+     */
     public function testRunningTwiceChangesNothing(): void
     {
         $this->aReservedShift('2026-03-10 09:00', $this->aBeneficiary());
@@ -113,6 +131,8 @@ class FreeReservedShiftsCommandTest extends CommandTestCase
 
     /**
      * @dataProvider wrongDateProvider
+     *
+     * @setting RESERVE_NEW_SHIFT_TO_PRIOR_SHIFTER=true
      */
     public function testRejectsAMalformedDate(string $date): void
     {

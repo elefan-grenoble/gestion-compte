@@ -214,6 +214,9 @@ class OneOffCommandsTest extends CommandTestCase
         $this->assertNull($em->find(Shift::class, $shift->getId())->getPosition());
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testACycleOfWeeksIsRefused(): void
     {
         $job = $this->aJob();

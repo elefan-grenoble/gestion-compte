@@ -27,6 +27,9 @@ class MembershipControllerRegistrationTest extends FunctionalTestCase
         static::loadFixtures(['period']);
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAnAdminRecordsTheReRegistrationOfAnExpiredMembership(): void
     {
         $client = static::createClient();

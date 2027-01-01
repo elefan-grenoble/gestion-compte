@@ -53,6 +53,8 @@ class HelloassoLinkPaymentTest extends KernelTestCase
     /**
      * Renewing a few days before the end: the new year starts the day after
      * the current one ends, the member loses nothing.
+     *
+     * @setting REGISTRATION_DURATION=1 year
      */
     public function testAnEarlyRenewalStartsTheDayAfterTheCurrentRegistrationEnds(): void
     {
@@ -68,6 +70,8 @@ class HelloassoLinkPaymentTest extends KernelTestCase
 
     /**
      * Renewing after the end: the new year starts on the payment date.
+     *
+     * @setting REGISTRATION_DURATION=1 year
      */
     public function testALateRenewalStartsOnThePaymentDate(): void
     {
@@ -80,6 +84,9 @@ class HelloassoLinkPaymentTest extends KernelTestCase
         $this->assertSame($paid->format('Y-m-d H:i'), $this->registrationOf($payment)->getDate()->format('Y-m-d H:i'));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAClosedAccountIsReopenedByItsPayment(): void
     {
         $membership = $this->aMember([new \DateTime('today -400 days')], true);
@@ -110,6 +117,9 @@ class HelloassoLinkPaymentTest extends KernelTestCase
         $this->assertEmailHeaderSame($this->getMailerMessage(0), 'subject', '[ESPACE MEMBRES] Oups ! il et trop tôt pour ré-adhérer !');
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testThePayerIsFoundWhateverTheCaseOfTheEmailHelloassoSends(): void
     {
         $membership = $this->aMember([new \DateTime('today -400 days')]);

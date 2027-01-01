@@ -223,6 +223,9 @@ class EmailingEventListenerTest extends KernelTestCase
         $this->assertEmailHtmlBodyContains($email, 'ta ré-adhésion d\'un montant de 10€');
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testHelloassoPaymentMadeTooEarlyTellsWhenTheMembershipExpires(): void
     {
         $user = $this->aMemberUser(function (MembershipBuilder $builder) {

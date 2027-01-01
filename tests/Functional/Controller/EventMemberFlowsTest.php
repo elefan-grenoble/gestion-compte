@@ -173,6 +173,9 @@ class EventMemberFlowsTest extends FunctionalTestCase
         $this->assertSame(['Oups, tu as déjà donné une procuration'], static::flashTexts($client, 'error'));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAMemberWhoseRegistrationIsTooOldCannotGiveAProxy(): void
     {
         $event = static::persist($this->anEvent('Vote', '+30 days'));
@@ -234,6 +237,9 @@ class EventMemberFlowsTest extends FunctionalTestCase
 
     // --- searching who will get the proxy -------------------------------------------------
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testTheSearchListsTheMembersOfTheWindowByFirstNameAndLeavesOutTheOthers(): void
     {
         $event = static::persist($this->anEvent('Vote', '+30 days'));
