@@ -49,6 +49,9 @@ class CloseMembershipCommandTest extends CommandTestCase
         $this->assertTrue($this->reload($onTheEdge)->getWithdrawn());
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testLeavesTheMembershipsWhoseRegistrationHasNotExpiredYet(): void
     {
         $justInTime = $this->membershipRegisteredOn(self::cutoff()->modify('+1 day'));
@@ -66,6 +69,9 @@ class CloseMembershipCommandTest extends CommandTestCase
         }
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testOnlyTheLastRegistrationCounts(): void
     {
         $renewed = $this->membershipRegisteredOn(self::cutoff()->modify('-3 years'), new \DateTime('-2 months'));
@@ -76,6 +82,9 @@ class CloseMembershipCommandTest extends CommandTestCase
         $this->assertFalse($this->reload($renewed)->getWithdrawn());
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testDoesNotTouchTheMembershipsAlreadyWithdrawn(): void
     {
         $date = new \DateTime('2020-03-04');

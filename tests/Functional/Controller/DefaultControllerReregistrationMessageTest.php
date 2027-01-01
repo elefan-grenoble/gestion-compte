@@ -35,6 +35,9 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         $this->assertSame('Plus que <strong>' . $this->remainingDays($member) . ' jours</strong>.', $this->banner($client, $member));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAnEmptyContentShowsNoBanner(): void
     {
         $client = static::createClient();
