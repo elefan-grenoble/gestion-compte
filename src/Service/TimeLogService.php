@@ -57,6 +57,31 @@ class TimeLogService
     }
 
     /**
+     * Without a card reader, a shift is credited when it is booked, by a log
+     * dated at its start and worth its duration. When such a shift is moved
+     * or resized, brings that log back to its new start and duration.
+     *
+     * Only for a shift to come, before and after the change: the time of a
+     * shift already started belongs to a past that may have been closed by
+     * the end of a cycle, and is never rewritten.
+     */
+    public function syncShiftBookingTimeLog(Shift $shift, \DateTime $formerStart): void
+    {
+        $now = new \DateTime();
+        if (!$shift->getShifter() || $formerStart <= $now || $shift->getStart() <= $now) {
+            return;
+        }
+
+        $member = $shift->getShifter()->getMembership();
+        foreach ($shift->getTimeLogs() as $log) {
+            if (TimeLog::TYPE_SHIFT_VALIDATED === $log->getType() && $log->getMembership()->getId() === $member->getId()) {
+                $log->setCreatedAt(clone $shift->getStart());
+                $log->setTime($shift->getDuration());
+            }
+        }
+    }
+
+    /**
      * Initialize a "shift validation" log with the shift data.
      *
      * @param null|mixed $description
