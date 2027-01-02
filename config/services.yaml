@@ -63,7 +63,7 @@ parameters:
   forbid_own_timelog_new_admin: '%env(bool:FORBID_OWN_TIMELOG_NEW_ADMIN)%'
   forbid_shift_overlap_time: '%env(FORBID_SHIFT_OVERLAP_TIME)%'
   github_repo_url: 'elefan-grenoble/gestion-compte'
-  github_current_release: 'v1.47.2'  # x-release-please-version
+  github_current_release: 'v2.0.0'  # x-release-please-version
 
   helloasso_registration_campaign_url: '%env(default::HELLOASSO_REGISTRATION_CAMPAIGN_URL)%'
   helloasso_campaign_slug: '%env(default::HELLOASSO_CAMPAIGN_SLUG)%'
