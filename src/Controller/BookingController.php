@@ -14,6 +14,7 @@ use App\Repository\JobRepository;
 use App\Security\ShiftVoter;
 use App\Service\MembershipService;
 use App\Service\ShiftService;
+use App\Service\TimeLogService;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -440,7 +441,7 @@ class BookingController extends AbstractController
      *
      * @Security("is_granted('ROLE_SHIFT_MANAGER')")
      */
-    public function editBucketAction(Request $request, Shift $shift)
+    public function editBucketAction(Request $request, Shift $shift, TimeLogService $time_log_service)
     {
         $em = $this->getDoctrine()->getManager();
 
@@ -459,6 +460,10 @@ class BookingController extends AbstractController
                 $s->setStart($form->get('start')->getData());
                 $s->setEnd($form->get('end')->getData());
                 $s->setJob($form->get('job')->getData());
+                if (!$this->getParameter('use_card_reader_to_validate_shifts')) {
+                    // the shift was credited when it was booked: its time log follows its new hours
+                    $time_log_service->syncShiftBookingTimeLog($s, $bucket->getStart());
+                }
                 $em->persist($s);
             }
             $em->flush();
