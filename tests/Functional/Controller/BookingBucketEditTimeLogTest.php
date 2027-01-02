@@ -46,6 +46,7 @@ class BookingBucketEditTimeLogTest extends FunctionalTestCase
 
         $this->postBucket($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 11:00'));
 
+        $this->assertBucketEdited($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 11:00'));
         $this->assertSame([[(new \DateTime('+5 days 09:00'))->format('Y-m-d H:i'), 120]], $this->timeLogs($member));
     }
 
@@ -73,6 +74,52 @@ class BookingBucketEditTimeLogTest extends FunctionalTestCase
 
         $this->postBucket($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 11:00'));
 
+        $this->assertBucketEdited($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 11:00'));
+        $this->assertSame([[(new \DateTime('-5 days 09:00'))->format('Y-m-d H:i'), 180]], $this->timeLogs($member));
+    }
+
+    /**
+     * A shift of the past moved to the future kept its log: changing its job
+     * afterwards, when its former and new starts are both to come, still
+     * leaves that log alone.
+     */
+    public function testChangingOnlyTheJobKeepsATimeLogDatedElsewhere(): void
+    {
+        $member = static::aMembership();
+        $booked = $this->aBookedShift($member, new \DateTime('+5 days 09:00'), null, new \DateTime('-5 days 09:00'));
+        $client = static::aClientWithRoles('ROLE_SHIFT_MANAGER');
+        $otherJob = $this->aJob();
+
+        $this->postBucket($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 12:00'), $otherJob);
+
+        $this->assertBucketEdited($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 12:00'));
+        $this->assertSame($otherJob->getId(), static::reloaded($booked)->getJob()->getId());
+        $this->assertSame([[(new \DateTime('-5 days 09:00'))->format('Y-m-d H:i'), 180]], $this->timeLogs($member));
+    }
+
+    public function testChangingOnlyTheJobLeavesTheTimeLogOfTheBookingAsItIs(): void
+    {
+        $member = static::aMembership();
+        $booked = $this->aBookedShift($member, new \DateTime('+5 days 09:00'));
+        $client = static::aClientWithRoles('ROLE_SHIFT_MANAGER');
+        $otherJob = $this->aJob();
+
+        $this->postBucket($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 12:00'), $otherJob);
+
+        $this->assertBucketEdited($client, $booked, new \DateTime('+5 days 09:00'), new \DateTime('+5 days 12:00'));
+        $this->assertSame($otherJob->getId(), static::reloaded($booked)->getJob()->getId());
+        $this->assertSame([[(new \DateTime('+5 days 09:00'))->format('Y-m-d H:i'), 180]], $this->timeLogs($member));
+    }
+
+    public function testMovingAShiftAgainKeepsATimeLogDatedElsewhere(): void
+    {
+        $member = static::aMembership();
+        $booked = $this->aBookedShift($member, new \DateTime('+5 days 09:00'), null, new \DateTime('-5 days 09:00'));
+        $client = static::aClientWithRoles('ROLE_SHIFT_MANAGER');
+
+        $this->postBucket($client, $booked, new \DateTime('+6 days 14:00'), new \DateTime('+6 days 16:00'));
+
+        $this->assertBucketEdited($client, $booked, new \DateTime('+6 days 14:00'), new \DateTime('+6 days 16:00'));
         $this->assertSame([[(new \DateTime('-5 days 09:00'))->format('Y-m-d H:i'), 180]], $this->timeLogs($member));
     }
 
@@ -84,6 +131,7 @@ class BookingBucketEditTimeLogTest extends FunctionalTestCase
 
         $this->postBucket($client, $booked, new \DateTime('-5 days 09:00'), new \DateTime('-5 days 11:00'));
 
+        $this->assertBucketEdited($client, $booked, new \DateTime('-5 days 09:00'), new \DateTime('-5 days 11:00'));
         $this->assertSame([[(new \DateTime('+5 days 09:00'))->format('Y-m-d H:i'), 180]], $this->timeLogs($member));
     }
 
@@ -112,6 +160,7 @@ class BookingBucketEditTimeLogTest extends FunctionalTestCase
             static::ensureKernelShutdown();
             $client = static::aClientWithRoles('ROLE_SHIFT_MANAGER');
             $this->postBucket($client, $booked, new \DateTime('+6 days 09:00'), new \DateTime('+6 days 11:00'));
+            $this->assertBucketEdited($client, $booked, new \DateTime('+6 days 09:00'), new \DateTime('+6 days 11:00'));
         });
         static::ensureKernelShutdown();
 
@@ -131,9 +180,10 @@ class BookingBucketEditTimeLogTest extends FunctionalTestCase
 
     /**
      * A three-hour shift booked by the member, with what booking writes without
-     * a card reader: the time of the shift, at its start.
+     * a card reader: the time of the shift, at its start (or at $loggedAt, for
+     * a log that an earlier change left where it was).
      */
-    private function aBookedShift(Membership $member, \DateTime $start, ?Job $job = null): Shift
+    private function aBookedShift(Membership $member, \DateTime $start, ?Job $job = null, ?\DateTime $loggedAt = null): Shift
     {
         $shift = ShiftBuilder::aShift()->startingAt($start)->lasting(180)->forJob($job ?? $this->aJob())->bookedBy($member->getMainBeneficiary())->build();
         static::persist($shift);
@@ -142,7 +192,7 @@ class BookingBucketEditTimeLogTest extends FunctionalTestCase
         $log->setMembership($member);
         $log->setType(TimeLog::TYPE_SHIFT_VALIDATED);
         $log->setTime(180);
-        $log->setCreatedAt(clone $shift->getStart());
+        $log->setCreatedAt($loggedAt ?? clone $shift->getStart());
         $log->setShift($shift);
         static::persist($log);
 
@@ -163,12 +213,23 @@ class BookingBucketEditTimeLogTest extends FunctionalTestCase
         return $logs;
     }
 
-    private function postBucket(KernelBrowser $client, Shift $shift, \DateTime $start, \DateTime $end): void
+    /**
+     * The edit was accepted, and the shift has its new hours.
+     */
+    private function assertBucketEdited(KernelBrowser $client, Shift $shift, \DateTime $start, \DateTime $end): void
+    {
+        $this->assertTrue($client->getResponse()->isRedirect('/booking/admin'), 'Answered ' . $client->getResponse()->getStatusCode());
+        $reloaded = static::reloaded($shift);
+        $this->assertSame($start->format('Y-m-d H:i'), $reloaded->getStart()->format('Y-m-d H:i'));
+        $this->assertSame($end->format('Y-m-d H:i'), $reloaded->getEnd()->format('Y-m-d H:i'));
+    }
+
+    private function postBucket(KernelBrowser $client, Shift $shift, \DateTime $start, \DateTime $end, ?Job $job = null): void
     {
         static::postForm($client, '/booking/bucket/' . $shift->getId() . '/edit', 'App_shift', [
             'start' => ['date' => $start->format('Y-m-d'), 'time' => $start->format('H:i')],
             'end' => ['date' => $end->format('Y-m-d'), 'time' => $end->format('H:i')],
-            'job' => $shift->getJob()->getId(),
+            'job' => ($job ?? $shift->getJob())->getId(),
         ]);
     }
 }

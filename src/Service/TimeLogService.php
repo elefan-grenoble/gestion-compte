@@ -64,6 +64,10 @@ class TimeLogService
      * Only for a shift to come, before and after the change: the time of a
      * shift already started belongs to a past that may have been closed by
      * the end of a cycle, and is never rewritten.
+     *
+     * Only for a log still dated at the former start of the shift: a log
+     * dated otherwise was kept on purpose by an earlier change, or is not the
+     * one of the booking.
      */
     public function syncShiftBookingTimeLog(Shift $shift, \DateTime $formerStart): void
     {
@@ -74,7 +78,10 @@ class TimeLogService
 
         $member = $shift->getShifter()->getMembership();
         foreach ($shift->getTimeLogs() as $log) {
-            if (TimeLog::TYPE_SHIFT_VALIDATED === $log->getType() && $log->getMembership()->getId() === $member->getId()) {
+            if (TimeLog::TYPE_SHIFT_VALIDATED === $log->getType()
+                && $log->getMembership()->getId() === $member->getId()
+                && $log->getCreatedAt() == $formerStart
+            ) {
                 $log->setCreatedAt(clone $shift->getStart());
                 $log->setTime($shift->getDuration());
             }
