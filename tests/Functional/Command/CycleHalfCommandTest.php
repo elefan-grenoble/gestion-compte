@@ -60,6 +60,8 @@ class CycleHalfCommandTest extends CommandTestCase
 
     /**
      * @dataProvider mondaysAfterTheWeek53Provider
+     *
+     * @setting CYCLE_TYPE=abcd
      */
     public function testFromTheReferenceMondayTheMidpointIsTheMondayOfWeekC(string $monday, bool $isMidpoint): void
     {

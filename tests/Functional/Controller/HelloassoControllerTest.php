@@ -23,6 +23,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * HelloAsso API replaced by a fake (nothing leaves the machine).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class HelloassoControllerTest extends FunctionalTestCase
 {
@@ -174,6 +176,9 @@ class HelloassoControllerTest extends FunctionalTestCase
         $this->assertSame(['Oups, ce lien ne semble pas fonctionner !'], static::flashes($client)['error']);
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testConfirmingAnOrphanPaymentRegistersTheLoggedInMember(): void
     {
         $client = static::createClient();

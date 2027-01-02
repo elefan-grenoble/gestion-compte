@@ -250,6 +250,9 @@ class AdminEventFormsTest extends FunctionalTestCase
 
     // --- signature sheet --------------------------------------------------------------
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testTheSignatureSheetListsTheMembersRegisteredInTheYearBeforeTheEventByLastName(): void
     {
         $eventDate = new \DateTime('2031-05-04 19:30');

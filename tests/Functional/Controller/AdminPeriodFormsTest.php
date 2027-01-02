@@ -112,6 +112,9 @@ class AdminPeriodFormsTest extends FunctionalTestCase
 
     // --- positions ------------------------------------------------------------
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testPositionsAreCreatedOnePerShifterAndPerSelectedWeek(): void
     {
         $period = $this->aPeriod('09:00', '12:00');
@@ -128,6 +131,9 @@ class AdminPeriodFormsTest extends FunctionalTestCase
         $this->assertStringContainsString('3 postes', implode(' ', static::flashTexts($client, 'success')), 'The message gives the number of shifters asked for.');
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testAPositionWithoutAnyWeekSelectedCreatesNothing(): void
     {
         $period = $this->aPeriod('09:00', '12:00');

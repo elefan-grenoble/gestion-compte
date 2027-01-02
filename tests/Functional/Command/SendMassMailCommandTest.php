@@ -42,6 +42,8 @@ class SendMassMailCommandTest extends CommandTestCase
      * @dataProvider toleranceProvider
      *
      * @param null|string $tolerance null: option not given
+     *
+     * @setting REGISTRATION_DURATION=1 year
      */
     public function testTheToleranceDecidesWhetherMembersWhoseRegistrationExpiredAreMailed(?string $tolerance, array $expected): void
     {

@@ -33,7 +33,7 @@ Le dépôt est celui d'**Elefan** (Grenoble), l'instance d'origine. **Scopeli** 
 | Instance | Helloasso | OIDC (Keycloak) | Cycle |
 |----------|-----------|-----------------|-------|
 | **Elefan** (canonique) | activé (hypothèse forte) | désactivé (hypothèse) | `abcd` |
-| **Scopeli** | à confirmer | activé (hypothèse) | indéterminé |
+| **Scopeli** | à confirmer | activé | indéterminé |
 
 > L'état réel par instance n'est pas dérivable du dépôt (les `.env` de prod sont des secrets). Les hypothèses ci-dessus s'appuient sur l'origine du projet et des indices de code ; elles restent à confirmer auprès des coops (cf. [§6](#6-mécanisme-multi-instance)).
 
@@ -297,7 +297,7 @@ Elefan .env                     Scopeli .env
   OIDC_ENABLE=false        vs     OIDC_ENABLE=true
   HELLOASSO_CLIENT_ID=xxx         HELLOASSO_CLIENT_ID=        (vide → feature inerte)
   SITE_NAME="L'Elefan"            SITE_NAME="Scopeli"
-  CYCLE_TYPE=abcd                 CYCLE_TYPE=?
+  CYCLE_TYPE=abcd                 CYCLE_TYPE=personnal        (voir .env.scopeli.dist)
 ```
 
 ### 6.2 Dégradation gracieuse
@@ -309,11 +309,11 @@ Les intégrations optionnelles (`HELLOASSO_*`, `IGLOOHOME_*`, `OIDC_*`) sont dé
 L'état on/off réel des flags par instance **n'est pas dans le repo** (les `.env` de prod sont des secrets). Le seul outil capable de le révéler sans accès secret serait un **Route Usage Tracker** (`APP_INSTANCE` + table `route_usage` alimentée par un subscriber `kernel.terminate`), spécifié en RT.2 mais non implémenté.
 
 Questions fermées à poser aux coops pour lever les ambiguïtés critiques :
-- `OIDC_ENABLE` sur chaque instance ? (tranche toute la priorisation auth/SF5)
+- `OIDC_ENABLE` sur chaque instance ? Activé chez Scopeli (`.env.scopeli.dist`) ; les autres restent à confirmer (tranche toute la priorisation auth/SF5)
 - Scopeli : Helloasso, inscription manuelle, ou autre PSP ?
 - `IGLOOHOME_*` utilisé, et sur laquelle ?
 - `DISPLAY_GAUGE` activé quelque part ? (décide du sort de la dépendance CDN morte)
-- `CYCLE_TYPE` réellement `abcd` partout ? (si non, le bug `CYCLE_DURATION` est actif)
+- ~~`CYCLE_TYPE` réellement `abcd` partout ?~~ Non : Scopeli a des cycles personnels de 28 jours (`.env.scopeli.dist`)
 
 ---
 

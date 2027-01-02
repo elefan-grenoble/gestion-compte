@@ -38,6 +38,8 @@
     <!-- Rolls back, after each Kernel-booted test, whatever it wrote to the DB.
          See tests/PHPUnit/DatabaseIsolationExtension.php for the rules. -->
     <extension class="App\Tests\PHPUnit\DatabaseIsolationExtension"/>
+    <!-- Applies the "@setting NAME=value" annotations of the tests. -->
+    <extension class="App\Tests\PHPUnit\SettingsExtension"/>
   </extensions>
   <testsuites>
     <!-- unit: pure PHP tests (TestCase), no Symfony Kernel, no DB. Fast. -->

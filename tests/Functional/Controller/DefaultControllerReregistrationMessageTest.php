@@ -23,6 +23,9 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         static::loadFixtures(['period']);
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testTheContentIsShownWithItsVariables(): void
     {
         $client = static::createClient();
@@ -32,6 +35,9 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         $this->assertSame('Plus que <strong>' . $this->remainingDays($member) . ' jours</strong>.', $this->banner($client, $member));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAnEmptyContentShowsNoBanner(): void
     {
         $client = static::createClient();
@@ -41,6 +47,9 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         $this->assertNull($this->banner($client, $member));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAnInvalidContentFallsBackToTheDefaultMessage(): void
     {
         $client = static::createClient();
@@ -50,6 +59,9 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         $this->assertStringContainsString('Ton adhésion expire dans ' . $this->remainingDays($member) . ' jours.', $this->banner($client, $member));
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAnExpiredMemberIsToldSinceWhen(): void
     {
         $client = static::createClient();
@@ -118,6 +130,9 @@ class DefaultControllerReregistrationMessageTest extends FunctionalTestCase
         return html_entity_decode($client->getResponse()->getContent(), ENT_QUOTES);
     }
 
+    /**
+     * @setting REGISTRATION_DURATION=1 year
+     */
     public function testAContentThatCannotBeUsedFallsBackToTheDefaultMessage(): void
     {
         $client = static::createClient();

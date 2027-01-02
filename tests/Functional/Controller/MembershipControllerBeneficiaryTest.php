@@ -18,6 +18,8 @@ use App\Tests\Support\ShiftScenarios;
  * MAXIMUM_NB_OF_BENEFICIARIES_IN_MEMBERSHIP of them (2 in .env.test).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MembershipControllerBeneficiaryTest extends FunctionalTestCase
 {

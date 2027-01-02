@@ -325,6 +325,77 @@ jobs:
           echo "composer audit exit code: $status (ignored)"
 
   # ================================================================
+  # 4c. PHPUnit suites with the settings of an instance
+  #
+  # .env.<instance>.dist is loaded on top of .env.test, so a change that
+  # only breaks the settings of one coop is seen before the merge. A test
+  # that relies on a given setting declares it (@setting, see doc/tests.md).
+  # To add an instance: commit its .env.<instance>.dist and list it here.
+  # ================================================================
+  instance-tests:
+    needs: setup
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        instance: ['scopeli']
+    env:
+      INSTANCE: ${{ matrix.instance }}
+    services:
+      mariadb:
+        image: mariadb:10.11.19
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: symfony
+          MYSQL_USER: user
+          MYSQL_PASSWORD: password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -psecret"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Download vendor/
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: vendor-dir
+          path: vendor/
+
+      - name: Download public/build/
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: build-dir
+          path: public/build/
+
+      # The PHP version of the production image (.docker/Dockerfile)
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '7.4'
+          tools: composer:2.2
+          coverage: none
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, dom, filter, gd, json
+
+      - name: Set up environment
+        run: make env-ci
+
+      - name: Run migrations
+        run: make db-migrate
+
+      # Same grant as in symfony-tests (anonymization tests)
+      - name: Allow scratch databases for the anonymization tests
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot -psecret \
+            -e "GRANT ALL PRIVILEGES ON \`symfony\_anon\_test\_%\`.* TO 'user'@'%'; FLUSH PRIVILEGES;"
+
+      - name: Run all PHPUnit suites
+        run: make test
+
+  # ================================================================
   # Secret detection — gitleaks, on the commits brought by the PR (or the push)
   #
   # The binary (pinned version and SHA-256) is run rather than

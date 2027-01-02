@@ -10,6 +10,8 @@ use App\Tests\Support\Builder\MembershipBuilder;
  * command cannot read must not turn into "no delay".
  *
  * @internal
+ *
+ * @setting REGISTRATION_DURATION=1 year
  */
 class CloseMembershipDelayTest extends CommandTestCase
 {

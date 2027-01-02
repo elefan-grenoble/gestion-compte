@@ -24,6 +24,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * term is known to them. They could compute the token of any membership.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class MembershipTokenSecurityTest extends FunctionalTestCase
 {
@@ -84,6 +86,8 @@ class MembershipTokenSecurityTest extends FunctionalTestCase
     /**
      * A viewer opens a membership through /member/edit, is redirected to its
      * page with a token, and that token lets them record a re-registration.
+     *
+     * @setting REGISTRATION_DURATION=1 year
      */
     public function testAViewerEditsTheMembershipOpenedThroughTheFirewall(): void
     {

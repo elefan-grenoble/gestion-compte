@@ -15,6 +15,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * payment mode and per day, computed by SQL on a text column (amount).
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class RegistrationsPageTest extends FunctionalTestCase
 {

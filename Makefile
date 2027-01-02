@@ -309,8 +309,11 @@ test-anon: ## Tests du dispositif d'anonymisation (unitaires + fonctionnels + sc
 # Helpers CI
 # ------------------------------------------------------------------
 
-env-ci: ## Configure l'environnement CI
+# INSTANCE=scopeli : les tests tournent avec les réglages de .env.scopeli.dist,
+# chargés par-dessus .env.test (Symfony lit .env.test.local en dernier).
+env-ci: ## Configure l'environnement CI (INSTANCE=scopeli : réglages d'une instance)
 	cp .env.test .env
+	$(if $(INSTANCE),cp .env.$(INSTANCE).dist .env.test.local)
 
 env-ci-oidc: env-ci ## Configure l'environnement CI pour OIDC
 	cp .env.oidc.test .env.test

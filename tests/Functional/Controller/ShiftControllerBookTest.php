@@ -227,6 +227,9 @@ class ShiftControllerBookTest extends FunctionalTestCase
         $this->assertRefused($client, $shift);
     }
 
+    /**
+     * @setting NEW_USERS_START_AS_BEGINNER=true
+     */
     public function testABeginnerCannotBeTheFirstToBookABucket(): void
     {
         $client = static::createClient();
@@ -244,6 +247,8 @@ class ShiftControllerBookTest extends FunctionalTestCase
      * Once the cycle quota is reached, a shift further away than the delay
      * for extra shifts is refused (MAX_TIME_IN_ADVANCE_TO_BOOK_EXTRA_SHIFTS).
      * The same shift is bookable by a member who has booked nothing yet.
+     *
+     * @setting MAX_TIME_IN_ADVANCE_TO_BOOK_EXTRA_SHIFTS=3 days
      */
     public function testTheCycleQuotaStopsABookingBeyondTheExtraShiftDelay(): void
     {
@@ -273,6 +278,8 @@ class ShiftControllerBookTest extends FunctionalTestCase
      * (SHIFT-QUOTA-CACHE: ShiftRepository::findShiftsForBeneficiaries() kept
      * its result for 5 seconds in a filesystem cache shared by every request,
      * so a second booking made at once slipped through).
+     *
+     * @setting MAX_TIME_IN_ADVANCE_TO_BOOK_EXTRA_SHIFTS=3 days
      */
     public function testTheQuotaHoldsForABookingMadeRightAfterAnother(): void
     {

@@ -82,6 +82,8 @@ ROUTER_REQUEST_CONTEXT_SCHEME=https
 
 `serverVersion` doit correspondre au serveur réel : l'application ne se connecte pas à la base au démarrage pour la deviner. Le reste du fichier (nom de la coopérative, e-mails, fonctionnalités…) se règle comme pour toute installation : voir les commentaires de `app.env.dist`.
 
+**Pour Scopeli uniquement** : ajouter à la fin d'`app.env` le contenu de [`.env.scopeli.dist`](../.env.scopeli.dist), ses réglages de fonctionnement. Quand une variable est présente deux fois, la dernière l'emporte.
+
 ## 4. Démarrer
 
 ```shell

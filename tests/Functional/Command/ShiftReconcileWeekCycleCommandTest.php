@@ -21,6 +21,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  * (week 1) while it is B from the reference Monday 2026-12-28 on.
  *
  * @internal
+ *
+ * @setting CYCLE_TYPE=abcd
  */
 class ShiftReconcileWeekCycleCommandTest extends CommandTestCase
 {

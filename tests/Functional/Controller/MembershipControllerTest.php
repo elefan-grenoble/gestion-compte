@@ -97,6 +97,8 @@ class MembershipControllerTest extends FunctionalTestCase
 
     /**
      * /member/office_tools — authenticated user with ROLE_USER_VIEWER gets 200.
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testOfficeToolsReturns200ForAdmin(): void
     {
@@ -112,6 +114,8 @@ class MembershipControllerTest extends FunctionalTestCase
 
     /**
      * /member/office_tools — regular user without ROLE_USER_VIEWER gets 403.
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testOfficeToolsForbiddenForRegularUser(): void
     {
@@ -187,6 +191,8 @@ class MembershipControllerTest extends FunctionalTestCase
 
     /**
      * @dataProvider adminGetRouteProvider
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testAdminGetRouteReturns200(string $url): void
     {
@@ -213,6 +219,8 @@ class MembershipControllerTest extends FunctionalTestCase
      * Routes that redirect to the show page on GET (form is embedded in show page).
      *
      * @dataProvider adminRedirectRouteProvider
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testAdminGetRouteRedirects(string $url): void
     {
@@ -236,6 +244,8 @@ class MembershipControllerTest extends FunctionalTestCase
 
     /**
      * /member/new — renders the new membership form for admin.
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testMemberNewReturns200ForAdmin(): void
     {

@@ -31,6 +31,8 @@ class SmokeTest extends FunctionalTestCase
 
     /**
      * @dataProvider publicUrlProvider
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testPublicUrlReturns200(string $url): void
     {
@@ -103,6 +105,9 @@ class SmokeTest extends FunctionalTestCase
     // Authentication: login flow
     // -------------------------------------------------------
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testLoginFormRendersCorrectly(): void
     {
         $client = static::createClient();
@@ -117,6 +122,9 @@ class SmokeTest extends FunctionalTestCase
         $this->assertSame('Connexion', trim($crawler->filterXPath('//button[@id="_submit"]')->text()));
     }
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testLoginWithValidCredentials(): void
     {
         $client = $this->loginAs('admin');
@@ -127,6 +135,9 @@ class SmokeTest extends FunctionalTestCase
         );
     }
 
+    /**
+     * @setting OIDC_ENABLE=false
+     */
     public function testLoginWithInvalidCredentials(): void
     {
         $client = static::createClient();
@@ -191,6 +202,8 @@ class SmokeTest extends FunctionalTestCase
 
     /**
      * @dataProvider adminUrlProvider
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testAdminUrlReturns200(string $url): void
     {
@@ -235,6 +248,8 @@ class SmokeTest extends FunctionalTestCase
 
     /**
      * @dataProvider regularUserUrlProvider
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testRegularUserUrlReturns200(string $url): void
     {
@@ -269,6 +284,8 @@ class SmokeTest extends FunctionalTestCase
 
     /**
      * @dataProvider staffUrlProvider
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testStaffUrlReturns200(string $url): void
     {
@@ -351,6 +368,8 @@ class SmokeTest extends FunctionalTestCase
 
     /**
      * @dataProvider adminUrlProvider
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testAdminUrlForbiddenForRegularUser(string $url): void
     {
@@ -494,6 +513,8 @@ class SmokeTest extends FunctionalTestCase
      * highest-risk route for the terminal access_control rule to break,
      * since it has no @Security annotation and self-gates purely on this
      * business logic.
+     *
+     * @setting OIDC_ENABLE=false
      */
     public function testMemberNewWithValidInviteCodeIsPubliclyReachable(): void
     {

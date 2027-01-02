@@ -9,6 +9,8 @@ use App\Tests\Functional\FunctionalTestCase;
  * token, and an expired token is explained to the user.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class LoginCsrfTest extends FunctionalTestCase
 {

@@ -22,6 +22,9 @@ class CycleStartCommandTest extends CommandTestCase
     /** Monday of ISO week 5 of 2026: week A of the ABCD cycle. */
     private const WEEK_A_MONDAY = '2026-01-26';
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testDispatchesACycleEndEventForTheMembersWhoseCycleStartsThatDay(): void
     {
         $this->spyOn(MemberCycleEndEvent::NAME);
@@ -41,6 +44,9 @@ class CycleStartCommandTest extends CommandTestCase
         }
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testSkipsTheMembersWhoCannotBeAtTheStartOfACycle(): void
     {
         $this->spyOn(MemberCycleEndEvent::NAME);
@@ -56,6 +62,9 @@ class CycleStartCommandTest extends CommandTestCase
         $this->assertSame([$started->getId()], $this->notifiedMembershipIds());
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testFrozenMembersAreNotifiedToo(): void
     {
         $this->spyOn(MemberCycleEndEvent::NAME);
@@ -70,6 +79,8 @@ class CycleStartCommandTest extends CommandTestCase
 
     /**
      * @dataProvider daysThatStartNoCycleProvider
+     *
+     * @setting CYCLE_TYPE=abcd
      */
     public function testDispatchesNothingOutsideTheMondayOfWeekA(string $date): void
     {
@@ -94,6 +105,9 @@ class CycleStartCommandTest extends CommandTestCase
         ];
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testAMondayOfWeekAStartsACycleInEveryFourthWeek(): void
     {
         $this->spyOn(MemberCycleEndEvent::NAME);
@@ -105,6 +119,9 @@ class CycleStartCommandTest extends CommandTestCase
         $this->assertSame([$member->getId(), $member->getId()], $this->notifiedMembershipIds());
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testWithoutReferenceTheWeek1Of2027StartsACycleOneWeekAfterTheWeek53Of2026(): void
     {
         // Whatever the instance running the tests is configured with
@@ -120,6 +137,8 @@ class CycleStartCommandTest extends CommandTestCase
 
     /**
      * @dataProvider mondaysAroundTheWeek53Provider
+     *
+     * @setting CYCLE_TYPE=abcd
      */
     public function testFromTheReferenceMondayACycleStartsEveryFourWeeksAcrossTheWeek53(string $monday, bool $startsACycle): void
     {
@@ -144,6 +163,9 @@ class CycleStartCommandTest extends CommandTestCase
         ];
     }
 
+    /**
+     * @setting CYCLE_TYPE=abcd
+     */
     public function testBooksTheCycleEndTimeLogOfTheMembersWhoseCycleStarts(): void
     {
         $started = $this->membershipWithFirstShiftOn('2025-06-02');

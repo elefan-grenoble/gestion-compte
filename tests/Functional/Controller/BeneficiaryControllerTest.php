@@ -16,6 +16,8 @@ use App\Tests\Support\ShiftScenarios;
  * "find my member number" search by first name.
  *
  * @internal
+ *
+ * @setting OIDC_ENABLE=false
  */
 class BeneficiaryControllerTest extends FunctionalTestCase
 {
